@@ -2430,17 +2430,46 @@ verifiable much sooner.
       hardware rate (aligns phase) WITHOUT starving gameplay Z80 handshakes
       (FULL_SYNC must respect bus-halt debt); verify US route alive + US boot
       aligned; then the EU attract-selector residual (s100) + s103e CRAM/render.
+  - **Session 107 (2026-11-28): s106 Z80-BUS-ARBITRATION ROOT RETRACTED — THE Z80
+    IS EXONERATED FOR BOOT LENGTH; THE +3/+7 OFFSET IS 68K-SIDE BOOT PACING.
+    s106's assist-invariance matrix was PARTLY INVALID: s69's -NoBootAssist /
+    -NoZ80Sync / -NoLockstep set the env to '0' but the engine parses all three
+    with getenv()!=NULL ⇒ the switches were NO-OPS (fixed: Remove-Item, plus new
+    -NoBusHalt). True matrix (400f, 0286/0288 ticks): baseline ≡ -NoBootAssist ≡
+    -NoZ80Sync ≡ -NoBusHalt ≡ ack-window-always ≡ ARB-on = f17/f74; -NoLockstep
+    (±FULL_SYNC) = f18/f78; s106 clean (all off) = f84. Z80 [KEY] $0038 handler
+    count = 1 at f75 AND f85 (68K 0288 = 58/68) ⇒ the driver init is a FLAT
+    cycle-count stream with IFF1 off, NOT IRQ-tick driven; boot wall length is
+    68K-side pacing (lockstep sub-chunk granularity / cycle estimate / DMA),
+    not Z80 rate. Implicit per-access halt debt (new GENESIS_Z80_ARB knob)
+    charges only 0.1–0.5% of Z80 cycles during boot ⇒ inert; ack-window-always
+    (new default, GENESIS_BUS_ACK_INSTANT=1 bisect) also inert for the offset.
+    Boot wait located: 098D24–098D4C ack-cell poll (098A10/098A30 handshakes);
+    boot DAC cmds 098B6C/098B84 single handshake; driver upload 098A40.
+    KEPT (hardware-correct, offset-inert): ack window applies regardless of
+    NO_BUS_HALT; optional ARB halt-debt model (+ARB_STALL/ARB_WAIT); stats
+    arb_z80_cycles. US ROUTE VERIFIED ALIVE + FRAME-IDENTICAL under the new
+    default: flush 10411 / mode24 10441 / exit 12707, lives 2 throughout,
+    sewers bar present (f11000), fallbacks/irq_caps 0 (s107ur).**
+    * METHOD: true knob matrix s107m1–m8 (fixed s69 switches); ARB calibration
+      s107a/b/c (stall 70/140 master, wait 0/4); ack bisect s107m6/m7; Z80 IRQ
+      census s107e1/e2 (--exit-at-frame 75/85 + GENESIS_Z80_INSN_TRACE);
+      disasm s107d–j (boot 420–780, sound service 098000/098A10/098B6C/098D24);
+      full route s107ur (replay-best, 13000f).
+    * => Next: s108 = 68K boot exact-cycle accounting (DBF / VDP-DMA freeze /
+      spin-yield granularity / lockstep sub-chunk pacing) to close the +3
+      pre-unmask and +7 ready-wait gaps; then the EU attract-selector residual
+      (s100) + s103e CRAM/render.
   Next experiments (anticipated, in order):
-  1. Z80 bus-arbitration fidelity + EU attract (s107): s106 proved the native
-     lead is a BOOT-established iteration offset (US +5 iters = +3 pre-unmask
-     estimate +7 Z80 sound-init ready wait from unmodeled bus arbitration), NOT
-     attract pacing. Hardware arbitration (BOOT_ASSIST/FULL_SYNC/NO_BUS_HALT off)
-     aligns US boot exactly to oracle f84 but deadlocks the first gameplay Z80
-     sound handshake (~f2850) ⇒ FULL_SYNC load-bearing. (a) Model bus-halt so the
-     Z80 runs at hardware rate during boot polls while keeping gameplay
-     handshakes alive (FULL_SYNC respects halt debt); (b) verify US route alive +
-     boot aligned; (c) EU attract-selector residual (s100: demo commits ~6 iters
-     early, render BLACK) then s103e CRAM/render.
+  1. 68K boot pacing fidelity + EU attract (s108): s107 exonerated the Z80
+     ($0038 ran ONCE during boot; init = flat cycle stream) and retracted the
+     s106 bus-arbitration root; the +3/+7 boot offset is 68K-side pacing
+     (lockstep on f74 / off f78 / clean f84; assists, halt, ack window and
+     implicit ARB all inert). (a) Exact-cycle accounting for the boot loops
+     (DBF delay chains, VDP DMA freeze charges, spin-yield granularity) to
+     align US boot to oracle f83/84 without touching the proven gameplay
+     config; (b) re-verify US route alive; (c) EU attract-selector residual
+     (s100: demo commits ~6 iters early, render BLACK) then s103e CRAM/render.
   2. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
      service tick/acks (2B6 pad history wrap), 054C/0524/0548, Z80 iff1/$0038
      handler; retire the s59/s60/s61/s62 emulations; audio fidelity.

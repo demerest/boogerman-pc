@@ -1140,7 +1140,8 @@ silently filters taps above 0x2212 — set HI≥550A to tap the 54FC span.
   after ~57 V-ints, web ~64 (−7) ⇒ the Z80 sound-init READY wait is 7 ticks
   short. Boot init = DBF delay loops + Z80 bus spin 00025A (BTST D0,(A1)/BNE) +
   VDP status spin 00032C (s106a disasm 000210-000420).
-- **ROOT OF THE +7 = Z80 BUS-ARBITRATION STALLS UNMODELED**: NO_BUS_HALT=1
+- **ROOT OF THE +7 = Z80 BUS-ARBITRATION STALLS UNMODELED (RETRACTED s107 —
+  Z80 exonerated; see s107 section below)**: NO_BUS_HALT=1
   (s69 default, no switch) skips Z80 halt; FULL_SYNC forward-sync
   (machine_z80_sync_to on every 68K access) negates halt modeling. Native Z80
   runs ~10% fast ⇒ driver ready 7 frames early. Assist-invariance matrix (US,
@@ -1166,3 +1167,47 @@ silently filters taps above 0x2212 — set HI≥550A to tap the 54FC span.
   f0). Disasm s106a/b. ENGINE UNCHANGED (submodule 2a4017a, diff unchanged);
   fix (bus-halt fidelity that aligns boot AND keeps gameplay handshakes alive)
   deferred to s107/M3.
+
+## s107: Z80 EXONERATED for boot length — +3/+7 = 68K-side boot pacing; s106 matrix partly invalid (s69 '0' no-op switches); ack-window + ARB fidelity kept; US route frame-identical (2026-11-28)
+
+- **s106 ROOT RETRACTED**: three independent probes show the Z80 does not gate
+  boot wall length. (1) [Z80-KEY] $0038 (Z80 V-int handler) count = **1** at
+  f75 AND f85 while 68K 0288 = 58/68 ⇒ driver init = flat cycle-count stream,
+  IFF1 off until late; NOT IRQ-tick driven. (2) Implicit per-access halt debt
+  (GENESIS_Z80_ARB, machine_z80_halt_to at the glue choke point) charges only
+  32k–125k Z80 cycles over 400f (0.1–0.5%) ⇒ boot ticks unchanged f17/f74.
+  (3) Ack-window-always (z80_busreq_word no longer collapses latency under
+  NO_BUS_HALT) ⇒ unchanged f17/f74.
+- **s106 MATRIX PARTLY INVALID**: engine parses BOOT_ASSIST / LOCKSTEP /
+  FULL_SYNC / NO_BUS_HALT with getenv()!=NULL; s69's -No* switches set '0' ⇒
+  ON (no-ops). Fixed s69: Remove-Item Env for -NoBootAssist/-NoLockstep/
+  -NoZ80Sync, new -NoBusHalt. TRUE matrix (400f): m1 baseline ≡ m2
+  -NoBootAssist ≡ m3 -NoZ80Sync ≡ m5 -NoBusHalt ≡ m6 ack-window ≡ m7
+  ACK_INSTANT = f17/f74; m4 -NoLockstep ≡ m8 -NoLockstep -NoZ80Sync = f18/f78;
+  s106 clean (all off) = f84. ⇒ **lockstep sub-chunk pacing is the knob**
+  (on −4f vs off); FULL_SYNC adds nothing beyond lockstep; remaining f78→f84
+  = BOOT_ASSIST/NO_BUS_HALT in the no-sync config (not decomposed).
+- **BOOT WAIT MAP (US disasm s107d–j)**: 098D24–098D4C = ack-cell poll
+  (MOVEA (FF051A),A6; BSR 098A10 request+ack spin; MOVE.B (A6),D0; BEQ out;
+  BSR 098A30 release; 10×NOP; BRA). 098A10 = MOVE.B #1,(A11100) + BTST-style
+  ack spin; 098A30 = release. Boot DAC cmds 098B6C/098B84 = ONE handshake
+  each (write (64/62,A6)); driver upload 098A40 = BSR 098D24 + 2KB copy to
+  $A00400 + MOVE.B #2,(A6). Boot mode-init chain 0006DA: BSR E30/E48/D60/
+  6F6E/D76/D92/6C50/5FC0; 006C70 = 32768-iter VDP-write DBF delay (candidate
+  estimate-gap site for s108).
+- **KEPT ENGINE CHANGES (hardware-correct, offset-inert)**: (a) ack window
+  (1500 master default, GENESIS_BUS_ACK_CYCLES) applies regardless of
+  NO_BUS_HALT; GENESIS_BUS_ACK_INSTANT=1 restores old immediate grant;
+  in-service immediate grant unchanged. (b) optional GENESIS_Z80_ARB=1 +
+  ARB_STALL (master, default 70) + ARB_WAIT (68K cycles, default 0):
+  machine_z80_halt_to inserts a no-execution window per 68K Z80-bus access;
+  stats out[7] arb_z80_cycles. (c) z80_sync_overclock hoisted shared.
+- **US ROUTE VERIFIED (s107ur, replay-best 13000f, new ack default)**: flush
+  0258=1 @10411, mode24 0244=0x24 @10441, exit 0258=2 @12707 — frame-identical
+  to the proven route; lives 022E=2 from f2820 (never 1); sewers HUD bar
+  present (f11000 PNG: score/lives/burp row); [Z80-SYNC] fallbacks=0
+  irq_caps=0. Gameplay handshakes survive the ack latency.
+- **TOOLING/RUNS**: s107m1–m8 (true matrix), s107a/b/c (ARB calibration),
+  s107e1/e2 (IRQ census), s107ur (route); disasm s107d–j. NEXT s108: 68K boot
+  exact-cycle accounting (DBF/DMA/spin-yield/lockstep granularity) to close
+  +3/+7; then EU attract-selector (s100) + s103e CRAM/render.

@@ -11,14 +11,21 @@ param(
     [switch]$NoSplashAssist,
     [switch]$NoLockstep,
     [switch]$NoZ80Sync,
+    [switch]$NoBusHalt,
     [switch]$NoBootAssist,
     [switch]$EuAttractAssist,
     [string]$ExecCov = '',
     [string]$Rom = 'US'
 )
 $ErrorActionPreference = 'Stop'
-$env:GENESIS_BOOT_ASSIST=if ($NoBootAssist) { '0' } else { '1' }; $env:GENESIS_LOCKSTEP=if ($NoLockstep) { '0' } else { '1' }; $env:GENESIS_Z80_FULL_SYNC=if ($NoZ80Sync) { '0' } else { '1' }
-$env:GENESIS_Z80_NO_BUS_HALT='1'; $env:GENESIS_WATCHDOG_INSN='400000000'; $env:GENESIS_WATCHDOG_BUS='100000000'
+# s107: the engine parses these knobs with getenv()!=NULL, so '0' still means
+# ON — the old -No* switches were no-ops (s106 matrix partly invalid). Remove
+# the variable to disable.
+if ($NoBootAssist) { Remove-Item Env:GENESIS_BOOT_ASSIST -ErrorAction SilentlyContinue } else { $env:GENESIS_BOOT_ASSIST='1' }
+if ($NoLockstep) { Remove-Item Env:GENESIS_LOCKSTEP -ErrorAction SilentlyContinue } else { $env:GENESIS_LOCKSTEP='1' }
+if ($NoZ80Sync) { Remove-Item Env:GENESIS_Z80_FULL_SYNC -ErrorAction SilentlyContinue } else { $env:GENESIS_Z80_FULL_SYNC='1' }
+if ($NoBusHalt) { Remove-Item Env:GENESIS_Z80_NO_BUS_HALT -ErrorAction SilentlyContinue } else { $env:GENESIS_Z80_NO_BUS_HALT='1' }
+$env:GENESIS_WATCHDOG_INSN='400000000'; $env:GENESIS_WATCHDOG_BUS='100000000'
 if ($TitleAssist) { $env:GENESIS_TITLE_ASSIST='1' } else { Remove-Item Env:GENESIS_TITLE_ASSIST -ErrorAction SilentlyContinue }
 if ($NoSplashAssist) { Remove-Item Env:GENESIS_SPLASH_ASSIST -ErrorAction SilentlyContinue } else { $env:GENESIS_SPLASH_ASSIST='1' }
 if ($EuAttractAssist) { $env:GENESIS_EU_ATTRACT_ASSIST='1' } else { Remove-Item Env:GENESIS_EU_ATTRACT_ASSIST -ErrorAction SilentlyContinue }
