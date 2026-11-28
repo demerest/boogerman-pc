@@ -53,7 +53,7 @@ index 2503230..4ef0ae4 100644
          handle_frame_info(id);
      } else if (strcmp(cmd, "frame_range") == 0) {
 diff --git a/runner/glue.c b/runner/glue.c
-index 4eee55c..6b68d90 100644
+index 4eee55c..9ba2a9b 100644
 --- a/runner/glue.c
 +++ b/runner/glue.c
 @@ -214,6 +214,7 @@ static uint32_t g_rdb_current_func = 0;
@@ -515,7 +515,7 @@ index 4eee55c..6b68d90 100644
  }
  
  /* Bounded no-progress fallback for Z80 RAM polls the scheduler cannot
-@@ -1916,6 +2286,50 @@ static int z80_no_progress_bound(uint32_t addr)
+@@ -1916,6 +2286,56 @@ static int z80_no_progress_bound(uint32_t addr)
      return 0;
  }
  
@@ -557,7 +557,13 @@ index 4eee55c..6b68d90 100644
 +        if (!g_boot_done &&
 +            gbus_read16(&g_machine.bus, 0x00FF0288u) != 0)
 +            g_boot_done = 1;
-+        if (g_boot_done) return;
++        /* s111: hardware wait-states data writes post-boot too (cutscene art
++         * uploads); the boot gate left the native main-loop body cheaper than
++         * the oracle there (web slips 14x, native 0 net => EU demo +13 iters).
++         * GENESIS_VDP_WAIT_FULLRUN=1 extends the charge past the boot gate. */
++        static int fullrun = -1;
++        if (fullrun < 0) fullrun = getenv("GENESIS_VDP_WAIT_FULLRUN") != NULL;
++        if (g_boot_done && !fullrun) return;
 +        uint32_t w = vdp_wait_cycles() * (uint32_t)words;
 +        if (w) glue_charge_68k_stall(w);
 +    }
@@ -566,7 +572,7 @@ index 4eee55c..6b68d90 100644
  uint16_t m68k_read16(uint32_t byte_addr)
  {
      byte_addr &= 0xFFFFFFu;
-@@ -2045,17 +2459,91 @@ uint32_t m68k_read32(uint32_t byte_addr)
+@@ -2045,17 +2465,91 @@ uint32_t m68k_read32(uint32_t byte_addr)
      return ((uint32_t)hi << 16) | (uint32_t)lo;
  }
  
@@ -658,7 +664,7 @@ index 4eee55c..6b68d90 100644
      HYBRID_BUMP_CYCLES();
      if (g_mem_write_trace_fn) {
          g_mem_write_trace_fn(byte_addr,      (uint8_t)(val >> 8), g_audio_cycle_counter);
-@@ -2069,8 +2557,10 @@ void m68k_write8(uint32_t byte_addr, uint8_t val)
+@@ -2069,8 +2563,10 @@ void m68k_write8(uint32_t byte_addr, uint8_t val)
      byte_addr &= 0xFFFFFFu;
      watchdog_check(byte_addr, 1, val);
      bus_ring_push(byte_addr, 3);
@@ -669,7 +675,7 @@ index 4eee55c..6b68d90 100644
      if (s_io_log_enabled && byte_addr >= 0xA10000u && byte_addr <= 0xA1001Fu) {
          if (s_io_log_count < 200) {
              fprintf(stderr, "[IO-W] $%06X <= 0x%02X (vblk=%d frame=%"PRIu64")\n",
-@@ -2089,12 +2579,15 @@ void m68k_write32(uint32_t byte_addr, uint32_t val)
+@@ -2089,12 +2585,15 @@ void m68k_write32(uint32_t byte_addr, uint32_t val)
      byte_addr &= 0xFFFFFFu;
      watchdog_check(byte_addr, 1, (uint32_t)(val >> 16));
      bus_ring_push(byte_addr, 5);
@@ -685,7 +691,7 @@ index 4eee55c..6b68d90 100644
      /* Bump once for the whole 32-bit op — both halves at same cycle.
       * Critical for VDP control port: the VDP latches a 32-bit command
       * from two consecutive 16-bit writes. If VDP sync runs between
-@@ -2913,3 +3406,29 @@ int glue_rb_fiber_stack_range(uintptr_t *lo, uintptr_t *top)
+@@ -2913,3 +3412,29 @@ int glue_rb_fiber_stack_range(uintptr_t *lo, uintptr_t *top)
  {
      return s_game_fiber ? fiber_stack_range(s_game_fiber, lo, top) : -1;
  }
@@ -867,7 +873,7 @@ index b1dc3fe..7f0f4d5 100644
 +/* Cancel auto-play and release all scripted holds (human takeover). */
 +void    input_script_abort(void);
 diff --git a/runner/m68k_interp.c b/runner/m68k_interp.c
-index 1290d52..5adace6 100644
+index 1290d52..cee2d17 100644
 --- a/runner/m68k_interp.c
 +++ b/runner/m68k_interp.c
 @@ -14,6 +14,7 @@
@@ -961,7 +967,26 @@ index 1290d52..5adace6 100644
  /* The emit_cycle_accounting() tail, executed after one interpreted instruction. */
  static void interp_account_cycles(const M68KInstr *ins) {
      int cyc = -1;
-@@ -1307,6 +1377,7 @@ static void interp_account_cycles(const M68KInstr *ins) {
+@@ -1301,12 +1371,24 @@ static void interp_account_cycles(const M68KInstr *ins) {
+     /* Charge the SAME clown-measured cost the recompiled code was stamped with,
+      * so g_audio_cycle_counter converges with the recomp instead of drifting on
+      * a PRM estimate. Falls back to the estimate for addresses not in the table
+-     * (RAM-resident code). Gated to the cosim build for now — enabling it in the
+-     * shipping floor is a validated pacing change (see game_cycles.h). */
++     * (RAM-resident code). */
+     cyc = game_insn_cost(ins->addr);
++#else
++    /* s111: the attract/intro path is interp-executed and the PRM port
++     * undercharges TST (xxx).L phase-wait spins (4 vs stamped 16), compressing
++     * main-loop phase vs the oracle (EU demo +13 iters, stall into the wall
++     * probe). GENESIS_INTERP_EXACT_COSTS=1 charges the stamped table in the
++     * shipping floor too; default off pending adoption (game_cycles.h). */
++    static int s_exact_costs = -1;
++    if (s_exact_costs < 0) {
++        const char *e = getenv("GENESIS_INTERP_EXACT_COSTS");
++        s_exact_costs = (e && strcmp(e, "0") && strcmp(e, "off")) ? 1 : 0;
++    }
++    if (s_exact_costs) cyc = game_insn_cost(ins->addr);
  #endif
      if (cyc < 0) cyc = interp_estimate_cycles(ins);
      if (cyc < 0) cyc = 4;                          /* never stall the clock */
@@ -969,7 +994,7 @@ index 1290d52..5adace6 100644
      g_native_insn_count++;
      g_cycle_accumulator   += (uint32_t)cyc;
      g_audio_cycle_counter += (uint32_t)cyc;
-@@ -1326,6 +1397,7 @@ static void interp_account_cycles(const M68KInstr *ins) {
+@@ -1326,6 +1408,7 @@ static void interp_account_cycles(const M68KInstr *ins) {
  /* Execute one instruction at g_cpu.PC; advance g_cpu.PC. */
  M68kiStatus m68k_interp_step(void) {
      uint32_t pc = g_cpu.PC & 0xFFFFFFu;
@@ -977,7 +1002,7 @@ index 1290d52..5adace6 100644
      if (!pc_fetchable(pc)) { g_m68ki_bad_pc = pc; return M68KI_HALT_BADADDR; }
      if (interp_game_hook(pc)) { g_cpu.PC = pop32_rts() & 0xFFFFFFu; return M68KI_OK; }
  
-@@ -1343,6 +1415,12 @@ M68kiStatus m68k_interp_step(void) {
+@@ -1343,6 +1426,12 @@ M68kiStatus m68k_interp_step(void) {
          return M68KI_HALT_UNIMPL;
      }
      g_cpu.PC = next & 0xFFFFFFu;
@@ -2243,3 +2268,77 @@ index 399932a..b783578 100644
  
  /* Run one full frame: per scanline, advance the 68K (fiber), step the Z80, tick
   * the VDP, deliver interrupts, and emit active scanlines via `sink`. */
+diff --git a/runner/video/genesis_vdp.c b/runner/video/genesis_vdp.c
+index 353ada4..afb847b 100644
+--- a/runner/video/genesis_vdp.c
++++ b/runner/video/genesis_vdp.c
+@@ -232,23 +232,28 @@ static void dma_store(GVDP *v, uint16_t value)
+     v->address = (uint16_t)(v->address + REG_AUTOINC(v));
+ }
+ 
++/* Hardware freezes the 68K for the whole DMA transfer (all three flavours).
++ * Bandwidth is raster-gated access slots: ~205 words/line with the display
++ * blanked (vblank or display off; ~166 in H32), ~18 words/line during active
++ * display (~16 in H32). 488 68K cycles per line. Without this charge the
++ * V-int handler's big vblank DMAs (sprite table, hscroll, queued art)
++ * consume zero raster time and the main loop resumes tens of lines
++ * earlier than hardware. */
++static uint32_t dma_freeze_charge(const GVDP *v, uint32_t len)
++{
++    int blanked = v->in_vblank || !MODE2_DISPLAY_ON(v);
++    uint32_t slots = blanked ? (MODE4_H40(v) ? 205u : 166u)
++                             : (MODE4_H40(v) ? 18u  : 16u);
++    return (uint32_t)(((uint64_t)len * 488u) / slots);
++}
++
+ static void dma_run_68k_to_vdp(GVDP *v)
+ {
+     uint32_t len = dma_length(v);
+     uint32_t src = dma_source_68k(v);
+     if (!v->bus_read) return;
+-    /* Hardware freezes the 68K for the whole 68K->VDP transfer. Bandwidth is
+-     * raster-gated access slots: ~205 words/line with the display blanked
+-     * (vblank or display off; ~166 in H32), ~18 words/line during active
+-     * display (~16 in H32). 488 68K cycles per line. Without this charge the
+-     * V-int handler's big vblank DMAs (sprite table, hscroll, queued art)
+-     * consume zero raster time and the main loop resumes tens of lines
+-     * earlier than hardware. */
+     {
+-        int blanked = v->in_vblank || !MODE2_DISPLAY_ON(v);
+-        uint32_t slots = blanked ? (MODE4_H40(v) ? 205u : 166u)
+-                                 : (MODE4_H40(v) ? 18u  : 16u);
+-        uint32_t charge = (uint32_t)(((uint64_t)len * 488u) / slots);
++        uint32_t charge = dma_freeze_charge(v, len);
+         s_pending_68k_stall += charge;
+ #ifdef GEN_DEV_TRACE
+         /* [DMA-STALL] any single 68K->VDP transfer charging more than ~half a
+@@ -260,7 +265,8 @@ static void dma_run_68k_to_vdp(GVDP *v)
+                             "code=%X blanked=%d charge=%u (pending=%u)\n",
+                     g_snd_frame, (unsigned)len, (unsigned)dma_source_68k(v),
+                     (unsigned)v->address, (unsigned)(v->code & 0x0F),
+-                    blanked, (unsigned)charge, (unsigned)s_pending_68k_stall);
++                    (v->in_vblank || !MODE2_DISPLAY_ON(v)),
++                    (unsigned)charge, (unsigned)s_pending_68k_stall);
+         }
+ #endif
+     }
+@@ -289,6 +295,10 @@ static void dma_run_vram_copy(GVDP *v)
+ {
+     uint32_t len = dma_length(v);
+     uint16_t src = (uint16_t)(((uint32_t)REG_DMA_SRC_LO(v)) | ((uint32_t)REG_DMA_SRC_MID(v) << 8));
++    /* s111: VRAM copy freezes the 68K on hardware too; the missing charge made
++     * the native main-loop body cheaper than the oracle during cutscene art
++     * uploads (web slips 14x, native 0 net => EU demo +13 iters, stall). */
++    s_pending_68k_stall += dma_freeze_charge(v, len);
+     while (len--) {
+         v->vram[v->address & 0xFFFF] = v->vram[src & 0xFFFF];
+         src = (uint16_t)(src + 1);
+@@ -305,6 +315,8 @@ static void dma_run_vram_fill_data(GVDP *v, uint16_t value)
+     /* The triggering write itself lands normally first. */
+     vram_write_word(v, v->address, value);
+     v->address = (uint16_t)(v->address + REG_AUTOINC(v));
++    /* s111: fill freezes the 68K for the filled words (hardware parity). */
++    s_pending_68k_stall += dma_freeze_charge(v, len);
+     while (len--) {
+         v->vram[(v->address ^ 1) & 0xFFFF] = fill;
+         v->address = (uint16_t)(v->address + REG_AUTOINC(v));

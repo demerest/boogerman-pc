@@ -1,0 +1,4 @@
+# s111: EU attract probe under the VRAM copy/fill DMA freeze fix — DUMP_VDP
+# at 2700 (CRAM palette check; all-zero under the missing-charge pacing).
+WAIT 2700
+DUMP_VDP S:\home\dev\boogerman-pc\native\captures-us\s111e3\vdp.txt

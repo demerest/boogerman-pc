@@ -1339,4 +1339,46 @@ silently filters taps above 0x2212 — set HI≥550A to tap the 54FC span.
 - **RUNS**: matrix mB/mF/mO/mF32/mF128/mF244 + mB80/mF80/mO80; web wus/weu;
   EU e0/e6 (f100) + eu0/eu6 (2800f attract); route urB; pause p0/p1/p0s/p1s;
   sanity sanU/sanE. NEXT s111: EU attract selector (s100) + s103e
-  CRAM/render; 0286 span residual via M3 sound/Z80 RE.
+  CRAM/render; 0286 span residual via M3 sound/Z80 RE. — COMPLETED by s111
+  (below): residual re-localized to raster DMA-freeze debt; three measured
+  knobs added, no adoption.
+
+## s111: EU residual RE-LOCALIZED — mid-demo stall (+13 iters), slip census shows web slips 14x / native ~0 net; root = fixed per-line raster cannot absorb in-service V-int DMA freeze debt (2026-11-29)
+
+- **RE-BASELINE (s111e0 vs web s111w)**: under s110 defaults EU no longer
+  early-exits by f2800; the demo STALLS (X=FF1A32 pin 02D9, v44=FF1A44=0)
+  with +13 iter lead (0286 387 vs web 374; 0288 965 vs 958). CRAM all-zero
+  (s103e) => render black is downstream of the misplay, unchanged.
+- **SLIP CENSUS (tools/s111-slip.ps1)**: 0286 tick-interval histogram over
+  f1850-2799. web = 359 gap2 + 14 gap3 (uncompensated slips clustered at
+  2154-2184 / 2422-2432 / 2518-2573 / 2771-2798 = cutscene VRAM uploads).
+  native = 43 gap1 + 298 gap2 + 44 gap3 (gap1/gap3 paired boundary jitter,
+  ~0 net slip). Lead = census difference. 0288 = exactly 1/frame on BOTH
+  (no double V-int delivery; the gap1 is body overrun, not extra IRQ).
+- **INTERP EXACT-COST (knob, OFF default)**: GENESIS_INTERP_EXACT_COSTS=1
+  makes the shipping interp charge the stamped table (m68k_interp.c) instead
+  of the PRM estimate; PRM undercharges TST (xxx).L phase-wait spin 4 vs
+  stamped 16. =1 spins avg 16 but cadence/lead UNCHANGED (e1 0286 388, insns
+  39.9M vs 60.4M) ⇒ interp PRM NOT the lead cause. game_cycles.c + per-game
+  table TU now linked (native/CMakeLists.txt). Kept as FORCE_INTERP parity tool.
+- **COPY/FILL FREEZE (hardware parity, inert here)**: genesis_vdp.c
+  dma_freeze_charge() now charges the 68K freeze for VRAM copy + fill (was
+  68K->VDP only). e3 BIT-IDENTICAL to e0 ⇒ attract uploads use 68K->VDP DMA
+  (already charged), not copy/fill ⇒ no effect on this residual.
+- **FULL-RUN VDP WAIT (knob, OFF default)**: GENESIS_VDP_WAIT_FULLRUN=1 extends
+  the boot-gated data-write wait past the gate (glue.c). e4 ~identical (−45k
+  insns, same census) ⇒ post-boot data writes negligible ⇒ NOT the lead cause.
+- **ROOT (=> s112/M3)**: native raster is a FIXED per-line grid; the owed 68K
+  DMA stall from in-service (V-int) transfers only advances the audio/Z80
+  stamp (glue_charge_68k_stall), never stretches the raster / main-loop
+  resume. web's cycle-accurate raster absorbs the freeze and slips 14x;
+  native cannot ⇒ demo runs ahead and stalls. Closing = make the raster
+  respect DMA freeze debt (scheduler rework, M3 scale; same family as the
+  0286 span residual).
+- **US REGRESSION (s111ur, replay-best 13000f, default env)**: attract 1820 /
+  Start 2356 / level-init 2831 lives 2 / flush 10409 / exit 12706, fallbacks 0
+  — frame-identical to s110urB. Boot insns identical: US 1303668 (u2), EU
+  1796132 (e3b). New knobs default off; copy/fill charge inert for proven path.
+- **RUNS**: e0/e1/e2/e3/e3b/e4 + web s111w; slip census; US u2/ur.
+  NEXT s112: raster absorbs in-service V-int DMA freeze debt; re-verify US
+  route + boot anchors; then 0286 span residual via M3.

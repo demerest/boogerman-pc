@@ -2575,12 +2575,51 @@ verifiable much sooner.
     * => Next: s111 = EU attract-selector residual (s100: demo commits ~6
       iters early, render BLACK) + s103e CRAM/render; 0286 span residual
       (79-80 vs 83) via the boot iteration-offset work (M3 sound/Z80 RE).
+  - **Session 111 (2026-11-29): EU residual RE-LOCALIZED under s110 defaults —
+    mid-demo STALL (+13 iters), not early-exit; slip census shows web slips 14x
+    (uncompensated) during cutscene uploads while native ~0 net; root = fixed
+    per-line raster cannot absorb in-service V-int DMA freeze debt. Three
+    measured knobs added (interp exact-cost / copy-fill freeze / full-run VDP
+    wait), all default-off or inert; US route frame-identical. NO adoption.**
+    * RE-BASELINE (s111e0 vs web s111w): EU no longer early-exits by f2800;
+      demo STALLS (X pin 02D9, v44=0) with +13 iter lead (0286 387 vs 374;
+      0288 965 vs 958); CRAM all-zero (s103e) => render black downstream.
+    * SLIP CENSUS (tools/s111-slip.ps1, 0286 tick intervals): web = 359 gap2 +
+      14 gap3 (uncompensated slips at 2154-2184/2422-2432/2518-2573/2771-2798 =
+      cutscene VRAM uploads); native = 43 gap1 + 298 gap2 + 44 gap3 (paired
+      boundary jitter, ~0 net). Lead = census difference. 0288 = exactly
+      1/frame on BOTH (no double V-int delivery).
+    * INTERP EXACT-COST knob GENESIS_INTERP_EXACT_COSTS (m68k_interp.c) + link
+      game_cycles.c + per-game table TU (native/CMakeLists.txt): PRM port
+      undercharges TST (xxx).L phase-wait spin 4 vs stamped 16; =1 makes spins
+      16 but cadence/lead UNCHANGED (e1 0286 388, insns 39.9M vs 60.4M) ⇒ interp
+      PRM NOT the lead cause. Kept OFF default (FORCE_INTERP parity tool).
+    * COPY/FILL FREEZE (genesis_vdp.c dma_freeze_charge): VRAM copy/fill now
+      charge the 68K freeze (hardware parity). e3 BIT-IDENTICAL to e0 ⇒ attract
+      uploads use 68K->VDP DMA (already charged), not copy/fill ⇒ inert here.
+    * FULL-RUN VDP WAIT knob GENESIS_VDP_WAIT_FULLRUN (glue.c): post-boot
+      data-write wait states; e4 ~identical (−45k insns, same census) ⇒
+      post-boot data writes negligible ⇒ NOT the lead cause.
+    * ROOT (=> s112/M3): native raster is a FIXED per-line grid; the owed 68K
+      DMA stall from in-service (V-int) transfers only advances the audio/Z80
+      stamp (glue_charge_68k_stall), never stretches the raster / main-loop
+      resume; web's cycle-accurate raster absorbs the freeze and slips 14x.
+      Closing requires the raster grid to respect DMA freeze debt (scheduler
+      rework, M3 scale) — same family as the 0286 span residual.
+    * US REGRESSION s111ur (replay-best 13000f, default env): attract 1820 /
+      Start 2356 / level-init 2831 lives 2 / flush 10409 / exit 12706,
+      fallbacks 0 — frame-identical to s110urB. Boot insns identical: US
+      1303668 (u2), EU 1796132 (e3b).
+    * METHOD: e0/e1/e2/e3/e3b/e4 + web s111w; slip census; US u2/ur.
+    * => Next: s112 = make the raster/main-loop schedule absorb in-service V-int
+      DMA freeze debt so native slips like the oracle (closes EU demo lead +
+      stall + CRAM/render); re-verify US route + boot anchors after.
   Next experiments (anticipated, in order):
-  1. EU fidelity (s111): the EU attract-selector residual (s100: demo
-     commits ~6 iters early vs web-EU, render BLACK; W=6 PAL now adopted,
-     boot f17 = oracle) and s103e CRAM/render; then the 0286 span residual
-     (boot-only 79-80 vs web 83 = s106 boot-established iteration offset;
-     granularity saturates ~79-81 with FULL_SYNC on) via M3 sound/Z80 RE.
+  1. EU fidelity (s112): make the fixed per-line raster absorb in-service V-int
+     DMA freeze debt (s111 root: web slips 14x during cutscene uploads, native
+     ~0 net ⇒ +13 iter lead, demo stall, CRAM/render black). Scheduler rework
+     (M3 scale); then re-verify US route + boot anchors; then the 0286 span
+     residual (boot-only 79-80 vs web 83) via M3 sound/Z80 RE.
   2. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
      service tick/acks (2B6 pad history wrap), 054C/0524/0548, Z80 iff1/$0038
      handler; retire the s59/s60/s61/s62 emulations; audio fidelity.

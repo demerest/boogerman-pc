@@ -1,0 +1,4 @@
+# s111: EU attract probe under GENESIS_INTERP_EXACT_COSTS=1 — DUMP_VDP at 2700
+# (CRAM palette check; s103e showed all-zero CRAM under PRM pacing).
+WAIT 2700
+DUMP_VDP S:\home\dev\boogerman-pc\native\captures-us\s111e1\vdp.txt

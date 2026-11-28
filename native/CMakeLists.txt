@@ -16,6 +16,9 @@ endif()
 
 include("${RECOMP_ROOT}/cmake/GenesisRecompGenerated.cmake")
 genesisrecomp_runner_sources(RUNNER TRACE ON REVERSE_DEBUG ON)
+# s111: game_insn_cost lookup for the shipping interp exact-cost knob
+# (GENESIS_INTERP_EXACT_COSTS); the per-game table TU comes with GEN_<prof>.
+list(APPEND RUNNER "${RUNNER_ROOT}/game_cycles.c")
 
 # Two owned-dump profiles: EU (PAL) and US (NTSC). ROMs stay outside the
 # checkout; paths are relative to each profile's game dir.
@@ -29,7 +32,7 @@ foreach(PROF eu us)
     genesisrecomp_add_generated_sources(GEN_${PROF} boogerman_${PROF}
         "${_game}" "${_rom}" REVERSE_DEBUG ON)
     add_executable(BoogermanRecomp_${PROF} ${RUNNER} ${GEN_${PROF}}
-        "${_game}/spec.c")
+        "${GEN_${PROF}_CYCLES}" "${_game}/spec.c")
     add_dependencies(BoogermanRecomp_${PROF} ${GEN_${PROF}_TARGET})
     target_include_directories(BoogermanRecomp_${PROF} PRIVATE
         "${GEN_${PROF}_DIR}" "${RUNNER_ROOT}" "${RUNNER_ROOT}/include"
