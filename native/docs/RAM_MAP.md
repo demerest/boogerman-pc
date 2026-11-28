@@ -1212,7 +1212,7 @@ silently filters taps above 0x2212 — set HI≥550A to tap the 54FC span.
   exact-cycle accounting (DBF/DMA/spin-yield/lockstep granularity) to close
   +3/+7; then EU attract-selector (s100) + s103e CRAM/render.
 
-## s108: boot exact-cycle accounting — +3 = VDP data-write pacing (W=6 closes boot to oracle f20); adoption blocked by assist-tuned 68K/Z80 fixed point (default W=0); probes + hot-loop map kept; US route frame-identical (2026-11-29)
+## s108: boot exact-cycle accounting — +3 = VDP data-write pacing (W=6 closes boot to oracle f20); adoption blocked by assist-tuned 68K/Z80 fixed point (default W=0); probes + hot-loop map kept; US route frame-identical (2026-11-29) — "adoption blocked" SUPERSEDED by s109 (census artifact; W=6 adopted for US)
 
 - **TAP SEMANTICS CORRECTED**: 0288 = per-V-int counter (first tick = boot
   length: native f17-18, web f20); 0286 = title-service/main-loop counter
@@ -1262,3 +1262,42 @@ silently filters taps above 0x2212 — set HI≥550A to tap the 54FC span.
   b0a/b0b/b6a/b6b (boot peeks), ur/ur2/ur3 (route); disasm s108c/d/e.
   NEXT s109: adopt W=6 via assist re-tune / stall-consistent Z80 pacing;
   0286 span knob; then EU attract-selector (s100) + s103e CRAM/render.
+
+## s109: W=6 ADOPTED as US default boot pacing (s108 "adoption blocked" = census artifact + absolute-tail misalignment); retimed route proven alive; Z80 stall-pause knob kept inert; 0286 lockstep knob viable, deferred; EU deferred (2026-11-29)
+
+- **S108 CORRECTION**: boot-gated W=6 commits attract 0244=0x34 @1816, Start
+  0x1 @2346, level-init 0258=0 @2821, flush 0258=1 @10410 normally (s109ur6,
+  grep census). s108ur2's "0244 silent" = broken PS Select-String census +
+  OBJ-TL tap anomaly, NOT behavior. Z80 phase at unmask NOT the
+  discriminator: W=6+GENESIS_Z80_VDP_PAUSE ~= W=6 (s109ur6p vs ur6, insns
+  225221718 vs 225221590, markers identical).
+- **REAL RESIDUAL = INPUT ALIGNMENT**: early route markers +1 vs W=0 but
+  flush -1 (camera-gated WAIT_RAM16_GE 0698 absorbs drift non-uniformly);
+  the absolute-frame sewers tail (10331 DOWN … 12629 DOWN) missed the exit
+  hold. Tail retimed -1 ⇒ exit 0258=2 @12706, lives 022E=2, sewers f11000
+  PNG alive + HUD bar, fallbacks/irq_caps 0 (s109ur6r).
+- **ADOPTED (US)**: vdp_wait_cycles default = g_genesis_pal ? 0 : 6,
+  boot-gated at FF0288!=0 (post-boot pacing stays 0). Default boot peek
+  s109adb f31 v0288=12 ⇒ first tick f20 = oracle. EU keeps W=0 pending its
+  oracle boot measure + attract re-verify (s110). replay-best.input =
+  retimed -1 route, proven under DEFAULT env (s109ad: 2821/10410/12706,
+  insns 224899492 identical to ur6r); replay-w0.input = preserved W=0 route
+  (pair GENESIS_VDP_WAIT_CYCLES=0; s109ur0 frame-identical
+  2820/10411/12707). Replay/Trace bats pick up replay-best automatically.
+- **PAUSE KNOB KEPT (inert)**: GENESIS_Z80_VDP_PAUSE ⇒
+  machine_z80_sync_stamp() subtracts this frame's g_vdp_pause_stalls*7 from
+  the Z80 sync stamp (lockstep + FULL_SYNC choke) and the per-line top-up
+  subtracts the line's stall share (228*lines - stalls*7/15 cumulative).
+  Withholds stall-derived Z80 time so Z80-at-unmask == W=0; measured not
+  load-bearing for the route; default off.
+- **0286 SPAN KNOB VIABLE, DEFERRED**: -NoLockstep (FULL_SYNC on) route ALIVE
+  (s109nl0: level-init 2830, flush 10410, exit 12707; chunk_yields 2.9M vs
+  25.3M lockstep). s107: 0286 first tick 74 lockstep-on / 78 off / 84 clean
+  vs web 83. Adoption (boot-only lockstep / sub-chunk granularity) needs its
+  own route retime + proof ⇒ s110.
+- **PROBES**: [CYC-PEEK] extended at exit: v0244/v0258/v05D4/v02BA/v0A65/
+  v1506 (title/attract install + route markers).
+- **TOOLING/RUNS**: peeks a0/a6/a6p (f100), b0/b6p (f31); routes ur0/ur6/ur6p
+  (13000f); ur6r (retimed); nl0 (lockstep-off); ad/adb (adoption proof).
+  NEXT s110: 0286 span adoption; EU oracle boot + W=6 PAL; EU attract
+  selector (s100) + s103e CRAM/render.

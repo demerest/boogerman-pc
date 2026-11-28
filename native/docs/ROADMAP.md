@@ -2496,19 +2496,52 @@ verifiable much sooner.
     * => Next: s109 = adopt W=6 boot fidelity via assist re-tune /
       stall-consistent Z80 pacing + 0286 span knob; then EU attract-selector
       residual (s100) + s103e CRAM/render.
+  - **Session 109 (2026-11-29): W=6 ADOPTED as US default boot pacing — s108
+    "adoption blocked" CORRECTED (census artifact + absolute-tail
+    misalignment, not a broken fixed point); retimed route proven alive;
+    Z80 stall-pause knob kept (measured inert); 0286 lockstep knob viable
+    (lockstep-off route alive), adoption deferred; EU attract deferred.**
+    * S108 CORRECTION: reliable grep census shows boot-gated W=6 commits
+      attract 0244=0x34 @1816, Start 0x1 @2346, level-init 0258=0 @2821,
+      flush @10410 normally (s109ur6). s108ur2's "0244 silent" was the broken
+      PS Select-String census + OBJ-TL tap anomaly. Z80 phase at unmask was
+      NOT the discriminator: W=6+pause ~= W=6 (insns 225221718 vs 225221590).
+    * REAL RESIDUAL = input alignment: early markers +1 but flush -1 vs W=0
+      (camera-gated WAIT_RAM16_GE absorbs drift non-uniformly); the
+      absolute-frame sewers tail missed the exit hold. Tail retimed -1 ⇒
+      exit 0258=2 @12706, lives 2, sewers f11000 PNG alive + HUD bar,
+      fallbacks/irq_caps 0 (s109ur6r).
+    * ADOPTED: vdp_wait_cycles default = g_genesis_pal ? 0 : 6 (boot-gated).
+      US boot f20 = oracle (default peek s109adb f31 v0288=12). EU keeps 0
+      pending its oracle boot length + attract re-verify (s110).
+      replay-best.input = retimed route, proven under DEFAULT env (s109ad:
+      2821/10410/12706, insns identical to ur6r); replay-w0.input preserves
+      the W=0 route (pair GENESIS_VDP_WAIT_CYCLES=0; s109ur0 frame-identical
+      2820/10411/12707). Bats pick up replay-best automatically.
+    * KEPT KNOB GENESIS_Z80_VDP_PAUSE: machine_z80_sync_stamp() subtracts
+      this frame's boot VDP stalls from the Z80 sync stamp + per-line top-up
+      (withholds stall-derived Z80 time). Measured NOT load-bearing; off.
+    * 0286 SPAN KNOB (b): -NoLockstep (FULL_SYNC on) route ALIVE (s109nl0:
+      level-init 2830, flush 10410, exit 12707) ⇒ lockstep-granularity knob
+      viable (s107: 0286 first tick 74 on / 78 off / 84 clean vs web 83).
+      Adoption deferred s110: needs its own route retime + proof and keeps
+      the boot-handshake margin question open.
+    * PROBES: [CYC-PEEK] extended (v0244/v0258/v05D4/v02BA/v0A65/v1506).
+    * METHOD: peeks a0/a6/a6p/b0/b6p; routes ur0/ur6/ur6p; retimed ur6r;
+      lockstep-off nl0; adoption ad/adb. (d) EU attract-selector residual
+      (s100) + s103e CRAM/render deferred to s110.
+    * => Next: s110 = 0286 span knob adoption (boot-only lockstep / chunk
+      granularity, route retime + proof); EU oracle boot measure + W=6 PAL
+      adoption if it closes; EU attract-selector residual (s100) + s103e.
   Next experiments (anticipated, in order):
-  1. Boot pacing adoption + EU attract (s109): s108 localized the +3
-     pre-unmask gap to per-word VDP data-write wait states (65536 writes in
-     the two boot VRAM clears; GENESIS_VDP_WAIT_CYCLES=6 boot-gated reproduces
-     oracle f20 exactly) but showed the assist-tuned boot-end 68K/Z80 service
-     phase is load-bearing: any W>0 breaks attract commit because the Z80
-     keeps its per-line budget during 68K stalls. (a) Re-tune the boot
-     assists / make Z80 pacing stall-consistent so W=6 can ship without
-     breaking the proven gameplay fixed point; (b) close the 0286
-     title-service span residual (74/76 vs web 83; lockstep sub-chunk
-     granularity knob from s107); (c) re-verify US route alive; (d) EU
+  1. Scheduler-span + EU fidelity (s110): (a) adopt the 0286 title-service
+     span knob (s109nl0 proved lockstep-off + FULL_SYNC route alive; 78 vs
+     web 83; clean 84 breaks gameplay) via boot-only lockstep or sub-chunk
+     granularity, with its own route retime + alive proof; (b) measure the
+     EU oracle boot length, adopt W=6 PAL if it closes, then the EU
      attract-selector residual (s100: demo commits ~6 iters early, render
-     BLACK) then s103e CRAM/render.
+     BLACK) and s103e CRAM/render; (c) retire GENESIS_Z80_VDP_PAUSE if still
+     inert.
   2. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
      service tick/acks (2B6 pad history wrap), 054C/0524/0548, Z80 iff1/$0038
      handler; retire the s59/s60/s61/s62 emulations; audio fidelity.
