@@ -10,6 +10,7 @@ param(
     [switch]$TitleAssist,
     [switch]$NoSplashAssist,
     [switch]$NoLockstep,
+    [string]$Lockstep = '',
     [switch]$NoZ80Sync,
     [switch]$NoBusHalt,
     [switch]$NoBootAssist,
@@ -22,7 +23,11 @@ $ErrorActionPreference = 'Stop'
 # ON — the old -No* switches were no-ops (s106 matrix partly invalid). Remove
 # the variable to disable.
 if ($NoBootAssist) { Remove-Item Env:GENESIS_BOOT_ASSIST -ErrorAction SilentlyContinue } else { $env:GENESIS_BOOT_ASSIST='1' }
-if ($NoLockstep) { Remove-Item Env:GENESIS_LOCKSTEP -ErrorAction SilentlyContinue } else { $env:GENESIS_LOCKSTEP='1' }
+# s110: engine parses GENESIS_LOCKSTEP by value (1/boot/0); unset = region
+# default (US boot-only, PAL full). -Lockstep forces a mode; -NoLockstep = 0.
+if ($Lockstep) { $env:GENESIS_LOCKSTEP=$Lockstep }
+elseif ($NoLockstep) { $env:GENESIS_LOCKSTEP='0' }
+else { Remove-Item Env:GENESIS_LOCKSTEP -ErrorAction SilentlyContinue }
 if ($NoZ80Sync) { Remove-Item Env:GENESIS_Z80_FULL_SYNC -ErrorAction SilentlyContinue } else { $env:GENESIS_Z80_FULL_SYNC='1' }
 if ($NoBusHalt) { Remove-Item Env:GENESIS_Z80_NO_BUS_HALT -ErrorAction SilentlyContinue } else { $env:GENESIS_Z80_NO_BUS_HALT='1' }
 $env:GENESIS_WATCHDOG_INSN='400000000'; $env:GENESIS_WATCHDOG_BUS='100000000'

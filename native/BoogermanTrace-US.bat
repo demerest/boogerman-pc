@@ -10,7 +10,8 @@ rem approximate moment (or just quit right after) and send both logs.
 set GENESIS_Z80_NO_BUS_HALT=1
 set GENESIS_WATCHDOG_INSN=400000000
 set GENESIS_WATCHDOG_BUS=100000000
-set GENESIS_LOCKSTEP=1
+rem s110: boot-only lockstep (boot f20 = oracle; post-boot single chunk).
+set GENESIS_LOCKSTEP=boot
 set GENESIS_Z80_FULL_SYNC=1
 set GENESIS_BOOT_ASSIST=1
 set GENESIS_STDERR_LOG=%~dp0build\trace-err.log

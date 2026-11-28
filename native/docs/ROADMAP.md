@@ -2533,15 +2533,54 @@ verifiable much sooner.
     * => Next: s110 = 0286 span knob adoption (boot-only lockstep / chunk
       granularity, route retime + proof); EU oracle boot measure + W=6 PAL
       adoption if it closes; EU attract-selector residual (s100) + s103e.
+  - **Session 110 (2026-11-29): boot-only lockstep ADOPTED as US default
+    scheduler (0286 span 79-80 vs full-64 75-76, web 83; boot f20 kept);
+    route proven alive with the UNCHANGED s109 tail; W=6 ADOPTED for PAL
+    (EU oracle boot f17 = native W=6 f17; attract +1f inert);
+    GENESIS_Z80_VDP_PAUSE RETIRED (inert twice).**
+    * SCHEDULER KNOB: GENESIS_LOCKSTEP now value-parsed: 1 = full sub-chunk
+      lockstep, boot = lockstep only until the boot gate (FF0288!=0, shared
+      glue_boot_done()) then single chunk, 0/off = legacy. Unset = region
+      default (US boot-only, PAL full). GENESIS_LOCKSTEP_CHUNK tunes the
+      sub-chunk span (default 64). s69: -Lockstep <mode> forces, -NoLockstep
+      = 0, unset = region default; US bats set LOCKSTEP=boot.
+    * SPAN MATRIX (f100/f80 exit peeks, 0286 ticks every 2 frames): full-64
+      first tick ~75-76; boot-only ~79-80; off ~79-81; chunk244 ~79-80;
+      chunk32 ~69-70 AND boot f19 (rejected); chunk>=64 keeps boot f20.
+      Web US re-verified f20/f83 (s110wus). Coarser saturates ~79-81 with
+      FULL_SYNC on (clean 84 breaks gameplay, s107) => the remaining 3-4f
+      to 83 is the s106 boot-established iteration offset, NOT granularity.
+      boot-only chosen: best viable span + proven boot interleave + nl0-
+      proven post-boot scheduler.
+    * ROUTE PROVEN s110urB (13000f, plain default env, replay-best tail
+      UNCHANGED): attract 0244=34 @1820, Start @2356, level-init 0258=0
+      @2831 + lives 2, flush @10409, mode24 @10439, exit 0258=2 @12706
+      (same exit as s109 — no retime needed); sewers f11000 PNG alive +
+      HUD bar (score 1150); fallback_hits 0 through f12960.
+    * EU: web oracle boot f17 (s110weu); native EU W=0 f16 / W=6 f17
+      (s110e0/e6) => vdp_wait_cycles default 6 for BOTH regions. EU attract
+      commit @1803 (W=0) vs @1804 (W=6), same pc 015664 => +1f inert; the
+      s100 selector residual is untouched => s111.
+    * RETIRED GENESIS_Z80_VDP_PAUSE: inert under boot-only too (s110p0s vs
+      p1s: insns 45690932 vs 45691062, markers identical; cf. s109 ur6~=ur6p).
+      machine_z80_sync_stamp = plain wall-frame stamp; g_vdp_pause_stalls
+      and the per-line top-up subtraction removed. Post-retire sanity
+      s110sanU/sanE insns IDENTICAL to the pre-retire proofs (1303668 /
+      1796132).
+    * replay-w0.input now pairs GENESIS_VDP_WAIT_CYCLES=0 AND
+      GENESIS_LOCKSTEP=1 (its proof was under full lockstep).
+    * METHOD: matrix mB/mF/mO/mF32/mF128/mF244 + mB80/mF80/mO80; web
+      wus/weu; EU e0/e6 + eu0/eu6 (2800f attract); route urB; pause
+      p0/p1/p0s/p1s; sanity sanU/sanE.
+    * => Next: s111 = EU attract-selector residual (s100: demo commits ~6
+      iters early, render BLACK) + s103e CRAM/render; 0286 span residual
+      (79-80 vs 83) via the boot iteration-offset work (M3 sound/Z80 RE).
   Next experiments (anticipated, in order):
-  1. Scheduler-span + EU fidelity (s110): (a) adopt the 0286 title-service
-     span knob (s109nl0 proved lockstep-off + FULL_SYNC route alive; 78 vs
-     web 83; clean 84 breaks gameplay) via boot-only lockstep or sub-chunk
-     granularity, with its own route retime + alive proof; (b) measure the
-     EU oracle boot length, adopt W=6 PAL if it closes, then the EU
-     attract-selector residual (s100: demo commits ~6 iters early, render
-     BLACK) and s103e CRAM/render; (c) retire GENESIS_Z80_VDP_PAUSE if still
-     inert.
+  1. EU fidelity (s111): the EU attract-selector residual (s100: demo
+     commits ~6 iters early vs web-EU, render BLACK; W=6 PAL now adopted,
+     boot f17 = oracle) and s103e CRAM/render; then the 0286 span residual
+     (boot-only 79-80 vs web 83 = s106 boot-established iteration offset;
+     granularity saturates ~79-81 with FULL_SYNC on) via M3 sound/Z80 RE.
   2. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
      service tick/acks (2B6 pad history wrap), 054C/0524/0548, Z80 iff1/$0038
      handler; retire the s59/s60/s61/s62 emulations; audio fidelity.

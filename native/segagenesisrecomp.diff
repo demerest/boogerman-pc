@@ -53,7 +53,7 @@ index 2503230..4ef0ae4 100644
          handle_frame_info(id);
      } else if (strcmp(cmd, "frame_range") == 0) {
 diff --git a/runner/glue.c b/runner/glue.c
-index 4eee55c..3da158d 100644
+index 4eee55c..6b68d90 100644
 --- a/runner/glue.c
 +++ b/runner/glue.c
 @@ -214,6 +214,7 @@ static uint32_t g_rdb_current_func = 0;
@@ -515,7 +515,7 @@ index 4eee55c..3da158d 100644
  }
  
  /* Bounded no-progress fallback for Z80 RAM polls the scheduler cannot
-@@ -1916,6 +2286,57 @@ static int z80_no_progress_bound(uint32_t addr)
+@@ -1916,6 +2286,50 @@ static int z80_no_progress_bound(uint32_t addr)
      return 0;
  }
  
@@ -528,23 +528,20 @@ index 4eee55c..3da158d 100644
 + * NTSC (boot f20 = oracle; route proven alive with the -1 retimed sewers
 + * tail, s109ur6r). s108's "adoption blocked / 0244 never commits" was a
 + * broken-census artifact plus absolute-tail misalignment, NOT a broken
-+ * fixed point: W=6 commits attract/Start/level-load normally. PAL keeps 0
-+ * until its oracle boot length + attract residual are re-verified (s110).
++ * fixed point: W=6 commits attract/Start/level-load normally. s110: PAL
++ * adopted too (EU oracle boot f17 = native W=6 f17; attract +1f inert).
 + * GENESIS_VDP_WAIT_CYCLES overrides (boot-window only, see vdp_bus_wait). */
-+/* s109: cumulative boot-window VDP data-write stall cycles. With
-+ * GENESIS_Z80_VDP_PAUSE the Z80 sync stamp and per-line top-up subtract this
-+ * (per frame / per line), so the Z80 does not accrue the stall time and its
-+ * state at unmask matches the proven W=0 fixed point while W=6 stretches the
-+ * 68K boot to the oracle's f20. Freezes at unmask (boot-gated charge).
-+ * Measured NOT load-bearing for the route (s109ur6 ~= ur6p): the Z80 phase at
-+ * unmask was not the discriminator; kept as a fidelity knob, default off. */
-+uint64_t g_vdp_pause_stalls = 0;
++/* s110: boot-window gate shared with the scheduler (boot-only lockstep). */
++static int g_boot_done;
++int glue_boot_done(void) { return g_boot_done; }
 +static uint32_t vdp_wait_cycles(void)
 +{
 +    static int init = 0; static uint32_t w;
 +    if (!init) {
 +        const char *e = getenv("GENESIS_VDP_WAIT_CYCLES");
-+        w = e ? (uint32_t)strtoul(e, 0, 10) : (g_genesis_pal ? 0u : 6u);
++        /* s110: PAL adopted too — EU oracle boot f17 (web s110weu) = native
++         * W=6 f17 (s110e6); attract commit shifts +1f only (eu0/eu6). */
++        w = e ? (uint32_t)strtoul(e, 0, 10) : 6u;
 +        init = 1;
 +    }
 +    return w;
@@ -557,23 +554,19 @@ index 4eee55c..3da158d 100644
 +         * s109: the s108ur2 "0244 silent" reading was a census artifact —
 +         * boot-gated W=6 commits attract/Start/level-load normally; only the
 +         * absolute-frame sewers tail needed a -1 retime (s109ur6r). */
-+        static int boot_done = 0;
-+        if (!boot_done &&
++        if (!g_boot_done &&
 +            gbus_read16(&g_machine.bus, 0x00FF0288u) != 0)
-+            boot_done = 1;
-+        if (boot_done) return;
++            g_boot_done = 1;
++        if (g_boot_done) return;
 +        uint32_t w = vdp_wait_cycles() * (uint32_t)words;
-+        if (w) {
-+            glue_charge_68k_stall(w);
-+            g_vdp_pause_stalls += w;
-+        }
++        if (w) glue_charge_68k_stall(w);
 +    }
 +}
 +
  uint16_t m68k_read16(uint32_t byte_addr)
  {
      byte_addr &= 0xFFFFFFu;
-@@ -2045,17 +2466,91 @@ uint32_t m68k_read32(uint32_t byte_addr)
+@@ -2045,17 +2459,91 @@ uint32_t m68k_read32(uint32_t byte_addr)
      return ((uint32_t)hi << 16) | (uint32_t)lo;
  }
  
@@ -665,7 +658,7 @@ index 4eee55c..3da158d 100644
      HYBRID_BUMP_CYCLES();
      if (g_mem_write_trace_fn) {
          g_mem_write_trace_fn(byte_addr,      (uint8_t)(val >> 8), g_audio_cycle_counter);
-@@ -2069,8 +2564,10 @@ void m68k_write8(uint32_t byte_addr, uint8_t val)
+@@ -2069,8 +2557,10 @@ void m68k_write8(uint32_t byte_addr, uint8_t val)
      byte_addr &= 0xFFFFFFu;
      watchdog_check(byte_addr, 1, val);
      bus_ring_push(byte_addr, 3);
@@ -676,7 +669,7 @@ index 4eee55c..3da158d 100644
      if (s_io_log_enabled && byte_addr >= 0xA10000u && byte_addr <= 0xA1001Fu) {
          if (s_io_log_count < 200) {
              fprintf(stderr, "[IO-W] $%06X <= 0x%02X (vblk=%d frame=%"PRIu64")\n",
-@@ -2089,12 +2586,15 @@ void m68k_write32(uint32_t byte_addr, uint32_t val)
+@@ -2089,12 +2579,15 @@ void m68k_write32(uint32_t byte_addr, uint32_t val)
      byte_addr &= 0xFFFFFFu;
      watchdog_check(byte_addr, 1, (uint32_t)(val >> 16));
      bus_ring_push(byte_addr, 5);
@@ -692,7 +685,7 @@ index 4eee55c..3da158d 100644
      /* Bump once for the whole 32-bit op — both halves at same cycle.
       * Critical for VDP control port: the VDP latches a 32-bit command
       * from two consecutive 16-bit writes. If VDP sync runs between
-@@ -2913,3 +3413,29 @@ int glue_rb_fiber_stack_range(uintptr_t *lo, uintptr_t *top)
+@@ -2913,3 +3406,29 @@ int glue_rb_fiber_stack_range(uintptr_t *lo, uintptr_t *top)
  {
      return s_game_fiber ? fiber_stack_range(s_game_fiber, lo, top) : -1;
  }
@@ -1780,10 +1773,10 @@ index 0054723..f55774a 100644
      /* YM2612 timer/status state. Audio register writes are rendered later by
       * the cycle-stamped mixer, but the emulated CPUs must observe timer flags
 diff --git a/runner/video/genesis_machine.c b/runner/video/genesis_machine.c
-index 9718e2f..bd242bf 100644
+index 9718e2f..fa57824 100644
 --- a/runner/video/genesis_machine.c
 +++ b/runner/video/genesis_machine.c
-@@ -15,9 +15,18 @@
+@@ -15,9 +15,19 @@
  #include "chip_trace.h"   /* [CHIP-TRACE] shared FM/PSG stream ring + g_snd_* globals */
  #include <string.h>
  #include <stdio.h>   /* [SND-TRACE] temporary sound-command lifecycle trace */
@@ -1798,11 +1791,12 @@ index 9718e2f..bd242bf 100644
 +/* 68K master-clock accounting (glue.c) for the LOCKSTEP sub-chunk sync. */
 +extern uint32_t g_audio_cycle_counter;
 +extern uint32_t g_68k_stamp_rebase;
++extern int glue_boot_done(void);   /* s110 boot-only lockstep gate (glue.c) */
 +
  /* ===================== [SND-TRACE] sound-command lifecycle =================
   * Always-on in-memory ring (no I/O in the hot path — PRINCIPLES #17/#18).
   * Auto-discovers the SMPS Z80 command mailbox by watching the 68K's *gameplay*
-@@ -30,6 +39,7 @@ GenesisMachine g_machine;
+@@ -30,6 +40,7 @@ GenesisMachine g_machine;
   * (so the oracle build has them too). This scheduler still owns/advances
   * g_snd_frame + g_snd_line per scanline below. */
  uint8_t       g_sndwatch[0x2000];    /* 1 = a gameplay 68K write touched this  */
@@ -1810,7 +1804,7 @@ index 9718e2f..bd242bf 100644
  
  #ifndef GEN_DEV_TRACE
  /* Prod builds: no ring memory, no captures, dumps report "not compiled in".
-@@ -45,7 +55,7 @@ void snd_trace_dump(const char *path)
+@@ -45,7 +56,7 @@ void snd_trace_dump(const char *path)
  void z80_ram_dump(const char *path)
  { (void)path; fprintf(stderr, "[SND] z80 dump not compiled in (build with GEN_DEV_TRACE=ON)\n"); }
  #else /* GEN_DEV_TRACE */
@@ -1819,7 +1813,7 @@ index 9718e2f..bd242bf 100644
  
  enum { SND_68KW = 1, SND_Z80W, SND_VASSERT, SND_VACCEPT, SND_BUS };
  typedef struct {
-@@ -53,6 +63,7 @@ typedef struct {
+@@ -53,6 +64,7 @@ typedef struct {
      uint16_t addr, pcz, line, pad;
      uint32_t frame;
      uint64_t master;
@@ -1827,7 +1821,7 @@ index 9718e2f..bd242bf 100644
      const char *tag;                 /* BUS only: REQ / RESET_OFF / REQ-READack */
  } SndEvt;
  #define SND_RING_N 65536u
-@@ -64,12 +75,29 @@ static SndEvt *snd_evt(uint8_t type) {
+@@ -64,12 +76,29 @@ static SndEvt *snd_evt(uint8_t type) {
      e->master = g_machine.master_cycle;
      e->pcz = (uint16_t)g_machine.z80.pc;
      e->addr = 0; e->v1 = e->v2 = e->flags = 0; e->tag = 0;
@@ -1857,7 +1851,7 @@ index 9718e2f..bd242bf 100644
      if (!g_snd_trace || g_snd_frame < SND_TRACE_START_FRAME) return;
      off &= 0x1FFFu;
      g_sndwatch[off] = 1;
-@@ -79,6 +107,7 @@ void snd_trace_68k_write(uint16_t off, uint8_t oldv, uint8_t newv,
+@@ -79,6 +108,7 @@ void snd_trace_68k_write(uint16_t off, uint8_t oldv, uint8_t newv,
  }
  void snd_trace_z80(uint16_t off, uint8_t val, int is_write)
  {
@@ -1865,7 +1859,7 @@ index 9718e2f..bd242bf 100644
      if (!g_snd_trace || !is_write) return;     /* writes only (clears/sets) */
      SndEvt *e = snd_evt(SND_Z80W);
      e->addr = (uint16_t)(off & 0x1FFFu); e->v1 = val;
-@@ -107,8 +136,9 @@ void snd_trace_dump(const char *path)
+@@ -107,8 +137,9 @@ void snd_trace_dump(const char *path)
              fprintf(f, "f=%u sl=%u mc=%llu Z80W   pcz=$%04X z80[$%04X]=$%02X\n",
                      e->frame, e->line, (unsigned long long)e->master, e->pcz, e->addr, e->v1); break;
          case SND_VASSERT:
@@ -1877,7 +1871,7 @@ index 9718e2f..bd242bf 100644
          case SND_VACCEPT:
              fprintf(f, "f=%u sl=%u mc=%llu VINT-ACCEPT pcz=$%04X\n",
                      e->frame, e->line, (unsigned long long)e->master, e->pcz); break;
-@@ -379,8 +409,8 @@ void machine_set_pad_type(int port, int six_button)
+@@ -379,8 +410,8 @@ void machine_set_pad_type(int port, int six_button)
      if (port >= 0 && port < 2) g_machine.bus.pad_type[port] = six_button ? 1 : 0;
  }
  
@@ -1888,7 +1882,7 @@ index 9718e2f..bd242bf 100644
  #define MASTER_PER_LINE 3420u
  #define M68K_PER_LINE   488u
  #define Z80_PER_LINE    228u
-@@ -443,12 +473,24 @@ static uint64_t s_z80_progress = 0;
+@@ -443,12 +474,24 @@ static uint64_t s_z80_progress = 0;
  /* [Z80-SYNC] always-on counters (see machine_z80_sync_to). */
  static uint64_t s_z80_sync_calls, s_z80_sync_runs, s_z80_sync_cycles,
                  s_z80_sync_halted, s_z80_sync_halted_cycles, s_z80_sync_capped;
@@ -1914,7 +1908,7 @@ index 9718e2f..bd242bf 100644
      /* The 68K pulsed the Z80 reset line while halted — restart the core at
       * $0000 now that it's released, so it runs the freshly-uploaded driver
       * from its entry point (not from a stale, pre-upload PC). */
-@@ -464,6 +506,49 @@ static int z80_ready(GenesisMachine *m)
+@@ -464,6 +507,49 @@ static int z80_ready(GenesisMachine *m)
      return 1;
  }
  
@@ -1964,7 +1958,7 @@ index 9718e2f..bd242bf 100644
  /* Execute Z80 instructions from line-relative cycle `done` until it reaches
   * `target`; returns the cycle reached (>= target: the last instruction may
   * overshoot). Each instruction's chip writes stamp at its start cycle. */
-@@ -484,6 +569,7 @@ static uint32_t z80_run_span(GenesisMachine *m, uint32_t done, uint32_t target)
+@@ -484,6 +570,7 @@ static uint32_t z80_run_span(GenesisMachine *m, uint32_t done, uint32_t target)
          done+=z80_recomp_step_one();
  #else
          unsigned long c0 = m->z80.cyc;
@@ -1972,7 +1966,7 @@ index 9718e2f..bd242bf 100644
          z80_step(&m->z80);     /* one instruction, then interrupt processing */
          done += (uint32_t)(m->z80.cyc - c0);
  #endif
-@@ -523,6 +609,79 @@ static uint32_t z80_run_span(GenesisMachine *m, uint32_t done, uint32_t target)
+@@ -523,6 +610,59 @@ static uint32_t z80_run_span(GenesisMachine *m, uint32_t done, uint32_t target)
   * cannot see. Only a multi-frame handler (Sonic 1's SEGA PCM V-int) can reach
   * that; it is counted, and glue.c's bounded no-progress fallback covers a
   * poll that waits on a capped Z80. */
@@ -2021,38 +2015,18 @@ index 9718e2f..bd242bf 100644
 +    s_z80_arb_cycles += want - have;
 +}
 +
-+/* s109: GENESIS_Z80_VDP_PAUSE withholds the boot VDP-stall time from the Z80
-+ * timeline so W=6 (oracle boot length) keeps the Z80 state at unmask equal to
-+ * the proven W=0 pacing. The stamp stays wall-frame-relative: subtract only
-+ * the stalls charged THIS frame (frame base re-armed at the line-0 wrap). */
-+extern uint64_t g_vdp_pause_stalls;
-+static int z80_vdp_pause_on(void)
-+{
-+    static int on = -1;
-+    if (on < 0) {
-+        const char *e = getenv("GENESIS_Z80_VDP_PAUSE");
-+        on = e && *e && *e != '0';
-+    }
-+    return on;
-+}
++/* s110: GENESIS_Z80_VDP_PAUSE RETIRED — measured inert twice (s109 ur6~=ur6p
++ * full-lockstep, s110 p0s~=p1s boot-only: insns delta 130/45.7M, markers
++ * identical). The stamp is the plain wall-frame-relative 68K master clock. */
 +uint32_t machine_z80_sync_stamp(void)
 +{
-+    uint32_t s = g_audio_cycle_counter * 7u + g_68k_stamp_rebase;
-+    if (z80_vdp_pause_on()) {
-+        static uint32_t frame_base, last_line_base;
-+        uint32_t tot = (uint32_t)g_vdp_pause_stalls;
-+        if (s_line_base < last_line_base) frame_base = tot;
-+        last_line_base = s_line_base;
-+        uint32_t sub = (tot - frame_base) * 7u;
-+        s = sub < s ? s - sub : 0;
-+    }
-+    return s;
++    return g_audio_cycle_counter * 7u + g_68k_stamp_rebase;
 +}
 +
  void machine_z80_sync_to(uint32_t master_now)
  {
      GenesisMachine *m = &g_machine;
-@@ -531,22 +690,53 @@ void machine_z80_sync_to(uint32_t master_now)
+@@ -531,22 +671,53 @@ void machine_z80_sync_to(uint32_t master_now)
       * The next assertion still ahead of the Z80's line is this frame's when
       * that point has not been reached yet, else the next frame's. */
      const uint32_t irq_at = ((uint32_t)gvdp_screen_height(&m->vdp) + 1u) * MASTER_PER_LINE;
@@ -2112,7 +2086,7 @@ index 9718e2f..bd242bf 100644
          return;
      }
      if (clamped) s_z80_sync_capped++;   /* a running Z80 stopped short of the 68K */
-@@ -554,19 +744,33 @@ void machine_z80_sync_to(uint32_t master_now)
+@@ -554,19 +725,33 @@ void machine_z80_sync_to(uint32_t master_now)
      m->z80_cycle_debt = done - s_z80_line_target;
      s_z80_sync_runs++;
      s_z80_sync_cycles += done - have;
@@ -2147,7 +2121,7 @@ index 9718e2f..bd242bf 100644
      if (!z80_ready(m)) return;
      int pend_before =
  #ifdef GENESIS_Z80_RECOMP
-@@ -641,9 +845,26 @@ void machine_run_frame_ex(GenesisScanlineSink sink, void *user,
+@@ -641,9 +826,44 @@ void machine_run_frame_ex(GenesisScanlineSink sink, void *user,
          s_line_base = (uint32_t)line * MASTER_PER_LINE;
          s_z80_off   = 0;   /* 68K writes during the chunk below land at the line start */
          s_z80_line_target = 0;   /* Z80 sits at line-relative z80_cycle_debt */
@@ -2162,11 +2136,29 @@ index 9718e2f..bd242bf 100644
 +         * at the hardware ratio even inside tight non-bus handshake loops (the
 +         * boot sound-init wait). Default = single chunk (legacy). */
 +        {
-+            static int lockstep = -1;
-+            if (lockstep < 0) lockstep = getenv("GENESIS_LOCKSTEP") != NULL;
-+            if (lockstep) {
-+                for (uint32_t k = 0; k < M68K_PER_LINE; k += 64) {
-+                    uint32_t n = (M68K_PER_LINE - k) < 64 ? (M68K_PER_LINE - k) : 64;
++            /* s110: GENESIS_LOCKSTEP values: 1 = sub-chunk lockstep for the
++             * whole run; boot = lockstep only until the boot gate (FF0288!=0,
++             * same gate as the VDP wait) then single chunk; 0/off = legacy
++             * single chunk. Unset = region default (US boot-only, PAL full).
++             * GENESIS_LOCKSTEP_CHUNK tunes the sub-chunk span (default 64). */
++            static int ls_mode = -1;
++            static uint32_t chunk = 64;
++            if (ls_mode < 0) {
++                const char *e = getenv("GENESIS_LOCKSTEP");
++                if (e && *e) {
++                    if (!strcmp(e, "0") || !strcmp(e, "off")) ls_mode = 0;
++                    else if (!strcmp(e, "boot")) ls_mode = 2;
++                    else ls_mode = 1;
++                } else ls_mode = g_genesis_pal ? 1 : 2;
++                const char *c = getenv("GENESIS_LOCKSTEP_CHUNK");
++                if (c) {
++                    uint32_t v = (uint32_t)strtoul(c, 0, 10);
++                    if (v && v <= M68K_PER_LINE) chunk = v;
++                }
++            }
++            if (ls_mode == 1 || (ls_mode == 2 && !glue_boot_done())) {
++                for (uint32_t k = 0; k < M68K_PER_LINE; k += chunk) {
++                    uint32_t n = (M68K_PER_LINE - k) < chunk ? (M68K_PER_LINE - k) : chunk;
 +                    glue_run_game_chunk(n);
 +                    machine_z80_sync_to(machine_z80_sync_stamp());
 +                }
@@ -2177,7 +2169,7 @@ index 9718e2f..bd242bf 100644
  
          /* If a prior V-int was latched while the 68K had IRQs masked (e.g. a
           * move #$2700,sr screen transition), deliver it now that the chunk above
-@@ -652,9 +873,28 @@ void machine_run_frame_ex(GenesisScanlineSink sink, void *user,
+@@ -652,9 +872,19 @@ void machine_run_frame_ex(GenesisScanlineSink sink, void *user,
          glue_own_vint_service_latched(&m->vdp);
          glue_own_hint_service_latched(&m->vdp);
  
@@ -2194,22 +2186,13 @@ index 9718e2f..bd242bf 100644
 +            if (!oc) { const char *e = getenv("GENESIS_Z80_OVERCLOCK");
 +                       oc = e ? (uint32_t)strtoul(e, 0, 10) : 0; if (!oc) oc = 1; }
 +            uint32_t zt = Z80_PER_LINE * oc;
-+            if (z80_vdp_pause_on()) {
-+                /* s109: withhold this line's stall-derived Z80 share from the
-+                 * top-up so cumulative Z80 time = 228*lines - stalls*7/15. */
-+                static uint32_t seen;
-+                uint32_t tot = (uint32_t)g_vdp_pause_stalls;
-+                uint32_t pz = (tot - seen) * 7u / MASTER_PER_Z80;
-+                seen = tot;
-+                zt = zt > pz ? zt - pz : 0;
-+            }
 +            step_z80(m, zt);
 +            s_z80_line_target = zt;   /* halted or not, the line's time passed */
 +        }
  
          /* Deliver interrupts to the 68K (and the Z80 at vblank). */
          if (irq & GVDP_IRQ_VBLANK) {
-@@ -679,11 +919,14 @@ void machine_run_frame_ex(GenesisScanlineSink sink, void *user,
+@@ -679,11 +909,14 @@ void machine_run_frame_ex(GenesisScanlineSink sink, void *user,
  #endif
              }
  #endif
@@ -2227,7 +2210,7 @@ index 9718e2f..bd242bf 100644
          }
  
 diff --git a/runner/video/genesis_machine.h b/runner/video/genesis_machine.h
-index 399932a..daa4bad 100644
+index 399932a..b783578 100644
 --- a/runner/video/genesis_machine.h
 +++ b/runner/video/genesis_machine.h
 @@ -27,6 +27,8 @@ typedef struct GenesisMachine {
@@ -2243,8 +2226,8 @@ index 399932a..daa4bad 100644
   * CPUs' handshakes see each other's progress. See genesis_machine.c. */
  #include <stdint.h>
  void machine_z80_sync_to(uint32_t master_now);
-+/* s109: STAMP_68K minus this frame's boot VDP-stall time when
-+ * GENESIS_Z80_VDP_PAUSE is on (Z80 stall-consistent pacing). */
++/* s110: the wall-frame-relative 68K master clock (STAMP_68K) used by the
++ * lockstep sub-chunk sync. GENESIS_Z80_VDP_PAUSE retired (measured inert). */
 +uint32_t machine_z80_sync_stamp(void);
 +/* s107 implicit bus arbitration: advance the Z80 position to master_now
 + * WITHOUT executing (the 68K owns the bus for the access window). */

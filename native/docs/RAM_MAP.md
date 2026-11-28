@@ -1300,4 +1300,43 @@ silently filters taps above 0x2212 — set HI≥550A to tap the 54FC span.
 - **TOOLING/RUNS**: peeks a0/a6/a6p (f100), b0/b6p (f31); routes ur0/ur6/ur6p
   (13000f); ur6r (retimed); nl0 (lockstep-off); ad/adb (adoption proof).
   NEXT s110: 0286 span adoption; EU oracle boot + W=6 PAL; EU attract
-  selector (s100) + s103e CRAM/render.
+  selector (s100) + s103e CRAM/render. — COMPLETED by s110 (below): EU W=6
+  adopted, pause knob retired, scheduler defaults changed.
+
+## s110: boot-only lockstep ADOPTED as US default scheduler; W=6 ADOPTED for PAL (EU boot f17 = oracle); GENESIS_Z80_VDP_PAUSE RETIRED; route proven with the UNCHANGED s109 tail (2026-11-29)
+
+- **SCHEDULER DEFAULTS**: GENESIS_LOCKSTEP value-parsed: 1 = full sub-chunk
+  lockstep, boot = lockstep until the boot gate then single chunk, 0/off =
+  legacy. Unset = region default (US boot-only, PAL full). Boot gate =
+  glue_boot_done() (FF0288!=0 — the SAME gate as the VDP data-write wait).
+  GENESIS_LOCKSTEP_CHUNK (default 64) = sub-chunk span knob. US bats set
+  LOCKSTEP=boot; s69: -Lockstep <mode> forces, -NoLockstep = 0, unset =
+  region default.
+- **SPAN TABLE** (0286 first tick; ticks every 2 frames; f100/f80 exit
+  peeks): full-64 ~75-76; boot-only ~79-80; off ~79-81; chunk244 ~79-80;
+  chunk32 ~69-70 AND boot f19 (rejected); chunk>=64 keeps boot f20. Web US
+  re-verified f20/f83 (s110wus). Remaining 3-4f to 83 = the s106
+  boot-established iteration offset: granularity saturates ~79-81 with
+  FULL_SYNC on (clean 84 breaks gameplay, s107) => M3 work, not a knob.
+- **ROUTE (s110urB, 13000f, plain default env, replay-best tail UNCHANGED)**:
+  attract 0244=34 @1820, Start @2356, level-init 0258=0 @2831 + lives 022E=2,
+  flush 0258=1 @10409, mode24 @10439, exit 0258=2 @12706 (same exit as s109
+  — no retime needed); sewers f11000 PNG alive + HUD bar (score 1150);
+  fallback_hits 0 through f12960. replay-w0.input now pairs
+  GENESIS_VDP_WAIT_CYCLES=0 AND GENESIS_LOCKSTEP=1 (proof was full lockstep).
+- **EU ADOPTED**: web EU oracle boot f17 (s110weu); native EU W=0 f16 /
+  W=6 f17 (s110e0/e6) => vdp_wait_cycles default 6 for BOTH regions.
+  EU attract commit @1803 (W=0) vs @1804 (W=6), same pc 015664 => +1f
+  inert; the s100 selector residual (demo ~6 iters early, render BLACK) is
+  untouched => s111. EU 0286 first tick ~61-64 native vs ~70-71 web =
+  attract-residual span, separate from the US span knob.
+- **PAUSE RETIRED**: GENESIS_Z80_VDP_PAUSE inert under boot-only too
+  (s110p0s vs p1s: insns 45690932 vs 45691062, markers identical; cf. s109
+  ur6~=ur6p). g_vdp_pause_stalls, the stamp subtraction and the per-line
+  top-up subtraction removed; machine_z80_sync_stamp = plain wall-frame
+  stamp. Post-retire sanity s110sanU/sanE insns IDENTICAL to pre-retire
+  proofs (1303668 US / 1796132 EU).
+- **RUNS**: matrix mB/mF/mO/mF32/mF128/mF244 + mB80/mF80/mO80; web wus/weu;
+  EU e0/e6 (f100) + eu0/eu6 (2800f attract); route urB; pause p0/p1/p0s/p1s;
+  sanity sanU/sanE. NEXT s111: EU attract selector (s100) + s103e
+  CRAM/render; 0286 span residual via M3 sound/Z80 RE.

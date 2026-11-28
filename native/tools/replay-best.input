@@ -2,8 +2,12 @@
 # BoogermanReplay-US.bat in a VISIBLE, real-time window with sound.
 # s109: pacing = adopted US default W=6 boot-gated VDP data-write wait
 # (oracle boot f20); absolute sewers tail retimed -1 vs the W=0 route
-# (replay-w0.input, pair with GENESIS_VDP_WAIT_CYCLES=0). Proven alive
-# s109ur6r/s109ad: level-init @2821, flush @10410, exit @12706, lives 2.
+# (replay-w0.input, pair with GENESIS_VDP_WAIT_CYCLES=0 GENESIS_LOCKSTEP=1).
+# s110: scheduler default = boot-only lockstep (US); tail UNCHANGED, proven
+# alive under the plain default env (s110urB): attract @1820, Start @2356,
+# level-init @2831, flush @10409, mode24 @10439, exit @12706, lives 2,
+# sewers f11000 alive + HUD bar (score 1150), fallbacks 0.
+# s109 proof (full lockstep): level-init @2821, flush @10410, exit @12706.
 # Current best (s96): boot -> title -> Start -> FLATULENT SWAMPS LEVEL 1 ->
 # s90h proven prefix (thorns / spitter / slope / bridge red-walker kill /
 # trunk-walls / leech-trap lunge-whiff bypass / ledge / FIRST toilet top) ->

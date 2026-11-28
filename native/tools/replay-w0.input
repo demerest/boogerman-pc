@@ -1,6 +1,8 @@
 # replay-w0.input ? the PROVEN W=0-pacing route (s96/s108ur3: flush @10411,
-# exit @12707). Run with GENESIS_VDP_WAIT_CYCLES=0; superseded as the default
-# bat route by replay-best.input under the adopted US W=6 boot pacing (s109).
+# exit @12707). Run with GENESIS_VDP_WAIT_CYCLES=0 AND GENESIS_LOCKSTEP=1
+# (s110: the default scheduler is boot-only lockstep; this route was proven
+# under FULL lockstep, s109ur0). Superseded as the default bat route by
+# replay-best.input under the adopted US W=6 boot pacing (s109).
 # BoogermanReplay-US.bat in a VISIBLE, real-time window with sound.
 # Current best (s96): boot -> title -> Start -> FLATULENT SWAMPS LEVEL 1 ->
 # s90h proven prefix (thorns / spitter / slope / bridge red-walker kill /

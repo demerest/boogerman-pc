@@ -8,7 +8,8 @@ set GENESIS_WATCHDOG_INSN=400000000
 set GENESIS_WATCHDOG_BUS=100000000
 rem Lockstep 68K/Z80 interleave + concurrent sync + boot sound-init assist:
 rem together these let the boot reach the interactive title (M2/M3).
-set GENESIS_LOCKSTEP=1
+rem s110: boot-only lockstep (boot f20 = oracle; post-boot single chunk).
+set GENESIS_LOCKSTEP=boot
 set GENESIS_Z80_FULL_SYNC=1
 set GENESIS_BOOT_ASSIST=1
 rem s94: keep a stderr log so boot/script problems are diagnosable after the
