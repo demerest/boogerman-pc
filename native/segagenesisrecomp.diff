@@ -53,7 +53,7 @@ index 2503230..4ef0ae4 100644
          handle_frame_info(id);
      } else if (strcmp(cmd, "frame_range") == 0) {
 diff --git a/runner/glue.c b/runner/glue.c
-index 4eee55c..b513f21 100644
+index 4eee55c..6d02d8c 100644
 --- a/runner/glue.c
 +++ b/runner/glue.c
 @@ -214,6 +214,7 @@ static uint32_t g_rdb_current_func = 0;
@@ -515,7 +515,54 @@ index 4eee55c..b513f21 100644
  }
  
  /* Bounded no-progress fallback for Z80 RAM polls the scheduler cannot
-@@ -2045,11 +2415,84 @@ uint32_t m68k_read32(uint32_t byte_addr)
+@@ -1916,6 +2286,46 @@ static int z80_no_progress_bound(uint32_t addr)
+     return 0;
+ }
+ 
++/* s108: 68K->VDP DATA-port write wait states. PRM EA costs assume the
++ * zero-wait 68K bus (ROM/RAM); VRAM writes go through the VDP bus bridge and
++ * the oracle charges them per 16-bit word even with display off. Native did
++ * not, so the two boot VRAM clears (000ED6 + 006C78, 65536 word writes) ran
++ * ~3 frames fast. Data writes only: charging ctrl writes / status reads
++ * distorted boot service-install timing (s108w12). DEFAULT 0 (proven
++ * pacing): W=6 boot-gated closes boot to oracle f20 exactly, but the Z80
++ * keeps its per-line budget during 68K stalls, so the boot-end 68K/Z80
++ * service phase shifts and the assist-tuned attract/gameplay fixed point
++ * breaks (s108ur/ur2: 0244 never commits). Closing the offset requires
++ * re-tuning the boot assists to the new phase (s109), not just the charge.
++ * GENESIS_VDP_WAIT_CYCLES overrides (boot-window only, see vdp_bus_wait). */
++static uint32_t vdp_wait_cycles(void)
++{
++    static int init = 0; static uint32_t w;
++    if (!init) {
++        const char *e = getenv("GENESIS_VDP_WAIT_CYCLES");
++        w = e ? (uint32_t)strtoul(e, 0, 10) : 0u;
++        init = 1;
++    }
++    return w;
++}
++static void vdp_bus_wait(uint32_t byte_addr, int words)
++{
++    if (byte_addr >= 0xC00000u && byte_addr < 0xC00004u) {
++        /* s108: boot-window only (boot ends at the first V-int counter tick,
++         * FF0288 != 0). Full-run application broke the attract-commit
++         * handshake (s108ur: 0244 never written); even boot-gated, the Z80
++         * phase at boot end shifts and the assist-tuned fixed point breaks
++         * (s108ur2) — hence default W=0 until s109 re-tunes the assists. */
++        static int boot_done = 0;
++        if (!boot_done &&
++            gbus_read16(&g_machine.bus, 0x00FF0288u) != 0)
++            boot_done = 1;
++        if (boot_done) return;
++        uint32_t w = vdp_wait_cycles() * (uint32_t)words;
++        if (w) glue_charge_68k_stall(w);
++    }
++}
++
+ uint16_t m68k_read16(uint32_t byte_addr)
+ {
+     byte_addr &= 0xFFFFFFu;
+@@ -2045,17 +2455,91 @@ uint32_t m68k_read32(uint32_t byte_addr)
      return ((uint32_t)hi << 16) | (uint32_t)lo;
  }
  
@@ -600,15 +647,25 @@ index 4eee55c..b513f21 100644
      z80_sync_for_68k_access(byte_addr, 2);
      /* 16-bit FM writes land one byte per port per cycle on hardware. The
       * YM2612 only takes 8-bit data; SMPS always uses 8-bit writes. Be
-@@ -2069,6 +2512,7 @@ void m68k_write8(uint32_t byte_addr, uint8_t val)
+      * defensive: if a 16-bit write hits the FM bus, treat the low byte
+      * as the meaningful one (matches clownmdemu's bus routing). */
+     audio_detour_write(byte_addr, (uint8_t)val);
++    vdp_bus_wait(byte_addr, 1);
+     HYBRID_BUMP_CYCLES();
+     if (g_mem_write_trace_fn) {
+         g_mem_write_trace_fn(byte_addr,      (uint8_t)(val >> 8), g_audio_cycle_counter);
+@@ -2069,8 +2553,10 @@ void m68k_write8(uint32_t byte_addr, uint8_t val)
      byte_addr &= 0xFFFFFFu;
      watchdog_check(byte_addr, 1, val);
      bus_ring_push(byte_addr, 3);
 +    obj_tl_note(byte_addr, val, 1);
      z80_sync_for_68k_access(byte_addr, 1);
      audio_detour_write(byte_addr, val);
++    vdp_bus_wait(byte_addr, 1);
      if (s_io_log_enabled && byte_addr >= 0xA10000u && byte_addr <= 0xA1001Fu) {
-@@ -2089,6 +2533,8 @@ void m68k_write32(uint32_t byte_addr, uint32_t val)
+         if (s_io_log_count < 200) {
+             fprintf(stderr, "[IO-W] $%06X <= 0x%02X (vblk=%d frame=%"PRIu64")\n",
+@@ -2089,12 +2575,15 @@ void m68k_write32(uint32_t byte_addr, uint32_t val)
      byte_addr &= 0xFFFFFFu;
      watchdog_check(byte_addr, 1, (uint32_t)(val >> 16));
      bus_ring_push(byte_addr, 5);
@@ -617,7 +674,14 @@ index 4eee55c..b513f21 100644
      z80_sync_for_68k_access(byte_addr, 4);
      /* 32-bit write = two consecutive 16-bit writes. Only matters for FM
       * bus; SMPS never uses 32-bit to write FM regs so this is defensive
-@@ -2913,3 +3359,29 @@ int glue_rb_fiber_stack_range(uintptr_t *lo, uintptr_t *top)
+      * only. */
+     audio_detour_write(byte_addr,       (uint8_t)(val >> 16));
+     audio_detour_write(byte_addr + 2,   (uint8_t)val);
++    vdp_bus_wait(byte_addr, 2);
+     /* Bump once for the whole 32-bit op — both halves at same cycle.
+      * Critical for VDP control port: the VDP latches a 32-bit command
+      * from two consecutive 16-bit writes. If VDP sync runs between
+@@ -2913,3 +3402,29 @@ int glue_rb_fiber_stack_range(uintptr_t *lo, uintptr_t *top)
  {
      return s_game_fiber ? fiber_stack_range(s_game_fiber, lo, top) : -1;
  }
@@ -799,7 +863,7 @@ index b1dc3fe..7f0f4d5 100644
 +/* Cancel auto-play and release all scripted holds (human takeover). */
 +void    input_script_abort(void);
 diff --git a/runner/m68k_interp.c b/runner/m68k_interp.c
-index 1290d52..31f8824 100644
+index 1290d52..5adace6 100644
 --- a/runner/m68k_interp.c
 +++ b/runner/m68k_interp.c
 @@ -14,6 +14,7 @@
@@ -850,7 +914,58 @@ index 1290d52..31f8824 100644
      case MN_LEA:
          g_cpu.A[ins->reg] = addr_ea(ins, ins->src_ea, &er);
          return M68KI_OK;
-@@ -1326,6 +1360,7 @@ static void interp_account_cycles(const M68KInstr *ins) {
+@@ -1294,6 +1328,42 @@ static int interp_estimate_cycles(const M68KInstr *instr) {
+     }
+ }
+ 
++/* s108 probe: env-gated (GENESIS_CYCLE_STATS) per-PC cycle histogram for the
++ * interpreted floor — boot exact-cycle accounting. Open-addressed, 8 probes;
++ * a full table silently drops (probe only, never perturbs execution). */
++static int s_cyc_stats = -1;
++static struct { uint32_t pc; uint64_t cyc; uint64_t cnt; } s_cyc_tab[8192];
++static void interp_cycle_note(uint32_t pc, int cyc) {
++    if (s_cyc_stats < 0) s_cyc_stats = getenv("GENESIS_CYCLE_STATS") != NULL;
++    if (!s_cyc_stats) return;
++    uint32_t h = (pc * 2654435761u) >> 19;
++    for (int i = 0; i < 8; i++) {
++        uint32_t s = (h + (uint32_t)i) & 8191u;
++        if (s_cyc_tab[s].cnt == 0) s_cyc_tab[s].pc = pc;
++        if (s_cyc_tab[s].pc == pc) {
++            s_cyc_tab[s].cyc += (uint64_t)cyc;
++            s_cyc_tab[s].cnt++;
++            return;
++        }
++    }
++}
++void m68k_interp_cycle_stats(FILE *f) {
++    for (int rank = 0; rank < 30; rank++) {
++        int best = -1;
++        for (int i = 0; i < 8192; i++)
++            if (s_cyc_tab[i].cnt &&
++                (best < 0 || s_cyc_tab[i].cyc > s_cyc_tab[best].cyc))
++                best = i;
++        if (best < 0) break;
++        fprintf(f, "[CYC-PC] pc=%06X cnt=%llu cyc=%llu avg=%llu\n",
++                s_cyc_tab[best].pc,
++                (unsigned long long)s_cyc_tab[best].cnt,
++                (unsigned long long)s_cyc_tab[best].cyc,
++                (unsigned long long)(s_cyc_tab[best].cyc / s_cyc_tab[best].cnt));
++        s_cyc_tab[best].cnt = 0;
++    }
++}
++
+ /* The emit_cycle_accounting() tail, executed after one interpreted instruction. */
+ static void interp_account_cycles(const M68KInstr *ins) {
+     int cyc = -1;
+@@ -1307,6 +1377,7 @@ static void interp_account_cycles(const M68KInstr *ins) {
+ #endif
+     if (cyc < 0) cyc = interp_estimate_cycles(ins);
+     if (cyc < 0) cyc = 4;                          /* never stall the clock */
++    interp_cycle_note(ins->addr, cyc);
+     g_native_insn_count++;
+     g_cycle_accumulator   += (uint32_t)cyc;
+     g_audio_cycle_counter += (uint32_t)cyc;
+@@ -1326,6 +1397,7 @@ static void interp_account_cycles(const M68KInstr *ins) {
  /* Execute one instruction at g_cpu.PC; advance g_cpu.PC. */
  M68kiStatus m68k_interp_step(void) {
      uint32_t pc = g_cpu.PC & 0xFFFFFFu;
@@ -858,7 +973,7 @@ index 1290d52..31f8824 100644
      if (!pc_fetchable(pc)) { g_m68ki_bad_pc = pc; return M68KI_HALT_BADADDR; }
      if (interp_game_hook(pc)) { g_cpu.PC = pop32_rts() & 0xFFFFFFu; return M68KI_OK; }
  
-@@ -1343,6 +1378,12 @@ M68kiStatus m68k_interp_step(void) {
+@@ -1343,6 +1415,12 @@ M68kiStatus m68k_interp_step(void) {
          return M68KI_HALT_UNIMPL;
      }
      g_cpu.PC = next & 0xFFFFFFu;
@@ -871,11 +986,23 @@ index 1290d52..31f8824 100644
      /* Mirror the generated code's per-instruction cycle accounting + VBlank
       * servicing so a floor run keeps the 68K clock advancing and lets the VBla
       * handler fire / the game fiber yield between interpreted instructions,
+diff --git a/runner/m68k_interp.h b/runner/m68k_interp.h
+index dc913ac..d14282b 100644
+--- a/runner/m68k_interp.h
++++ b/runner/m68k_interp.h
+@@ -90,6 +90,7 @@ M68kiStatus m68k_interp_run_handler(uint32_t entry_pc);
+ #include <stdio.h>
+ int  m68k_interp_cov_active(void);      /* non-zero once anything was interpreted */
+ long m68k_interp_cov_dump(FILE *f);     /* ascending hex addrs, one per line; -1 if empty */
++void m68k_interp_cycle_stats(FILE *f);  /* s108: top-30 per-PC cycle histogram (GENESIS_CYCLE_STATS) */
+ 
+ /* Per-run diagnostics (the manifest/floor layers read these). */
+ extern uint32_t g_m68ki_bad_pc;      /* PC of the offending instruction (UNIMPL) */
 diff --git a/runner/main.c b/runner/main.c
-index 771b446..2eab161 100644
+index 771b446..7863d0b 100644
 --- a/runner/main.c
 +++ b/runner/main.c
-@@ -711,14 +711,15 @@ static void report_z80_sync(void)
+@@ -711,16 +711,35 @@ static void report_z80_sync(void)
  {
      extern unsigned long g_z80poll_fallback_hits, g_z80poll_yields;
      extern unsigned long g_z80poll_service_fallback_hits, g_z80poll_unscheduled_reads;
@@ -893,8 +1020,28 @@ index 771b446..2eab161 100644
 +            g_z80poll_yields, g_z80poll_fallback_hits,
              g_z80poll_service_fallback_hits, g_z80poll_unscheduled_reads);
  }
++/* s108 probe: boot exact-cycle accounting totals + interp per-PC histogram. */
++static void report_cycle_stats(void)
++{
++    if (!getenv("GENESIS_CYCLE_STATS")) return;
++    extern uint32_t g_audio_cycle_counter;
++    extern uint64_t g_frame_count, g_native_insn_count, g_chunk_yield_count;
++    extern void m68k_interp_cycle_stats(FILE *);
++    /* s108: 0288 (V-int counter) stores bypass the OBJ-TL tap; peek at exit
++     * so boot length (first 0288 tick) is measurable: start ~= exit - value. */
++    fprintf(stderr, "[CYC-STATS] frame=%llu audio_cycles=%llu insns=%llu chunk_yields=%llu v0288=%u v0286=%u\n",
++            (unsigned long long)g_frame_count,
++            (unsigned long long)g_audio_cycle_counter,
++            (unsigned long long)g_native_insn_count,
++            (unsigned long long)g_chunk_yield_count,
++            (unsigned)gbus_read16(&g_machine.bus, 0x00FF0288u),
++            (unsigned)gbus_read16(&g_machine.bus, 0x00FF0286u));
++    m68k_interp_cycle_stats(stderr);
++}
  /* Own-backend scanline sink: copy our VDP's rendered ARGB row to the framebuf. */
-@@ -1018,8 +1019,9 @@ static cc_bool input_requested_cb(void *user_data,
+ static const uint32_t *provided_native_row(void *ctx) { return (const uint32_t *)ctx; }
+ static void own_scanline_sink(void *u, int line, const uint32_t *argb, int width)
+@@ -1018,8 +1037,9 @@ static cc_bool input_requested_cb(void *user_data,
      if (player_id == 0 && (s_script_start_frame || s_script_right_frame)) {
          uint32_t f = s_current_frame_for_input;
          if (button_id == GB_START) {
@@ -906,7 +1053,7 @@ index 771b446..2eab161 100644
                  return cc_true;
          }
          if (button_id == GB_RIGHT) {
-@@ -1145,6 +1147,39 @@ static void collect_sim_input(GenesisSimInput *in)
+@@ -1145,6 +1165,39 @@ static void collect_sim_input(GenesisSimInput *in)
              in->human_mask |= 1u << p;
  }
  
@@ -946,7 +1093,7 @@ index 771b446..2eab161 100644
  /*
   * Audio accumulation buffers.
   *
-@@ -1733,6 +1768,30 @@ static int runner_dump_vram_file(const char *path)
+@@ -1733,6 +1786,30 @@ static int runner_dump_vram_file(const char *path)
      return ok;
  }
  
@@ -977,7 +1124,7 @@ index 771b446..2eab161 100644
  int runner_write_screenshot_file(const char *path)
  {
      char full_path[512];
-@@ -2512,6 +2571,10 @@ static void replay_view(GenesisReplayView *v,int apply)
+@@ -2512,6 +2589,10 @@ static void replay_view(GenesisReplayView *v,int apply)
  
  int main(int argc, char *argv[])
  {
@@ -988,7 +1135,7 @@ index 771b446..2eab161 100644
      cmd_server_owner_review_init(getenv("GENESIS_OWNER_REVIEW"));
      init_exe_dir(argv[0]);
      const char *user_dir=getenv("GENESIS_USER_DIR");
-@@ -3078,6 +3141,20 @@ int main(int argc, char *argv[])
+@@ -3078,6 +3159,20 @@ int main(int argc, char *argv[])
          }
      }
  
@@ -1009,7 +1156,7 @@ index 771b446..2eab161 100644
      if(replay_path) {
  #if RECOMP_LAUNCHER
          const RecompLauncherCModProvider *p=app_config_video_mods(g_game_spec.video,settings_ini);
-@@ -3418,10 +3495,11 @@ int main(int argc, char *argv[])
+@@ -3418,10 +3513,11 @@ int main(int argc, char *argv[])
          fprintf(stderr, "[display] interlace_display=%s\n",
                  s_interlace_display_mode == INTERLACE_DISPLAY_RAW ? "raw" : "tv");
      }
@@ -1023,7 +1170,7 @@ index 771b446..2eab161 100644
      fprintf(stderr, "[pacer] target frame rate: %.4f fps\n", target_fps);
      int debug_port = debug_port_cli ? debug_port_cli :
                       (debug_port_from_ini ? debug_port_from_ini :
-@@ -3976,6 +4054,7 @@ session_begin:;
+@@ -3976,6 +4072,7 @@ session_begin:;
            else
  #endif
            collect_sim_input(&sim_in);
@@ -1031,7 +1178,7 @@ index 771b446..2eab161 100644
            GenesisSimAudio sim_audio = {
                (int16_t *)s_fm_accum,  FM_ACCUM_FRAMES,  &s_fm_count,
                (int16_t *)s_psg_accum, PSG_ACCUM_FRAMES, &s_psg_count };
-@@ -4189,6 +4268,23 @@ session_begin:;
+@@ -4189,6 +4286,23 @@ session_begin:;
  
          if (g_game_spec.state_size) host_state_tick();
  
@@ -1055,7 +1202,7 @@ index 771b446..2eab161 100644
          /* Tick the input script (if loaded). RAM read helpers route
           * through clownmdemu's main RAM via emu_read8/16 â€” same
           * accessors the cmd_server uses. Auto-exit if the script
-@@ -4211,6 +4307,8 @@ session_begin:;
+@@ -4211,6 +4325,8 @@ session_begin:;
                      runner_dump_ram_file(state_path);
                  if (input_script_take_vram_dump(state_path, sizeof(state_path)))
                      runner_dump_vram_file(state_path);
@@ -1064,10 +1211,11 @@ index 771b446..2eab161 100644
                  if (input_script_take_screenshot(state_path, sizeof(state_path)))
                      runner_write_screenshot_file(state_path);
              }
-@@ -4237,6 +4335,19 @@ session_begin:;
+@@ -4237,6 +4353,20 @@ session_begin:;
                  if(!genesis_host_stream_flush_all())fprintf(stderr,"[capture] final write failed\n");
                  genesis_replay_shutdown();
                  report_z80_sync();
++                report_cycle_stats();
 +                /* s78: the script-EXIT path returns before the ordinary
 +                 * shutdown coverage dump, so --exec-coverage-out was silently
 +                 * ignored for input-script runs. Dump it here too. */
@@ -1084,6 +1232,14 @@ index 771b446..2eab161 100644
                  return input_script_exit_code();
              }
          }
+@@ -4711,6 +4841,7 @@ session_begin:;
+               (unsigned long long)g_cvblank_fires_total,
+               g_dbg_b64_count, g_dbg_b5e_count, g_dbg_b88_count); }
+     report_z80_sync();
++    report_cycle_stats();
+     }
+ 
+     /* --- Discovery runtime oracle: dump executed-PC coverage ---
 diff --git a/runner/rb_state.c b/runner/rb_state.c
 index 3e146ce..2306f92 100644
 --- a/runner/rb_state.c

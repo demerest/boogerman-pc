@@ -2460,16 +2460,55 @@ verifiable much sooner.
       spin-yield granularity / lockstep sub-chunk pacing) to close the +3
       pre-unmask and +7 ready-wait gaps; then the EU attract-selector residual
       (s100) + s103e CRAM/render.
+  - **Session 108 (2026-11-29): boot exact-cycle accounting — +3 localized to
+    VDP data-write pacing (W=6 closes boot to oracle f20 exactly); adoption
+    blocked by the assist-tuned 68K/Z80 fixed point (default W=0); cycle
+    probes + boot hot-loop map kept; US route frame-identical (s108ur3).**
+    * TAP SEMANTICS: 0288 = per-V-int counter (first tick = boot length,
+      native f17-18 / web f20); 0286 = title-service counter (f74 / web f83,
+      re-zeroed ~f75). 0288 stores bypass OBJ-TL ⇒ exit peeks added
+      (GENESIS_CYCLE_STATS → [CYC-STATS] v0288/v0286 + [CYC-PC] top-30 interp
+      per-PC cycle histogram, m68k_interp_cycle_stats).
+    * BOOT HOT LOOPS (s108c/d/e disasm + histogram): 000E3E work-RAM byte
+      clear 65006 iters; 00026C stack clear 16384; 000ED6 + 006C78 VRAM clears
+      = 65536 VDP data word writes pre-unmask, display OFF (reg1 0x24 until
+      00070E). Shipping boot is EMITTED with the baked exact-cost table
+      (boogerman_us_cycles.c, DBF=10); interp PRM fallback=12 ⇒ FORCE_INTERP
+      probes overcharge ~1.5f (parity gap noted).
+    * +3 = oracle per-word VDP data-write charge missing natively.
+      GENESIS_VDP_WAIT_CYCLES=W (data writes only, boot-window gated at
+      FF0288!=0): slope 0.51 f/W confirms 65536 accesses; W=6 ⇒ first 0288
+      tick f20 = oracle (peeks s108b0a/b vs b6a/b). Ctrl/status charging
+      distorted service install (s108w12) ⇒ excluded.
+    * ADOPTION BLOCKED: W>0 full-run AND boot-gated both break attract commit
+      (0244 silent, s108ur/ur2): Z80 keeps its per-line budget during 68K
+      stalls ⇒ boot-end service phase shifts ⇒ assist-tuned fixed point
+      breaks (cf. s106 FULL_SYNC). Default W=0; knob+gate kept for s109
+      (re-tune boot assists / stall-consistent Z80 pacing, then adopt W=6).
+      0286 span residual (74/76 vs 83) = post-unmask lockstep-granularity
+      knob, also s109.
+    * ROUTE VERIFIED s108ur3 (replay-best 13000f, W=0): level-init @2820,
+      flush @10411, exit @12707 frame-identical; sewers f11000 PNG alive with
+      HUD bar + lives 2; fallbacks/irq_caps 0. (0244/022E OBJ-TL silence in
+      long runs = tap anomaly; gameplay markers + PNG are truth.)
+    * METHOD: probes s108p1–p3; sweeps w12/w8/w16/c12, d6/d4/d8/w0; histograms
+      h12/h0; peeks b0a/b0b/b6a/b6b; routes ur/ur2/ur3; disasm s108c/d/e.
+    * => Next: s109 = adopt W=6 boot fidelity via assist re-tune /
+      stall-consistent Z80 pacing + 0286 span knob; then EU attract-selector
+      residual (s100) + s103e CRAM/render.
   Next experiments (anticipated, in order):
-  1. 68K boot pacing fidelity + EU attract (s108): s107 exonerated the Z80
-     ($0038 ran ONCE during boot; init = flat cycle stream) and retracted the
-     s106 bus-arbitration root; the +3/+7 boot offset is 68K-side pacing
-     (lockstep on f74 / off f78 / clean f84; assists, halt, ack window and
-     implicit ARB all inert). (a) Exact-cycle accounting for the boot loops
-     (DBF delay chains, VDP DMA freeze charges, spin-yield granularity) to
-     align US boot to oracle f83/84 without touching the proven gameplay
-     config; (b) re-verify US route alive; (c) EU attract-selector residual
-     (s100: demo commits ~6 iters early, render BLACK) then s103e CRAM/render.
+  1. Boot pacing adoption + EU attract (s109): s108 localized the +3
+     pre-unmask gap to per-word VDP data-write wait states (65536 writes in
+     the two boot VRAM clears; GENESIS_VDP_WAIT_CYCLES=6 boot-gated reproduces
+     oracle f20 exactly) but showed the assist-tuned boot-end 68K/Z80 service
+     phase is load-bearing: any W>0 breaks attract commit because the Z80
+     keeps its per-line budget during 68K stalls. (a) Re-tune the boot
+     assists / make Z80 pacing stall-consistent so W=6 can ship without
+     breaking the proven gameplay fixed point; (b) close the 0286
+     title-service span residual (74/76 vs web 83; lockstep sub-chunk
+     granularity knob from s107); (c) re-verify US route alive; (d) EU
+     attract-selector residual (s100: demo commits ~6 iters early, render
+     BLACK) then s103e CRAM/render.
   2. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
      service tick/acks (2B6 pad history wrap), 054C/0524/0548, Z80 iff1/$0038
      handler; retire the s59/s60/s61/s62 emulations; audio fidelity.

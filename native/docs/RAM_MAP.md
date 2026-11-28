@@ -1211,3 +1211,54 @@ silently filters taps above 0x2212 — set HI≥550A to tap the 54FC span.
   s107e1/e2 (IRQ census), s107ur (route); disasm s107d–j. NEXT s108: 68K boot
   exact-cycle accounting (DBF/DMA/spin-yield/lockstep granularity) to close
   +3/+7; then EU attract-selector (s100) + s103e CRAM/render.
+
+## s108: boot exact-cycle accounting — +3 = VDP data-write pacing (W=6 closes boot to oracle f20); adoption blocked by assist-tuned 68K/Z80 fixed point (default W=0); probes + hot-loop map kept; US route frame-identical (2026-11-29)
+
+- **TAP SEMANTICS CORRECTED**: 0288 = per-V-int counter (first tick = boot
+  length: native f17-18, web f20); 0286 = title-service/main-loop counter
+  (first tick native f74, web f83; re-zeroed by title init ~f75). s107 matrix
+  pairs were (0288, 0286). 0288 stores BYPASS the OBJ-TL tap (work-RAM fast
+  path) — measure via exit peek (report_cycle_stats v0288/v0286,
+  GENESIS_CYCLE_STATS) or read_memory, never OBJ-TL.
+- **PROBES KEPT**: GENESIS_CYCLE_STATS=1 → [CYC-STATS] totals + exit peeks and
+  [CYC-PC] top-30 per-PC interp cycle histogram (m68k_interp_cycle_stats).
+  Boot is EMITTED in shipping (interp histogram empty unless
+  GENESIS_FORCE_INTERP=1); the baked exact-cost table
+  (build/generated/boogerman_us/boogerman_us_cycles.c) charges DBF=10 etc.
+  (hardware-exact) while the interp PRM fallback charges 12 ⇒ FORCE_INTERP
+  probes overcharge clears by ~1.5f; parity gap noted (enable table in
+  shipping interp = future validated pacing change).
+- **BOOT HOT LOOPS (disasm s108c/d/e + histogram)**: 000E3E/E42 = work-RAM
+  byte clear FF0212–FFFFFF, 65006 iters (MOVE.B #0,(A0)+ 12 + DBF 10 baked);
+  00026C/26E = stack clear, 16384 × (MOVE.L D0,-(A6) 14 + DBF 10);
+  000ED6/ED8 = VRAM clear 16384 × MOVE.L D0,(C00000) (=32768 word writes) and
+  006C78 = second VRAM clear 32768 word writes ⇒ **65536 VDP data word writes
+  pre-unmask**, all with display OFF (reg1=0x24 at 000EB0; display ON only at
+  00070E #8164). 006C70 is NOT the dominant loop (s107 candidate superseded).
+- **+3 LOCALIZED**: oracle charges VDP data writes per word (bus bridge);
+  native charged 0. GENESIS_VDP_WAIT_CYCLES=W per 16-bit data write
+  (C00000–C00003, writes only; ctrl/status charging distorted service-install
+  timing, s108w12). Sweep slope 0.51 f/W ⇒ 65536 accesses confirmed.
+  **W=6 boot-gated ⇒ first 0288 tick f20 = oracle exactly** (W=0 f18; peeks
+  s108b0a/b vs b6a/b: v0288 4/14 vs 2/12 at f21/31).
+- **ADOPTION BLOCKED (default W=0)**: W>0 full-run ⇒ attract never commits
+  (0244 silent, s108ur). Boot-gated W=6 ALSO breaks it (s108ur2): the Z80
+  keeps its per-line budget during 68K stalls ⇒ boot-end 68K/Z80 service
+  phase shifts ⇒ the assist-tuned attract/gameplay fixed point (cf. s106
+  FULL_SYNC load-bearing) no longer matches. Closing +3 therefore requires
+  re-tuning the boot assists / stall-consistent Z80 pacing (s109), not just
+  the charge. Knob + boot gate (FF0288!=0) kept for that work.
+- **0286 SPAN RESIDUAL**: title-service first tick 74 (W=0) / 76 (W=6) vs web
+  83 = post-unmask scheduler-span knob (s107 lockstep granularity), separate
+  from the pre-unmask +3; s109.
+- **US ROUTE VERIFIED (s108ur3, replay-best 13000f, W=0 default)**: level-init
+  0258=0 @2820 (pc 0155E4), flush 0258=1 @10411 (pc 00882A), exit 0258=2
+  @12707 — frame-identical to s107ur; sewers f11000 PNG: player alive on pipe,
+  HUD bar present (score 001100, lives 2, burp 4); [Z80-SYNC] fallbacks=0
+  irq_caps=0. (0244/022E OBJ-TL silence in long runs = tap anomaly, not
+  behavior; gameplay markers + PNG are the truth.)
+- **TOOLING/RUNS**: s108p1/p2/p3 (probe bring-up), w12/w8/w16/c12 (flat-wait
+  sweep), h12/h0 (forced-interp histograms), d6/d4/d8/w0 (data-only sweep),
+  b0a/b0b/b6a/b6b (boot peeks), ur/ur2/ur3 (route); disasm s108c/d/e.
+  NEXT s109: adopt W=6 via assist re-tune / stall-consistent Z80 pacing;
+  0286 span knob; then EU attract-selector (s100) + s103e CRAM/render.
