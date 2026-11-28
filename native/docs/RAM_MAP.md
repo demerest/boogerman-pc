@@ -1125,3 +1125,44 @@ silently filters taps above 0x2212 — set HI≥550A to tap the 54FC span.
   web keys 3-digit — normalize both); disasm s105a-f; runs s105m/p/q/r/s (EU),
   s105us (US replay regression: flush 10411/exit 12707/lives 2 INTACT), web
   s105w. Engine experimental edits reverted; submodule stays 2a4017a.
+
+## s106: divergence = BOOT-established iteration offset (NOT attract pacing);
+## root = unmodeled Z80 bus arbitration; US boot aligns under hardware
+## arbitration but gameplay needs FULL_SYNC; EU attract residual separate
+## (2026-11-28).
+- **s105 HYBRID-ATTRACT SUSPECT RETRACTED**: post-boot 0286 rates are IDENTICAL
+  (both 2 wall frames/iter). The native lead is a constant boot offset, not an
+  attract rate gap. US: native main loop (first 0286++ @0007E6) enters f73, web
+  f83; delta constant +5 iters from f100 onward.
+- **DECOMPOSITION via FF0288** (per-V-int counter; handler ADDI #1,(FF0288)
+  @004E14, table[0]=4E36 RTS so it ticks during init): native first V-int
+  handler f17, web f20 (+3, pre-unmask cycle estimate); native enters main loop
+  after ~57 V-ints, web ~64 (−7) ⇒ the Z80 sound-init READY wait is 7 ticks
+  short. Boot init = DBF delay loops + Z80 bus spin 00025A (BTST D0,(A1)/BNE) +
+  VDP status spin 00032C (s106a disasm 000210-000420).
+- **ROOT OF THE +7 = Z80 BUS-ARBITRATION STALLS UNMODELED**: NO_BUS_HALT=1
+  (s69 default, no switch) skips Z80 halt; FULL_SYNC forward-sync
+  (machine_z80_sync_to on every 68K access) negates halt modeling. Native Z80
+  runs ~10% fast ⇒ driver ready 7 frames early. Assist-invariance matrix (US,
+  all still +5): BOOT_ASSIST off (s106nb); NO_BUS_HALT off (s106nh, FULL_SYNC
+  negates); FULL_SYNC off (s106nz, NO_BUS_HALT still on); SPLASH_ASSIST inert
+  (removed s65). ONLY BOOT_ASSIST+FULL_SYNC+NO_BUS_HALT ALL OFF (s106n2,
+  hardware arbitration, real Z80) aligns US main-loop entry EXACTLY to f84.
+- **CLEAN-CONFIG LIMITS**: US full route (s106ur) reaches mode 3 / lives 2 then
+  DEADLOCKS at the first gameplay Z80 sound handshake — crash_trail = R8
+  $A00FAC (sound mailbox) / W8+R8 $A11100 (BUSREQ) tight loop; stall ~f2850,
+  bus watchdog 7202 ⇒ FULL_SYNC load-bearing for gameplay; assists cannot be
+  retired globally yet. EU clean (s106ec): 0286 +6 at demo entry growing +8,
+  X lead ~15f, pad parity still inverted, attract f2400 BLACK ⇒ EU attract-
+  selector residual (s100), NOT fixed by boot-phase alignment.
+- **EXACT-COST TABLE INERT FOR PACING**: g_game_insn_costs (~600 entries,
+  boogerman_{us,eu}_cycles.c) covers neither attract nor boot-init PCs (probed
+  8B68/A6F4/4970/5A3E/786/9198/248/25A/26C/32C all MISSING); game_cycles.c +
+  the cycles TU are NOT linked into the shipping target (cosim-only). The s105
+  "enable exact table" idea cannot pace these paths.
+- **TOOLING/RUNS**: s106-rate.ps1 (cumulative 0286 vs wall frame; OBJ-TL addr
+  is a=FFxxxx 6-digit — strip FF). Runs s106us/u2/nb/nh/nz/ns/n2 (US), s106ec
+  (EU clean), s106ur (US route clean, stalls); web s106wus0/wus2 (US boot from
+  f0). Disasm s106a/b. ENGINE UNCHANGED (submodule 2a4017a, diff unchanged);
+  fix (bus-halt fidelity that aligns boot AND keeps gameplay handshakes alive)
+  deferred to s107/M3.

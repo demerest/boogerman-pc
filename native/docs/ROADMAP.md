@@ -2385,15 +2385,62 @@ verifiable much sooner.
       is general; (b) make the interp/hybrid cycle accounting exact (per-
       instruction cycle table) or re-phase the V-int grid to the raster line;
       (c) after phase alignment re-run s103e to confirm CRAM fills + render.
+  - **Session 106 (2026-11-28): s105 HYBRID-ATTRACT-PACING SUSPECT RETRACTED —
+    POST-BOOT ITERATION RATES ARE IDENTICAL; THE DIVERGENCE IS A BOOT-ESTABLISHED
+    ITERATION OFFSET, NOT ATTRACT PACING. US native main loop enters 10 wall
+    frames (5 iters) EARLIER than the oracle (f73 vs f83), decomposed into +3
+    (first V-int handler f17 vs f20, pre-unmask cycle estimate) and +7 (Z80
+    sound-init ready wait). ROOT OF THE +7 = Z80 BUS-ARBITRATION STALLS UNMODELED
+    (NO_BUS_HALT=1 default + FULL_SYNC forward-sync negates halt). PROVEN: with
+    BOOT_ASSIST / FULL_SYNC / NO_BUS_HALT ALL OFF (hardware arbitration, real
+    Z80) US main-loop entry aligns EXACTLY to oracle f84 and boot completes
+    clean. BUT the clean config DEADLOCKS at the first gameplay Z80 sound
+    handshake ($A00FAC mailbox + $A11100 BUSREQ poll, ~f2850, watchdog 7202) ⇒
+    FULL_SYNC is load-bearing for gameplay ⇒ the boot assists CANNOT be retired
+    globally yet. EU ATTRACT = SEPARATE RESIDUAL: demo commits ~6 iters early
+    (growing +6→+8), pad parity still inverted, render still BLACK (s100
+    attract-selector / palette-DMA downstream) — NOT fixed by boot-phase
+    alignment. ENGINE LEFT AT PROVEN STATE (no edits; submodule 2a4017a, diff
+    unchanged).**
+    * METHOD: s106-rate.ps1 (cumulative 0286 vs wall frame, native OBJ-TL carry
+      vs web per-frame sample; locates WHERE the lead accumulates). 0288 =
+      per-V-int counter (handler ADDI #1,(FF0288) @004E14; table[0]=4E36 RTS so
+      it ticks during init) decomposes first-handler frame vs ready-wait length.
+      Disasm s106a (boot init 000210–000420: DBF delay loops + Z80 bus spin
+      00025A + VDP status spin 00032C), s106b (V-int 004DF0–004E64). Runs
+      s106us/u2 (US baseline + 0288), s106nb/nh/nz/ns (assist-invariance matrix),
+      s106n2 (US hardware-arbitration clean), s106ec (EU clean), s106ur (US
+      route clean, stalls); web s106wus0/wus2 (US boot 0286/0288 from f0).
+    * US BOOT OFFSET: native 0286 starts f73, web f83; delta constant +5 iters
+      from f100, both 2 frames/iter after ⇒ pure boot offset, not an attract
+      rate gap. 0288: native first handler f17, web f20 (+3); native enters the
+      main loop after ~57 V-ints, web after ~64 (−7) ⇒ the Z80 ready wait is 7
+      ticks short because native's Z80 skips bus-arbitration stalls.
+    * ASSIST INVARIANCE (US, all still +5): BOOT_ASSIST off; NO_BUS_HALT off
+      (FULL_SYNC forward-sync negates halt); FULL_SYNC off (NO_BUS_HALT still
+      on); SPLASH_ASSIST inert (removed from engine s65). ONLY all three off
+      (hardware arbitration) aligns US boot to f84. The exact-cost table
+      (g_game_insn_costs, ~600 entries) covers neither attract nor boot PCs ⇒
+      that path cannot pace them (s105 table idea inert).
+    * CLEAN-CONFIG LIMITS: US route reaches mode 3 / lives 2 then stalls f2850
+      at the Z80 sound handshake (watchdog 7202) ⇒ FULL_SYNC needed for gameplay.
+      EU clean: 0286 +6 at demo entry growing to +8, X lead ~15f, pad parity
+      still inverted, attract f2400 BLACK ⇒ EU attract-selector residual (s100).
+    * => Next: s107 = model Z80 bus-arbitration fidelity so boot init runs at the
+      hardware rate (aligns phase) WITHOUT starving gameplay Z80 handshakes
+      (FULL_SYNC must respect bus-halt debt); verify US route alive + US boot
+      aligned; then the EU attract-selector residual (s100) + s103e CRAM/render.
   Next experiments (anticipated, in order):
-  1. EU attract fidelity + render (s106): s105 retracted the pass-rate gap and
-     localized the misplay to a V-int-grid PHASE offset (native demo ~6 iters
-     ahead of web, pad half-phase inverted; entry f2025 vs ~2038-2050), invariant
-     to threshold/forced-fire/pacing/assist ⇒ hybrid cycle accounting
-     (CYCLES_PER_BUS_ACCESS estimate) vs GPGX exact cycles is the root suspect.
-     (a) Measure native cycles/iteration vs oracle and native-US vs web-US pad
-     phase; (b) exact cycle accounting or raster-line V-int re-phasing; (c) then
-     re-run s103e for the palette DMA / attract render (downstream, s104).
+  1. Z80 bus-arbitration fidelity + EU attract (s107): s106 proved the native
+     lead is a BOOT-established iteration offset (US +5 iters = +3 pre-unmask
+     estimate +7 Z80 sound-init ready wait from unmodeled bus arbitration), NOT
+     attract pacing. Hardware arbitration (BOOT_ASSIST/FULL_SYNC/NO_BUS_HALT off)
+     aligns US boot exactly to oracle f84 but deadlocks the first gameplay Z80
+     sound handshake (~f2850) ⇒ FULL_SYNC load-bearing. (a) Model bus-halt so the
+     Z80 runs at hardware rate during boot polls while keeping gameplay
+     handshakes alive (FULL_SYNC respects halt debt); (b) verify US route alive +
+     boot aligned; (c) EU attract-selector residual (s100: demo commits ~6 iters
+     early, render BLACK) then s103e CRAM/render.
   2. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
      service tick/acks (2B6 pad history wrap), 054C/0524/0548, Z80 iff1/$0038
      handler; retire the s59/s60/s61/s62 emulations; audio fidelity.
