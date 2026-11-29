@@ -1,0 +1,5 @@
+# s133: audio-delivery probe. No pad input; just run the attract loop in
+# REALTIME (no --exit-at-frame / --turbo) so the DRC delivery rings record
+# underruns, then exit.
+WAIT 1200
+EXIT

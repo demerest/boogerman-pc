@@ -3362,19 +3362,62 @@ verifiable much sooner.
     * Carried diff regenerated (reverse_debug.c); submodule local 972b211
       (never pushed); gitlink stays 9907e77f40. Releases repackage pending.
     * => Next: EU background art-load + audio re-check; then item 2 package.
+  - **Session 133 (2026-11-29): USER re-test — EU visual/playability VERIFIED
+    (PC + Deck: Level 1 → sewers → Level 1 → Level 2); EU audio interruptions
+    root-caused to a fixed-NTSC audio drain under PAL and FIXED (region-aware
+    wall-frame drain). Anchors + full route re-verified Win + Linux.**
+    * USER: EU now looks/plays correct on PC and Deck; audio still interrupted
+      periodically in both. So the s132 seed fix closed the video gap; the
+      remaining EU defect is audio delivery, not guest logic.
+    * DIAGNOSIS: headless AUD-TL showed EU psg_count=3732/frame — the NTSC
+      count — while the pacer runs PAL 49.7015 Hz. sim_step.c drained a FIXED
+      `GENESIS_SIM_WALL_FRAME_MASTER_CYCLES 895780` (one NTSC wall frame) every
+      tick regardless of region ⇒ ~16.7 ms of chip audio per ~20.1 ms PAL wall
+      frame (~17% production deficit). The DRC bridge servo is clamped to
+      ±0.5% (recomp_audio_drc.h max_correction) so it cannot absorb 17%; the
+      ring starves and stretch-concealment loops recent audio = the heard
+      periodic stutter. Realtime depth-ring probe (new tools/s133-delivery.ps1,
+      cmd audio_delivery_dump): EU fill_ms median 17 (target 50), 305/908
+      flushes < 12 ms emergency floor; US control median 139, 1 low (startup).
+      Concealment increments stretch_events, NOT underrun_events — why the
+      [AUDIO-DELIVERY] UNDERRUN ring stayed empty and misled first pass.
+    * FIX (carried diff): genesis_clocks.h += GENESIS_PAL_REFRESH_HZ 49.7015;
+      sim_step.c drain = g_genesis_pal ? master/49.7015 (~1080313 cyc ⇒ 4501
+      PSG samples/frame) : 895780 (US unchanged). Chips-only change: no 68K /
+      RAM / dispatch effect ⇒ parity anchors regression-neutral by construction.
+    * VERIFY: EU psg_count 4501/frame (Win + Linux); realtime EU depth-ring
+      median 131 ms, 1 low flush (startup) = same healthy profile as US ⇒
+      starvation/concealment gone. US f100 census EXACT 1194159/61816/81/11
+      (Win s133w + Linux s133lw); EU f2024 @005158 EXACT (Win s133e3 + Linux
+      s133le); full US route 8 markers EXACT (Win s133r + Linux s133lr:
+      1820/2353/2829/2859/10409/10439/12707/12737).
+    * RESIDUAL: EU chip clock domain still NTSC-master (pitch ~1% high vs real
+      PAL) and the s125 FM attack-curve residual (US-measured) remain; neither
+      causes interruptions. EU attract background-plane art (s132 1b) still
+      black, but USER confirms gameplay visuals correct ⇒ attract-only cosmetic.
+      EU envelope cosim vs web-EU (s124 pipeline is US-anchor-only) optional.
+    * TOOLING: tools/s133-wait.input (realtime wait/exit), s133-delivery.ps1
+      (realtime depth-ring probe; real SDL audio, NOT dummy — dummy audio has
+      no callback so concealment never runs).
+    * Carried diff regenerated; submodule local 5eb9ffa (never pushed);
+      gitlink stays 9907e77f40. Repackage v0.1.2 for Deck audio re-test.
+    * => Next: item 1b attract background art (cosmetic); item 2 package.
   Next experiments (anticipated, in order):
-  1. M5 continued: USER Deck test DONE s132 — US perfect; EU black-screen
-     root-caused + seed fix landed (EU renders attract; background art-load
-     residual remains, see s132). Linux VERIFIED s128/s132 (WSL) incl.
-     full-route parity; s129 Deck PREBUILT tarball; s130 releases PRIVATE
-     (demerest/boogerman-pc-releases v0.1.0). Repackage v0.1.1 with the EU
-     fix for Deck re-test. Fallback on-device build-linux.sh. M3 closed
-     s126; audio closed s124/s125 (EU audio re-check open).
-  1b. EU fidelity residual (s132): background-plane art upload (boot-intro
-     decompress 001FE8/00203C) not run natively ⇒ black background vs web;
-     trace with the s132 INSN_TL PCs + phase-matched web ram-shot VID map;
-     likely another missed function entry / interior label in the art-load
-     chain (000AD2/0017DA/001816). Re-verify EU audio interruptions.
+  1. M5 continued: USER Deck re-test s133 — EU visual/playability VERIFIED
+     (Level 1 → sewers → Level 1 → Level 2); EU audio interruptions root-caused
+     (fixed-NTSC drain under PAL) + FIXED s133 (region-aware wall-frame drain).
+     Linux VERIFIED s128/s132/s133 (WSL) incl. full-route parity; s129 Deck
+     PREBUILT tarball; s130 releases PRIVATE (demerest/boogerman-pc-releases).
+     Repackage v0.1.2 with the EU audio fix for Deck audio re-test. Fallback
+     on-device build-linux.sh. M3 closed s126; audio s124/s125 + s133 EU
+     delivery closed (EU pitch-domain + FM attack residual documented).
+  1b. EU attract background-plane art (s132, cosmetic only — USER confirms
+     gameplay visuals correct): boot-intro decompress 001FE8/00203C not run
+     natively ⇒ black attract background vs web; trace with the s132 INSN_TL
+     PCs + phase-matched web ram-shot VID map; likely another missed function
+     entry / interior label in the art-load chain (000AD2/0017DA/001816).
+     Optional: EU envelope cosim (s124 pipeline needs an EU commit anchor)
+     and PAL chip-clock pitch domain (~1%).
   2. Public-safe playable package (s131 plan): engine-only interpreter
      build (s130) + GUI launcher — ROM inclusion/validation, controller
      mapping, settings via the in-engine SDL runtime UI (Deck-friendly);

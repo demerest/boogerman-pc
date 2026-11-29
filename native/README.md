@@ -182,6 +182,16 @@ attract mode. A background-plane art-load residual remains
 (`docs/ROADMAP.md` s132). US anchors + full route re-verified exact on
 Windows and Linux.
 
+s133: user re-test confirmed EU visual/playability correct (PC + Deck,
+Level 1 → sewers → Level 1 → Level 2) but audio still interrupted periodically.
+Root cause: the per-tick audio drain advanced a fixed NTSC wall-frame of chip
+cycles even on PAL, so each ~20.1 ms PAL frame carried only ~16.7 ms of audio;
+the DRC bridge's ±0.5% servo cannot absorb that deficit and stall-concealment
+looped recent audio (the heard stutter). The drain is now region-aware
+(`sim_step.c`, PAL = master/49.7015), giving 4501 PSG samples/frame on EU and
+a healthy delivery ring; US unchanged. Anchors + full US route re-verified
+exact on Windows and Linux (`docs/ROADMAP.md` s133).
+
 ## License
 
 Framework + reference: **PolyForm Noncommercial 1.0.0**. Our adapter/config:

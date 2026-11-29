@@ -1083,6 +1083,20 @@ index 78f00b8..761c41e 100644
  /* Shutdown: signal game thread to stop (if running). */
  void glue_shutdown(void);
  
+diff --git a/runner/include/genesis_clocks.h b/runner/include/genesis_clocks.h
+index fef0b25..c9a544c 100644
+--- a/runner/include/genesis_clocks.h
++++ b/runner/include/genesis_clocks.h
+@@ -11,5 +11,9 @@
+ #define GENESIS_MASTER_CLOCK_NTSC     53693175u   /* master crystal, Hz        */
+ /* PSG/Z80 sample rate = master / (Z80 divider 15 * PSG divider 16) = /240. */
+ #define GENESIS_PSG_SAMPLE_RATE_NTSC  (GENESIS_MASTER_CLOCK_NTSC / 240u)  /* ~223721 Hz */
++/* PAL wall refresh (312-line raster), matching the Genesis Plus GX oracle and
++ * the runner's frame pacer. The audio drain is wall-frame-slaved, so a PAL
++ * frame must carry master/this-many cycles of chip audio, not the NTSC count. */
++#define GENESIS_PAL_REFRESH_HZ        49.7015
+ 
+ #endif /* GENESIS_CLOCKS_H */
 diff --git a/runner/include/genesis_runtime.h b/runner/include/genesis_runtime.h
 index ba1174a..3df9b42 100644
 --- a/runner/include/genesis_runtime.h
@@ -2010,6 +2024,38 @@ index 2deb32c..e00d9fb 100644
  }
  
  /* Per-instruction breakpoint table (separate from block breaks). */
+diff --git a/runner/sim_step.c b/runner/sim_step.c
+index 5b530a1..feb5a2f 100644
+--- a/runner/sim_step.c
++++ b/runner/sim_step.c
+@@ -7,13 +7,24 @@
+ 
+ #include "glue.h"
+ #include "audio/mixer.h"
++#include "genesis_clocks.h"
+ #include "video/genesis_bus.h"
+ #include "video/genesis_machine.h"
+ 
+-/* One NTSC wall frame of master cycles: the audio chips advance this far every
++/* One wall frame of master cycles: the audio chips advance this far every
+  * tick whatever the 68K did (see main.c's comment history on why the drain is
+- * the wall frame, not g_audio_cycle_counter). */
+-#define GENESIS_SIM_WALL_FRAME_MASTER_CYCLES 895780u
++ * the wall frame, not g_audio_cycle_counter). s133: this MUST be region-aware.
++ * The DRC bridge is wall-clock-slaved with a +/-0.5% ratio servo; draining the
++ * NTSC count (895780) on a PAL 49.7015 Hz frame produced only ~16.7 ms of chip
++ * audio per ~20.1 ms wall frame (~17% deficit) -> chronic ring starvation ->
++ * stretch-concealment stutter (the EU "periodic interruptions"). PAL therefore
++ * drains master/PAL-refresh so samples-per-frame matches wall time. */
++#define GENESIS_SIM_WALL_FRAME_MASTER_CYCLES_NTSC 895780u
++#define GENESIS_SIM_WALL_FRAME_MASTER_CYCLES_PAL \
++    ((uint32_t)(GENESIS_MASTER_CLOCK_NTSC / GENESIS_PAL_REFRESH_HZ))
++#define GENESIS_SIM_WALL_FRAME_MASTER_CYCLES \
++    (g_genesis_pal ? GENESIS_SIM_WALL_FRAME_MASTER_CYCLES_PAL \
++                   : GENESIS_SIM_WALL_FRAME_MASTER_CYCLES_NTSC)
+ 
+ /* glue.c frame bookkeeping (not in glue.h; main.c historically declared
+  * them at the call site). */
 diff --git a/runner/video/genesis_bus.c b/runner/video/genesis_bus.c
 index bd712d9..a594203 100644
 --- a/runner/video/genesis_bus.c
