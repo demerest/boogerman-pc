@@ -1001,7 +1001,7 @@ index b1dc3fe..7f0f4d5 100644
 +/* Cancel auto-play and release all scripted holds (human takeover). */
 +void    input_script_abort(void);
 diff --git a/runner/m68k_interp.c b/runner/m68k_interp.c
-index 1290d52..bdb38ca 100644
+index 1290d52..457f457 100644
 --- a/runner/m68k_interp.c
 +++ b/runner/m68k_interp.c
 @@ -14,6 +14,7 @@
@@ -1138,7 +1138,7 @@ index 1290d52..bdb38ca 100644
  /* The emit_cycle_accounting() tail, executed after one interpreted instruction. */
  static void interp_account_cycles(const M68KInstr *ins) {
      int cyc = -1;
-@@ -1301,12 +1406,24 @@ static void interp_account_cycles(const M68KInstr *ins) {
+@@ -1301,12 +1406,29 @@ static void interp_account_cycles(const M68KInstr *ins) {
      /* Charge the SAME clown-measured cost the recompiled code was stamped with,
       * so g_audio_cycle_counter converges with the recomp instead of drifting on
       * a PRM estimate. Falls back to the estimate for addresses not in the table
@@ -1149,13 +1149,18 @@ index 1290d52..bdb38ca 100644
 +#else
 +    /* s111: the attract/intro path is interp-executed and the PRM port
 +     * undercharges TST (xxx).L phase-wait spins (4 vs stamped 16), compressing
-+     * main-loop phase vs the oracle (EU demo +13 iters, stall into the wall
-+     * probe). GENESIS_INTERP_EXACT_COSTS=1 charges the stamped table in the
-+     * shipping floor too; default off pending adoption (game_cycles.h). */
++     * main-loop phase vs the oracle. s114 ADOPTED default ON: the undercharge
++     * also alternated the EU demo player resume phase per iteration (web is
++     * fixed accel->integrate); stamped costs remove the alternation and the
++     * idx3C misplay (X/velocity/schedule phase-match web through 0286=0184).
++     * US route re-verified alive (s114ur: flush/mode24/exit 10409/10439/12706
++     * identical, Start/level-init -3/-2 jitter); US f100 boot anchor
++     * re-baselined 1303668 -> 1193853. GENESIS_INTERP_EXACT_COSTS=0/off
++     * restores PRM (old anchor). */
 +    static int s_exact_costs = -1;
 +    if (s_exact_costs < 0) {
 +        const char *e = getenv("GENESIS_INTERP_EXACT_COSTS");
-+        s_exact_costs = (e && strcmp(e, "0") && strcmp(e, "off")) ? 1 : 0;
++        s_exact_costs = (e && (!strcmp(e, "0") || !strcmp(e, "off"))) ? 0 : 1;
 +    }
 +    if (s_exact_costs) cyc = game_insn_cost(ins->addr);
  #endif
@@ -1165,7 +1170,7 @@ index 1290d52..bdb38ca 100644
      g_native_insn_count++;
      g_cycle_accumulator   += (uint32_t)cyc;
      g_audio_cycle_counter += (uint32_t)cyc;
-@@ -1326,6 +1443,7 @@ static void interp_account_cycles(const M68KInstr *ins) {
+@@ -1326,6 +1448,7 @@ static void interp_account_cycles(const M68KInstr *ins) {
  /* Execute one instruction at g_cpu.PC; advance g_cpu.PC. */
  M68kiStatus m68k_interp_step(void) {
      uint32_t pc = g_cpu.PC & 0xFFFFFFu;
@@ -1173,7 +1178,7 @@ index 1290d52..bdb38ca 100644
      if (!pc_fetchable(pc)) { g_m68ki_bad_pc = pc; return M68KI_HALT_BADADDR; }
      if (interp_game_hook(pc)) { g_cpu.PC = pop32_rts() & 0xFFFFFFu; return M68KI_OK; }
  
-@@ -1343,6 +1461,12 @@ M68kiStatus m68k_interp_step(void) {
+@@ -1343,6 +1466,12 @@ M68kiStatus m68k_interp_step(void) {
          return M68KI_HALT_UNIMPL;
      }
      g_cpu.PC = next & 0xFFFFFFu;
@@ -1186,6 +1191,30 @@ index 1290d52..bdb38ca 100644
      /* Mirror the generated code's per-instruction cycle accounting + VBlank
       * servicing so a floor run keeps the 68K clock advancing and lets the VBla
       * handler fire / the game fiber yield between interpreted instructions,
+@@ -1481,7 +1610,12 @@ M68kiStatus m68k_interp_run_handler(uint32_t entry_pc) {
+     int trap_depth = 0;   /* TRAPs taken inside the handler, not yet RTE'd */
+     for (;;) {
+         uint32_t pc = g_cpu.PC & 0xFFFFFFu;
+-        if (pc >= ROM_SIZE) { g_m68ki_bad_pc = pc; return M68KI_HALT_BADADDR; }
++        /* s114: RAM-resident helpers (Boogerman's V-int mailbox routine JSRs
++         * $FF0202) must execute from the live bus view, exactly as in the
++         * framed capsule. The old ROM-only guard HALTed the handler silently
++         * every frame (own_deliver_vint ignores the status), stalling the
++         * 0516 phase protocol under GENESIS_FORCE_INTERP. */
++        if (!pc_fetchable(pc)) { g_m68ki_bad_pc = pc; return M68KI_HALT_BADADDR; }
+         if (interp_game_hook(pc)) {
+             /* Implicit RTS; at depth 0 it ends the handler body like RTE. */
+             if (depth == 0) return M68KI_OK;
+@@ -1491,9 +1625,6 @@ M68kiStatus m68k_interp_run_handler(uint32_t entry_pc) {
+         }
+ 
+         M68KInstr ins;
+-        /* ROM-only handler body (guarded by the ROM_SIZE check above); busview()
+-         * returns identical bytes for pc < ROM_SIZE. (romview() was removed when
+-         * the interpreter moved to a unified live bus view.) */
+         if (!m68k_decode(busview(), pc, &ins)) {
+             g_m68ki_bad_pc = pc; g_m68ki_bad_op = m68k_read16(pc);
+             return M68KI_HALT_UNIMPL;
 diff --git a/runner/m68k_interp.h b/runner/m68k_interp.h
 index dc913ac..d14282b 100644
 --- a/runner/m68k_interp.h

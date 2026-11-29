@@ -1443,3 +1443,44 @@ silently filters taps above 0x2212 — set HI≥550A to tap the 54FC span.
 - **REGRESSION**: US f100 insns 1303668 unchanged (u1); default env untouched.
 - **RUNS**: e1–e5 + u1; web s113w (1a58 cadence), s113w2 (288 parity ledger),
   s113w3 (284/1a5a). NEXT s114: pass-count census per phase + gated interp.
+  — COMPLETED by s114 (below): stall root-caused (handler RAM guard);
+  alternation root-caused (PRM undercharge); exact costs ADOPTED.
+
+## s114: force-interp handler RAM fix; PRM undercharge = alternation root
+## cause; GENESIS_INTERP_EXACT_COSTS default ON; EU demo phase-matches web
+## (2026-11-29)
+- **V-INT PHASE TABLE** (ROM $4E22, generated-C literal "20002" is DECIMAL):
+  0516=0→004E3E (RTS tail of func_004E36), 4→004E40, 8→004E52. Phase-4 =
+  BSR 004B4C / 001606 / 004E80 / 004E74; 4E74/4E80 = LEA $FF3822/$FF3832,A0 +
+  JMP 004FD8. 004FD8 = MOVE SR,-(A7); ORI #0700,SR; BUSREQ $A11100=0100 +
+  $A11200=0100; BTST #0,$A11100 grant spin (4FEE); ST $A00004; BUSREQ=0;
+  LEA $C00004,A1 + VDP reg/data writes; JSR **$FF0202 (RAM-resident helper)**;
+  MOVEQ #2,D0 / AND.W D0,(A1) / BNE DMA-busy spin (502A); second BUSREQ
+  round (504A). Handler 004DF0: MOVEM save; A1=(int16)0516; A0=[A1+$4E22];
+  JSR (A0); 004E00 clear 0516; JSR 006D96; JSR 098000; 004E14 ADDI 0288;
+  MOVEM restore; RTE.
+- **FORCE-INTERP STALL ROOT CAUSE + FIX**: m68k_interp_run_handler had a
+  ROM-only guard (pc >= ROM_SIZE → HALT_BADADDR); the JSR $FF0202 hit it and
+  own_deliver_vint IGNORES the status ⇒ handler aborted silently every frame
+  after demo commit ⇒ 0516 never cleared ⇒ main spun at 0007C2 (s113e5
+  v0288=48, 64.8M insns). Fix = pc_fetchable + live busview (same as framed
+  capsule). s114e3: boot completes under FORCE_INTERP (v0286=368 @800).
+- **TIER PROMOTION EXONERATED**: uniform-interp census = single order per
+  iteration but accel 931C/3410 NEVER executes ⇒ pattern tracks the
+  cycle-cost model, not the tier boundary.
+- **PRM UNDERCHARGE = ALTERNATION ROOT**: hybrid + EXACT_COSTS=1 (e4) →
+  fixed 31B2→931C→3410→4970×4→2752→26FE×4→39EC every iteration (= web
+  accel→integrate). EU demo now phase-matches web: v44 0600 @0286=003C;
+  X 0328@0088 / 02D0@0184 (0045F0 clamp; s113 "pin 02D9" = pre-clamp value);
+  02B6=0074 @0286=0176 = web; NO 00A0C4/00A23E early-exit. ADOPTED default
+  ON; env 0/off restores PRM.
+- **REGRESSION / ANCHORS**: US route s114ur ALIVE (attract 1820; Start 2353
+  −3; level-init 2829 −2; flush 10409 / mode24 10439 / exit 12706 identical;
+  fallback_hits 0; lives 2). US f100 anchor re-baselined 1303668→1193853
+  (u1/u2); =0 reproduces 1303668 exactly (u3 ⇒ handler fix inert in hybrid).
+- **PITFALLS**: OBJ-TL lines are `[OBJ-TL] f=N pc=XXXXXX a=FFYYYY …` — grep
+  patterns must include pc= between f= and a=; .gen headerless; generated-C
+  address literals decimal.
+- **RUNS**: e1–e4 + u1–u3 + ur; web s114w (286/1a32/1a44 f1800–3000);
+  s114d1/d2 disasm. NEXT s115: EU tail ≥01da + upload/CRAM past idx176 +
+  f2374 re-census; then 0286 boot-span residual via M3 sound/Z80 RE.

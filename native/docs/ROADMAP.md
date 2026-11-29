@@ -2689,13 +2689,52 @@ verifiable much sooner.
       phase, then US route + boot anchors.
     * METHOD: e1–e5 + u1; web s113w/w2/w3; phase-aligned ledgers (0286/0288);
       two-tier PC census; 0284/countdown refutations.
+  - **Session 114 (2026-11-29): force-interp stall ROOT-CAUSED + FIXED (handler
+    ROM-only guard vs RAM helper); tier promotion EXONERATED; PRM undercharge
+    = alternation root cause; GENESIS_INTERP_EXACT_COSTS ADOPTED default ON;
+    EU demo phase-matches web through 0286=0184; US route alive, boot anchor
+    re-baselined.**
+    * FORCE-INTERP STALL: m68k_interp_run_handler's ROM-only guard HALTed
+      (silently — own_deliver_vint ignores the status) at the RAM helper
+      JSR $FF0202 inside the V-int mailbox routine 004FD8, reached via the
+      phase-4 service (handler table at ROM $4E22: 0→4E3E, 4→4E40, 8→4E52;
+      4E40 = BSR 4B4C/1606/4E80/4E74; 4E80→4FD8 = BUSREQ + BTST grant spin +
+      mailbox copy + VDP DMA-busy spin). Handler aborted every frame after
+      demo commit ⇒ 0516 never cleared ⇒ main spun at 0007C2 (s113e5
+      v0288=48). FIX: pc_fetchable + live busview, same as the framed capsule
+      (s114e1/e2 traces). Uniform-tier test UNBLOCKED (s114e3: boot completes,
+      v0286=368 @800).
+    * TIER PROMOTION EXONERATED: uniform-interp census has NO alternation but
+      accel (931C/3410) NEVER runs ⇒ the resume pattern tracks the cycle-cost
+      model, not the hybrid tier boundary (f2374 excursion was a symptom).
+    * ROOT CAUSE = PRM UNDERCHARGE: hybrid + EXACT_COSTS=1 (s114e4) → fixed
+      31B2→931C→3410→4970×4→2752→26FE×4→39EC EVERY iteration = web's
+      accel→integrate. idx3C v44 0600 = web; X phase-matches web (0328@0088,
+      02D0@0184; s113 "X pin 02D9" was the PRE-clamp value — the 0045F0 clamp
+      now executes); NO 00A0C4/00A23E early-exit; 02B6=0074 at 0286=0176 =
+      web ⇒ the late demo schedule/uploads (s113 "never reached") now run at
+      matched phase.
+    * ADOPTED default ON (env 0/off restores PRM). US route s114ur ALIVE:
+      attract 1820, Start 2353 (−3), level-init 2829 (−2), flush 10409 /
+      mode24 10439 / exit 12706 IDENTICAL; fallback_hits 0; lives 2 held.
+      US f100 boot anchor re-baselined 1303668→1193853 (s114u1/u2); OFF
+      reproduces 1303668 EXACTLY (s114u3 ⇒ run_handler fix inert in hybrid).
+    * PITFALLS: OBJ-TL grep patterns must include the pc= field between f=
+      and a= (two false "no stores" censuses); generated-C address literals
+      are DECIMAL ("20002" = $4E22); .gen dumps are headerless (reset vec at
+      file 4).
+    * => Next s115: EU tail beyond 0286=0184 (web X 02E8 @01da) + upload/CRAM
+      phase past idx176; re-census f2374-class emitted excursions under exact
+      costs; then the 0286 span residual (boot-only 79-80 vs web 83) via M3
+      sound/Z80 RE.
+    * METHOD: e1–e4 + u1–u3 + ur; web s114w; ROM table read + s114d1/d2
+      disasm; phase-aligned X/velocity/schedule ledgers; anchor both ways.
   Next experiments (anticipated, in order):
-  1. EU fidelity (s114): remove the demo resume-vs-physics phase alternation
-     (s113): census 004970/0031B2/0039EC pass counts per V-int phase native vs
-     web, gate GENESIS_FORCE_INTERP post-boot or fix the hybrid tier-promotion
-     reorder (one-off emitted excursion f2374); re-verify EU idx3C velocity /
-     early-exit / upload phase against web, then US route + boot anchors; then
-     the 0286 span residual (boot-only 79-80 vs web 83) via M3 sound/Z80 RE.
+  1. EU fidelity tail + boot span (s115): extend the EU default census to
+     0286≥01da and confirm the X tail (web 02E8) and upload/CRAM phase beyond
+     idx176; re-census the f2374-class one-off emitted excursion under exact
+     costs (expect gone or inert); then the 0286 span residual (boot-only
+     79-80 vs web 83) via M3 sound/Z80 RE.
   2. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
      service tick/acks (2B6 pad history wrap), 054C/0524/0548, Z80 iff1/$0038
      handler; retire the s59/s60/s61/s62 emulations; audio fidelity.
