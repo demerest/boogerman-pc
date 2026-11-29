@@ -1,8 +1,71 @@
 diff --git a/profiles/genesis/code_generator.c b/profiles/genesis/code_generator.c
-index 6366979..39d3c20 100644
+index 6366979..29bcc3f 100644
 --- a/profiles/genesis/code_generator.c
 +++ b/profiles/genesis/code_generator.c
-@@ -2034,6 +2034,20 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
+@@ -1698,6 +1698,23 @@ static uint32_t *build_entry_owners(const GenesisRom *rom,
+         addrset_free(&instrs); addrset_free(&labels);
+     }
+ 
++    /* Declared coroutine-resume aliases (s119): a resume entry dispatched only
++     * through a RAM resume slot (stack-pop idiom) has no static branch edge
++     * into any host CFG, so pass 2 can never prove it. The game declares the
++     * pair; force ownership here. The containment proof below exempts these
++     * pairs because the host walk stops at the yield before the suffix. */
++    if (cfg && cfg->function_aliases) {
++        for (int r = 0; r < cfg->resume_alias_count; r++) {
++            uint32_t resume = cfg->resume_aliases[2 * r];
++            uint32_t host = cfg->resume_aliases[2 * r + 1];
++            int ri = function_entry_index(resume, all_funcs->addrs, n);
++            int hi = function_entry_index(host, all_funcs->addrs, n);
++            if (ri < 0 || hi < 0 || ri == hi) continue;
++            owners[ri] = host;
++            best_sizes[ri] = sizes[hi];
++        }
++    }
++
+     /* Collapse chains so every alias names the canonical host directly. */
+     for (int i = 0; i < n; i++) {
+         uint32_t owner = owners[i];
+@@ -1733,6 +1750,8 @@ static uint32_t *build_entry_owners(const GenesisRom *rom,
+                           NULL, 0, NULL, NULL, 0, cfg);
+             for (int j = 0; j < n; j++) {
+                 if (owners[j] != host || j == h) continue;
++                if (game_config_is_resume_alias(cfg, all_funcs->addrs[j], host))
++                    continue;
+                 if (!addrset_contains(&instrs, all_funcs->addrs[j])) {
+                     owners[j] = all_funcs->addrs[j];
+                     addrset_insert(hard_boundaries, all_funcs->addrs[j]);
+@@ -1781,6 +1800,29 @@ static uint32_t *build_entry_owners(const GenesisRom *rom,
+     return owners;
+ }
+ 
++/* s119: union a host walk with every declared resume-alias root so the
++ * CFG-disconnected resume suffix emits inside the host body (its instruction
++ * starts join instrs, its branch targets join labels, and the alias-entry
++ * label/switch machinery makes each resume PC dispatchable). */
++static void scan_resume_alias_roots(const GenesisRom *rom, const GameConfig *cfg,
++                                    uint32_t host, AddrSet *instrs, AddrSet *labels,
++                                    const uint32_t *bounds, int bound_count,
++                                    const uint32_t *entries, int entry_count,
++                                    AddrSet *extern_targets) {
++    if (!cfg) return;
++    for (int r = 0; r < cfg->resume_alias_count; r++) {
++        if (cfg->resume_aliases[2 * r + 1] != host) continue;
++        AddrSet si, sl;
++        addrset_init(&si); addrset_init(&sl);
++        scan_function(rom, cfg->resume_aliases[2 * r], &si, &sl,
++                      bounds, bound_count, entries, entry_count, extern_targets,
++                      cfg->extra_seeds, cfg->extra_seed_count, cfg);
++        for (int k = 0; k < si.count; k++) addrset_insert(instrs, si.addrs[k]);
++        for (int k = 0; k < sl.count; k++) addrset_insert(labels, sl.addrs[k]);
++        addrset_free(&si); addrset_free(&sl);
++    }
++}
++
+ /* =========================================================================
+  * Emit one instruction — big switch
+  * ========================================================================= */
+@@ -2034,6 +2076,20 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
           * callee with a PROVEN capturing exit (the path-local byte count
           * decides whether that exit ran), or one that explicitly skips
           * stack through ADDQ/SUBQ (SMPS stop-track), may consume the slot. */
@@ -23,7 +86,29 @@ index 6366979..39d3c20 100644
          if (*has_sp_adjust
                  && (s_func_explicit_sp_skip
                      || m68k_return_capture_has_capturing_exit(rom, func_addr))) {
-@@ -5715,6 +5729,7 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
+@@ -4959,6 +5015,11 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
+                           all_funcs.addrs, all_funcs.count, &extern_targets,
+                           cfg ? cfg->extra_seeds : NULL,
+                           cfg ? cfg->extra_seed_count : 0, cfg);
++            scan_resume_alias_roots(rom, cfg, hard_boundaries.addrs[i],
++                                    &instrs, &labels,
++                                    hard_boundaries.addrs, hard_boundaries.count,
++                                    all_funcs.addrs, all_funcs.count,
++                                    &extern_targets);
+             addrset_free(&instrs);
+             addrset_free(&labels);
+         }
+@@ -5110,6 +5171,9 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
+                       all_funcs.addrs, all_funcs.count, NULL,
+                       cfg ? cfg->extra_seeds : NULL,
+                       cfg ? cfg->extra_seed_count : 0, cfg);
++        scan_resume_alias_roots(rom, cfg, walk_start, &instrs, &labels,
++                                hard_boundaries.addrs, hard_boundaries.count,
++                                all_funcs.addrs, all_funcs.count, NULL);
+ 
+         /* Sort instruction addresses */
+         addrset_sort(&instrs);
+@@ -5715,6 +5779,7 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
          "    g_recomp_tail_frame = frame.prev;\n"
          "}\n\n"
          "void call_by_address(uint32_t addr) {\n"

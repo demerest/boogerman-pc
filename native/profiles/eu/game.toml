@@ -11,6 +11,17 @@
 
 [game]
 output_prefix = "boogerman_eu"
+# s119 TRIALED (reverted): function_aliases=true + resume_aliases = 84 forced
+# (resume -> 014AF0) pairs (the 5 phase heads 014CC2/014D1E/014EDA/014FD0/015026
+# + every continuation after a pops-JSR to 4970/49B0/31E0/3A14/49AA, extracted
+# from s119d1/d2/d7 disasm; full list in ROADMAP s119 / captures-us s119e1).
+# Result: 278 canonical + 96 aliases, 0 true-miss, 0286 cadence steady 2f/iter
+# (excursion retired) BUT silent coroutine death @f452: resume slots (4,A4)=
+# FF1A12 / (72,A4)=FF1A56 freeze with NON-code values 0/1 => guest A7 desync.
+# Root: g_rte_pending skip-unwind lands one C level too high when the capture
+# callee (49B0) is entered across a tail-dispatch boundary (4970 JMP (A1));
+# the host JSR 4970 wrapper skips the fallthrough that updates (4,A4).
+# s120 = drain-level loose-return re-dispatch fix. Baseline restored here.
 
 [ram_layout]
 game_mode      = 0x00FF0516 # word mode index (0/4/8/10/12…); selects VBlank routine
@@ -49,3 +60,13 @@ extra = [0x004E36, 0x004E38, 0x004E4A, 0x004E5C, 0x004E66]
 # cadence to web's 2 frames/iter (jitter 1/3 = the excursion) ⇒ s119: declared
 # coroutine-resume aliases (forced ownership + union host scan) so the suffix
 # emits inside the host with native yields. Baseline restored here. ROADMAP s118.
+# s119 RE'd the yield mechanism: 0049B0/0031E0/003A14 are stack-pop resume
+# idioms (move.l (a7)+,(slot,a4); rts) — they save the CALLER's return as the
+# next resume PC and RTS one level up, so (72,A4)/(4,A4) dispatch lands on
+# every continuation after a pops-JSR (014B5C, 014CD8, ...), not just the five
+# phase heads (014CC2/014D1E/014EDA/014FD0/015026). The forced-alias trial
+# (84 pairs, see [game] comment) emitted the whole coroutine with 0 true-miss
+# and steady cadence, but the emitted g_rte_pending unwind desyncs guest A7 at
+# the first capture-yield across 4970's tail JMP (A1) => silent death @f452.
+# Engine feature kept (inert without config); s120 fixes the unwind. Baseline
+# (5 stubs) restored. ROADMAP s119.

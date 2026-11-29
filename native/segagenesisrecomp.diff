@@ -1,9 +1,116 @@
 diff --git a/external/m68k-recomp-core b/external/m68k-recomp-core
+index 6f705f2..e86204c 160000
 --- a/external/m68k-recomp-core
 +++ b/external/m68k-recomp-core
 @@ -1 +1 @@
 -Subproject commit 6f705f274f994250a473be4e11a1113e344bca8e
-+Subproject commit 6f705f274f994250a473be4e11a1113e344bca8e-dirty
++Subproject commit e86204c402391116582d2061c8accd8fef05f914
+diff --git a/recompiler/src/game_config.c b/recompiler/src/game_config.c
+index 3e97d3b..f93d11f 100644
+--- a/recompiler/src/game_config.c
++++ b/recompiler/src/game_config.c
+@@ -88,6 +88,16 @@ static void append_extra_seed(GameConfig *cfg, uint32_t addr) {
+     cfg->extra_seeds[cfg->extra_seed_count++] = addr;
+ }
+ 
++static void append_resume_alias(GameConfig *cfg, uint32_t resume, uint32_t host) {
++    cfg->resume_aliases = grow_to_fit(cfg->resume_aliases,
++                                      &cfg->resume_alias_cap,
++                                      cfg->resume_alias_count * 2,
++                                      sizeof(uint32_t));
++    cfg->resume_aliases[cfg->resume_alias_count * 2] = resume;
++    cfg->resume_aliases[cfg->resume_alias_count * 2 + 1] = host;
++    cfg->resume_alias_count++;
++}
++
+ static void append_blacklist(GameConfig *cfg, uint32_t addr) {
+     cfg->blacklist = grow_to_fit(cfg->blacklist,
+                                  &cfg->blacklist_cap,
+@@ -338,6 +348,7 @@ void game_config_init_empty(GameConfig *cfg) {
+ void game_config_free(GameConfig *cfg) {
+     free(cfg->jump_tables);
+     free(cfg->extra_funcs);
++    free(cfg->resume_aliases);
+     free(cfg->late_extra_funcs);
+     free(cfg->function_pointer_helpers);
+     free(cfg->extra_seeds);
+@@ -388,6 +399,27 @@ bool game_config_load(GameConfig *cfg, const char *path) {
+         cfg->function_aliases         = toml_bool_or(game, "function_aliases", false);
+         cfg->runtime_table_promotions = toml_bool_or(game, "runtime_table_promotions", false);
+ 
++        /* resume_aliases: flat [resume, host] pairs declaring coroutine-resume
++         * entries whose ownership no static branch edge can prove (s119). */
++        {
++            toml_array_t *ra = toml_array_in(game, "resume_aliases");
++            if (ra) {
++                int n = toml_array_nelem(ra);
++                if (n % 2 != 0)
++                    fprintf(stderr, "[GameConfig] resume_aliases: odd element "
++                            "count %d; trailing element ignored\n", n);
++                for (int i = 0; i + 1 < n; i += 2) {
++                    toml_datum_t r = toml_int_at(ra, i);
++                    toml_datum_t h = toml_int_at(ra, i + 1);
++                    if (r.ok && h.ok)
++                        append_resume_alias(cfg, (uint32_t)r.u.i, (uint32_t)h.u.i);
++                }
++                if (cfg->resume_alias_count)
++                    fprintf(stderr, "[GameConfig] resume_aliases: %d declared "
++                            "coroutine-resume pairs\n", cfg->resume_alias_count);
++            }
++        }
++
+         /* code_addrs_file: flat text list (one hex instruction-start addr per
+          * line) — the disasm "is this code?" oracle that gates boundary-split
+          * promotion. Loaded into cfg->code_addrs (sorted). */
+@@ -577,6 +609,16 @@ bool game_config_is_blacklisted(const GameConfig *cfg, uint32_t addr) {
+     return false;
+ }
+ 
++bool game_config_is_resume_alias(const GameConfig *cfg, uint32_t resume,
++                                 uint32_t host) {
++    if (!cfg) return false;
++    for (int i = 0; i < cfg->resume_alias_count; i++)
++        if (cfg->resume_aliases[2 * i] == resume &&
++            cfg->resume_aliases[2 * i + 1] == host)
++            return true;
++    return false;
++}
++
+ bool game_config_is_known_code(const GameConfig *cfg, uint32_t addr) {
+     /* No oracle loaded → gating disabled, everything is "code" (prior behavior). */
+     if (!cfg || cfg->code_addr_count == 0) return true;
+diff --git a/recompiler/src/game_config.h b/recompiler/src/game_config.h
+index 12b26b0..54c477c 100644
+--- a/recompiler/src/game_config.h
++++ b/recompiler/src/game_config.h
+@@ -268,6 +268,16 @@ typedef struct {
+      * validates its candidate alias set. The analyzer still reports candidates
+      * when disabled; established function boundaries remain unchanged. */
+     bool           function_aliases;
++    /* Declared coroutine-resume aliases, from [game] resume_aliases as flat
++     * pairs [resume0, host0, resume1, host1, ...]. A resume entry reached only
++     * through a RAM resume slot (stack-pop idiom: move.l (sp)+,(slot,a4); rts)
++     * has no static branch edge into any host CFG, so branch-proof ownership
++     * can never select it. The declaration forces ownership and unions the
++     * resume CFG into the host body so the suffix emits inside the host with
++     * native fiber yields. Consumed only when function_aliases is true. */
++    uint32_t       *resume_aliases;
++    int            resume_alias_count;   /* number of PAIRS */
++    int            resume_alias_cap;
+     /* Widescreen (16:9) injection sites, from [[widescreen_site]] in game.toml.
+      * Consumed at codegen time (not emitted to the runtime layout). Empty =>
+      * no widescreen injection for this game. */
+@@ -286,6 +296,10 @@ bool game_config_is_protected(const GameConfig *cfg, uint32_t addr);
+ /* Returns true if addr is in the blacklist */
+ bool game_config_is_blacklisted(const GameConfig *cfg, uint32_t addr);
+ 
++/* True if (resume, host) is a declared coroutine-resume alias pair. */
++bool game_config_is_resume_alias(const GameConfig *cfg, uint32_t resume,
++                                 uint32_t host);
++
+ /* Returns true if addr is a known instruction-start per the disasm code-addr
+  * oracle. If no code_addrs_file was loaded (code_addr_count == 0) this returns
+  * true for every address (gating disabled — prior behavior). */
 diff --git a/runner/cmd_server.c b/runner/cmd_server.c
 index 2503230..4ef0ae4 100644
 --- a/runner/cmd_server.c

@@ -2893,16 +2893,76 @@ verifiable much sooner.
     * METHOD: e1–e5 + u1/u2/u4; per-frame-final X ledger; 0286 cadence
       histograms; selector-flag ledger; floor_unsafe receipt; PNG-snapshot
       throughput diagnosis (-Every 1 = 1080p PNG/frame ⇒ use -Every 100000).
+  - **Session 119 (2026-11-29): declared coroutine-resume aliases implemented
+    and trialed — the whole 014AF0 coroutine emits (0 true-miss, cadence steady
+    2f/iter, excursion retired) BUT a silent guest-A7 desync kills it @f452:
+    the emitted g_rte_pending skip-unwind lands one C level too high when the
+    capture callee is entered across a tail-dispatch boundary. EU baseline
+    restored (e4 == s117e1); US anchor + route held; engine feature kept inert.**
+    * MECHANISM RE (disasm s119d1–d8): the yield helpers are stack-pop resume
+      idioms — 0049B0 = MOVE.L (A7)+,(72,A4); RTS (saves the CALLER's return as
+      the next resume PC, RTSes one level up); 0031E0/003A14 same into (4,A4);
+      004970 = (76) countdown + tail JMP (72,A4); 0049AA = MOVE #FFFF,(76) then
+      falls into 49B0. Hence resume dispatch lands on EVERY continuation after
+      a pops-JSR (014B5C, 014CD8, …), not just the five phase heads 014AF0
+      stores (014CC2/014D1E/014EDA/014FD0/015026). 84 resume PCs extracted
+      mechanically (79 continuations + 5 heads; list kept in
+      captures-us/s119-aliases.txt + s119-toml-snippet.txt). 0034E0 is an
+      inline-arg callee that REWRITES the return slot (MOVE.L A1,(A7)) — not
+      pops-return-proven; the normal JSR path's A7-aware pop handles it.
+    * ENGINE (kept, inert without config): [game] resume_aliases flat
+      [resume,host] pairs (game_config.c/h + game_config_is_resume_alias);
+      build_entry_owners forces ownership after pass 2 and exempts forced pairs
+      from the containment-proof loop; scan_resume_alias_roots unions the host
+      CFG scan (discovery + emission) so each suffix emits inside the host with
+      switch(_entry) cases + thin wrappers. EU trial config: 90 extra seeds,
+      function_aliases=true, 84 pairs ⇒ 374 entries = 278 canonical + 96
+      aliases (84 forced + 12 branch-proven).
+    * TRIALS: e1 (2400f) — NO UNSAFE, 0 unique true-miss addrs (2391 hybrid
+      calls all resolved), 5D4→0F @f90, 0286 cadence PERFECTLY steady (1172
+      stores; tail f2388/2390/…/2398 = 2f/iter) ⇒ the interp excursion IS
+      retired. BUT 244/2BA never set, no demo commit @005158, X-velocity dies
+      @f452 ⇒ silent coroutine death, not a capsule stall. e3 slot census —
+      (4,A4)=FF1A12 last store @f454 v=0, (72,A4)=FF1A56 @f452 v=1, (76,A4)=
+      FF1A5A @f452: resume slots freeze with NON-code values ⇒ the guest stack
+      is desynced (pops read data slots), while 0286 keeps ticking. e2
+      --exec-coverage-out is INTERP-only (floor capsules) ⇒ empty for the
+      coroutine; useless for emitted-code visibility.
+    * ROOT CAUSE: native RTS never pops; the JSR wrapper's A7-aware normal pop
+      consumes the return slot, and g_rte_pending skip+return models multi-slot
+      skips/RTE. When 49B0 (proven capture ⇒ tail-transfer JSR site) is entered
+      via 4970's tail JMP (A1) dispatch frame, recomp_drain_tailcalls'
+      `if (g_rte_pending) break` leaves the pending to the host's JSR 4970
+      wrapper, which skips the fallthrough to 014B5C — exactly the guest PC the
+      capture-RTS landed on. The host's 014B5C JSR 31E0 continuation (which
+      refreshes (4,A4)) never runs ⇒ driver re-dispatches a stale resume slot ⇒
+      desync/death. Baseline masks this because the host runs INTERP (the
+      capsule boundary resyncs A7/PC at the interp/emitted edge).
+    * REGRESSION-FREE: e4 (baseline restored) == s117e1 exactly (commit
+      2024@005158, 1079 stores, cadence d1=24/d2=1027/d3=23, X-window
+      2012–2399 nx=285). u1 US f100 insns=1193853 chunk_yields=61778 v0288=81
+      v0286=11. u4 US replay-best route frame-identical alive (1820/2353/2829/
+      2859/10409/10439/12706/12737).
+    * => Next s120: fix the emitted loose-stack unwind for capture-yields
+      across tail-dispatch boundaries (drain-level re-dispatch of the popped
+      return, or pending-level correction; preserve multi-slot-skip/RTE
+      semantics), then re-apply the 84-pair EU config and re-census brake/tail
+      vs web w4 + US route/anchors. GPGX cost-identity only if the slip survives.
+    * METHOD: aligned disasm d1–d8; PS regex extraction of the resume set;
+      resume-slot census (FF1A12/FF1A56/FF1A5A) as the desync discriminator;
+      cadence histograms; s117e1 equivalence check.
   Next experiments (anticipated, in order):
-  1. EU demo-tail phase slip (s119): declared coroutine-resume aliases so the
-     014CC2 suffix emits inside func_014AF0 with native fiber yields (forced
-     ownership list in build_entry_owners + union host scan with alias roots;
-     skip the containment-proof loop for forced aliases), EU seeds
-     014AF0+014CC2 + function_aliases=true; this retires the f3652 excursion
-     (cadence jitter) without the capsule-contract stall; re-census the
-     iter0018 brake + tail/early-exit vs web w4; US route + anchors after the
-     engine edit. If the slip survives, decide the GPGX GPL cost-model adoption
-     (oracle = Genesis Plus GX wasm; no vendored clown68000 model exists).
+  1. EU demo-tail phase slip (s120): fix the emitted loose-stack unwind —
+     when g_rte_pending is set at a tail-dispatch drain boundary, consume one
+     pending, pop the return slot from A7 and re-dispatch there (guest
+     capture-RTS semantics), instead of letting the skip-unwind eat the JSR
+     wrapper fallthrough that equals the guest PC; keep multi-slot-skip/RTE
+     behavior. Then re-apply the s119 EU config (84 resume_aliases pairs +
+     014AF0/heads/continuation seeds + function_aliases=true; snippet kept in
+     captures-us/s119-toml-snippet.txt) and re-census the iter0018 brake +
+     tail/early-exit vs web w4; US route + anchors after the engine edit. If
+     the slip survives, decide the GPGX GPL cost-model adoption (oracle =
+     Genesis Plus GX wasm; no vendored clown68000 model exists).
   2. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
      service tick/acks (2B6 pad history wrap), 054C/0524/0548, Z80 iff1/$0038
      handler; retire the s59/s60/s61/s62 emulations; audio fidelity.

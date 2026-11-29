@@ -1668,3 +1668,58 @@ contract impossible); web oracle = Genesis Plus GX (2026-11-29)
   host scan with alias roots so the suffix emits inside the host with native
   fiber yields; skip the containment-proof loop for forced aliases), EU seeds
   014AF0+014CC2 + function_aliases; re-census brake/tail + US route/anchors.
+  — EXECUTED by s119 (aliases implemented + trialed; brake re-census blocked by
+  the emitted loose-stack unwind desync ⇒ s120).
+
+## s119: coroutine yield mechanism RE'd; forced aliases emit the whole coroutine
+(0 true-miss, steady cadence) but the emitted g_rte_pending unwind desyncs guest
+A7 at the first capture-yield across a tail-dispatch boundary (2026-11-29)
+- **YIELD MECHANISM (disasm s119d1–d8)**: 0049B0 = `MOVE.L (A7)+,(72,A4); RTS`
+  (0049B4) — pops the CALLER's return address into the sub-action resume slot
+  and RTSes one level up (to the host continuation). 0031E0/003A14 = same idiom
+  into (4,A4) (driver resume slot), with a (16,A4)/(0,A4) countdown and a
+  BLT back into the driver loop. 004970 = (0,A4)/(2,A4) gates + (76,A4)
+  countdown + `MOVEA.L (72,A4),A1; CMPA.L #0,A1; BEQ rts; JMP (A1)` (tail
+  dispatch). 0049AA = `MOVE.W #FFFF,(76,A4)` falls into 49B0. 0034E0 = inline-arg
+  callee: reads (A7) into A1, consumes 3 words, REWRITES the return slot
+  (`MOVE.L A1,(A7)`) so RTS skips the data — NOT pops-return-proven; the normal
+  JSR path's A7-aware pop handles it.
+- **RESUME SET**: because every yield saves the caller's return, (72,A4)/(4,A4)
+  dispatch lands on EVERY continuation after a pops-JSR, not just the five
+  phase heads 014AF0 stores (014CC2/014D1E/014EDA/014FD0/015026). 84 resume PCs
+  = 79 continuations + 5 heads, extracted mechanically from aligned disasm
+  (captures-us/s119-aliases.txt; TOML snippet s119-toml-snippet.txt). Host CFG
+  ends at 014CBC JMP 003450 (terminator); suffixes end at BRA self / BRA 01501C
+  (cross-suffix) ⇒ union emission is fall-through-safe.
+- **ENGINE (kept, inert without config)**: [game] `resume_aliases` flat
+  [resume,host] pairs (game_config.c/h); build_entry_owners forces ownership
+  after pass 2 + exempts forced pairs from the containment-proof loop;
+  scan_resume_alias_roots unions host scans (discovery + emission). EU trial:
+  90 extra + 84 pairs + function_aliases=true ⇒ 374 entries = 278 canonical +
+  96 aliases (84 forced + 12 branch-proven).
+- **TRIAL e1 (2400f)**: NO UNSAFE; 0 unique true-miss addrs; 5D4→0F @f90; 0286
+  cadence perfectly steady 2f/iter (1172 stores) ⇒ the s115/s118 interp
+  excursion IS retired by emission. BUT 244/2BA never set, no commit @005158,
+  X-vel dies @f452 ⇒ SILENT coroutine death (not a capsule stall).
+- **DESYNC RECEIPT (e3)**: (4,A4)=FF1A12 last store @f454 v=000000; (72,A4)=
+  FF1A56 @f452 v=000001; (76,A4)=FF1A5A @f452 — resume slots freeze with
+  NON-code values while 0286 keeps ticking ⇒ guest A7 desync (pops read data
+  slots). e2 --exec-coverage-out is interp-only (floor capsules) ⇒ empty for
+  the coroutine; not usable for emitted visibility.
+- **ROOT CAUSE**: native RTS never pops; the JSR wrapper's A7-aware normal pop
+  consumes the return slot; g_rte_pending skip+return models multi-slot
+  skips/RTE. With 49B0 entered via 4970's tail JMP (A1) dispatch frame,
+  recomp_drain_tailcalls' `if (g_rte_pending) break` leaves the pending to the
+  host's JSR 4970 wrapper, which skips the fallthrough to 014B5C — exactly the
+  guest PC the capture-RTS landed on ⇒ the host's JSR 31E0 continuation (which
+  refreshes (4,A4)) never runs ⇒ driver re-dispatches a stale slot ⇒ death.
+  Baseline masks it: host runs INTERP, capsule boundary resyncs A7/PC.
+- **REGRESSION-FREE**: e4 (baseline restored) == s117e1 (commit 2024@005158,
+  1079 stores, d1=24/d2=1027/d3=23, X-window 2012–2399 nx=285). u1 US f100
+  insns=1193853 chunk_yields=61778 v0288=81 v0286=11; u4 route frame-identical
+  (1820/2353/2829/2859/10409/10439/12706/12737).
+- **RUNS**: e1 forced-alias census, e2 coverage, e3 slot census, e4 baseline
+  equivalence; u1/u4 US. NEXT s120: drain-level loose-return re-dispatch (or
+  pending-level correction) for capture-yields across tail-dispatch boundaries,
+  then re-apply the 84-pair EU config + re-census brake/tail vs web w4 + US
+  route/anchors; GPGX GPL cost-model decision only if the slip survives.
