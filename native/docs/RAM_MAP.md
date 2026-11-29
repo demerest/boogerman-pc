@@ -1524,6 +1524,51 @@ silently filters taps above 0x2212 — set HI≥550A to tap the 54FC span.
   per-frame-final dedup needed for double-store words.
 - **RUNS**: e1 (4400f tail, INSN_TL+PC_TL A0C4/A23E/5AC0/5ADE/45F0,
   OBJ_TL_HI=4000), e2/e3 (boot 0–1400/1300–2100), e4 (boot-only), u1;
-  web w (2900–4400), w2 (0–1400), w3 (1300–2100). NEXT s116: Δ1 seed
-  root cause (X-writer PC census + physics-order PC-TL f3100–3200); emit
-  014AF0 interior label; re-census tail; then M3 sound/Z80 retire assists.
+  web w (2900–4400), w2 (0–1400), w3 (1300–2100). NEXT s116 — COMPLETED by
+  s116 (below).
+
+## s116: Δ1 seed = missed demo brake pass @iter 0018 (attract interp timing);
+## 014AF0 = coverage-gap entry, resume 014CC2 needs in-function switch (2026-11-29)
+- **X-CHAIN SEMANTICS** (corrects s115 "1a40 X impulse"): player ctx base
+  FF1A0E. X impulse INPUT = (52,A4)=FF1A42; X fraction byte = FF1A29 (= low
+  byte of word 1A28); Y fraction byte = FF1A28 (high byte). Integration
+  (func_002752): clamp |impulse|≤(58)=FF1A48; D1=impulse ASR8; ADD.B
+  D0,(27)=frac byte sets carry; ADDX.W D0,D1; X(36)=FF1A32 += D1 (@27DC);
+  (38)=FF1A34 += D1 (output accumulator, @27E0); (24)=FF1A26 += D1.
+  1A44 = X velocity (931C accel / 3410 decel -0x80 / 26FE clamp 0600).
+- **SEED ORIGIN**: per-iteration full X-chain diff (e3 vs w4) first mismatch
+  @iter 0018: 1A44 nat 0600 / web 0480. Raw store-stream (e3 f2040–2092 vs
+  w4 per-frame): web iter 0018 spans f2084–2085 with TWO physics passes —
+  pass2 (f2085) executes the demo brake (vel 0600→0480, X 02cd→02cb);
+  native iter 0018 (f2071) ONE pass, vel stays 0600 (never brakes). Evidence
+  TOMLs (floor_coverage/interior_label/dispatch_misses) show NO miss at that
+  frame ⇒ NOT a dispatch gap; resume-vs-physics alternation / per-tick gap
+  (s113 class) because attract interp cycle costs are not exact (table inert
+  on attract PCs, s106). Missed brake seeds +0x16 X-frac offset → Δ1 X @002F
+  (0284/0285), transient @0208 (absorbed by 02E0 clamp), re-emerges @0232 →
+  walk misphase → X pin → early-exit 033B. s115 "exact thru 0231" held for X
+  only; the fraction was off since 0018.
+- **014AF0 RECLASSIFIED + SEED TRIAL (e5)**: TRUE function entry (prologue
+  MOVE.L #DC,D0 / JSR 003208) in coverage gap 010001→098000; is_interior_label
+  misclassified it interior of func_010001. Added to [functions].extra ⇒
+  compiles (291 fn), removes f3652 duplicated-physics excursion (2752/39EC
+  ×1/iter). BUT its coroutine RESUME label 014CC2 (MOVE.L #00014CC2,(72,A4)
+  @014B44) becomes a true interior label; resume JSR declined UNSAFE no-op
+  @934 ⇒ boot/title intro stalls (244 never set, v0286 stuck). REVERTED;
+  e6 restores 244=34 @1804. Proper fix = codegen in-function dispatch for
+  coroutine-resume interior labels (014AF0+014CC2 together), NOT a lone seed.
+- **FLOOR**: ENABLED by game-spec default (tier3_floor_default=1). Only
+  DECLINED misses log to stderr/TOML; handled misses run m68k_interp_run_
+  framed WITHOUT per-insn cycle accounting + glue_check_vblank ⇒ timing
+  desync. floor_coverage.toml had only 004E3E (boot); interior_label_misses
+  = 4E40/4E52/4E3E/4E64/014AF0; dispatch_misses = 0.
+- **REGRESSION**: u1 US f100 insns=1193853 held; e6 EU attract restored; no
+  engine edits; net profiles/eu/game.toml = comment only.
+- **PITFALLS**: s101 -File passes single-quoted -Trace literally (first token
+  NaN) — pass unquoted or via -Command &; MatchInfo needs .Matches[0].Groups
+  (not .Groups); demo 0286 re-zero @~f2024 (title iters 036x precede); web
+  word 1a28 low byte = X frac, high = Y frac.
+- **RUNS**: e1/e2 (3400f impulse/frac), e3 (2400f full chain), e5 (4400f seed
+  trial), e6 (2100f revert check), u1; web w2/w3/w4. NEXT s117: exact costs on
+  attract PCs / boot-safe uniform interp to close iter-0018 brake gap;
+  codegen in-function switch for 014AF0+014CC2; then M3 sound/Z80.

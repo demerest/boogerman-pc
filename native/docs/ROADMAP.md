@@ -2765,13 +2765,51 @@ verifiable much sooner.
     * METHOD: e1–e4 + u1; web w/w2/w3; per-frame-final OBJ-TL ledgers (X
       double-store pre/post sites); byte-swapped web word comparison;
       dispatch-miss grep; milestone span tables.
+  - **Session 116 (2026-11-29): Δ1 seed root-caused to a MISSED demo brake
+    pass @iter 0018 (attract interp timing, NOT a dispatch gap); 014AF0
+    reclassified as a coverage-gap function entry whose coroutine resume
+    014CC2 needs an in-function switch — seeding it alone regresses boot,
+    reverted. Measurement-only; US anchor 1193853 held.**
+    * SEED ORIGIN (e2/e3 vs w2/w3/w4): first X divergence @iter 002F (nat
+      0284 / web 0285), but the TRUE origin is iter 0018: web runs TWO
+      physics passes (2nd executes the demo brake, vel 0600→0480) while
+      native runs ONE (vel stays 0600, never brakes). Evidence TOMLs show
+      NO dispatch/floor miss at that frame ⇒ resume-vs-physics alternation
+      / per-tick gap (s113 class): attract-phase interp cycle costs are not
+      exact (exact-cost table inert on attract PCs, s106). The missed brake
+      seeds a +0x16 X-fraction (FF1A29) offset → Δ1 X @002F, transient @0208
+      (absorbed by 02E0 clamp), re-emerges @0232 → walk misphase → early-exit.
+    * X-CHAIN SEMANTICS (corrects s115): ctx base FF1A0E; X impulse input =
+      (52,A4)=FF1A42; X fraction byte = FF1A29 (low byte of word 1A28); Y
+      fraction = FF1A28; X add @27DC = (36)=FF1A32 += (impulse ASR8 + ADD.B
+      carry); 1A34 = output accumulator (not the impulse).
+    * 014AF0 (e5): TRUE function entry in coverage gap 010001→098000
+      (is_interior_label misclassified it interior of func_010001). Trialed
+      as [functions].extra seed: compiles (291 fn) and REMOVES the f3652
+      duplicated-physics excursion (2752/39EC back to ×1/iter), BUT exposes
+      its coroutine RESUME label 014CC2 (stored (72,A4)) as a true interior
+      label; resume JSR declined UNSAFE no-op @934 stalls boot/title intro
+      (244 never set). Seeding 014AF0 WITHOUT an in-function switch for
+      014CC2 REGRESSES boot ⇒ REVERTED (e6 restores 244=34 @1804).
+    * FLOOR: ENABLED by game-spec default (tier3_floor_default=1); only
+      DECLINED misses log; handled ones run an interp capsule WITHOUT cycle
+      accounting (a timing-desync source).
+    * REGRESSION: US f100 insns 1193853 (u1) held; no engine edits; net
+      game.toml change = comment only.
+    * => Next s117: close the attract brake gap (exact costs on attract PCs
+      or boot-safe uniform interp during attract); codegen in-function
+      switch for coroutine-resume interior labels (014AF0+014CC2 together).
+    * METHOD: e1–e6 + u1; web w–w4; per-iteration full X-chain diff; raw
+      store-stream pass-count census; runtime-evidence TOMLs; seed trial +
+      revert + rebuild + baseline/anchor re-verify.
   Next experiments (anticipated, in order):
-  1. EU demo-tail misplay root cause (s116): Δ1 decel seed @0286=0232 —
-     per-iteration X-writer PC census (OBJ-TL pc= for 1a32) + physics-order
-     PC-TL around 022F–023E vs web X ledger; then emit interior label
-     014AF0 (func 098A30 in-function switch) to remove the framed-fallback
-     duplicated-physics excursion; re-census tail/early-exit; US route +
-     anchors after any engine edit.
+  1. EU demo-tail misplay (s117): close the iter-0018 missed-brake per-tick
+     gap — extend exact cycle costs to the attract/demo PCs (2752/26FE/3410/
+     931C/4970/45F0/8C04/274C) or boot-safe uniform interp costs during
+     attract only; re-census iter 0018 brake + tail/early-exit. Separately,
+     codegen in-function dispatch for coroutine-resume interior labels
+     (014AF0+014CC2 together) to retire the f3652 excursion without boot
+     regression; US route + anchors after any engine edit.
   2. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
      service tick/acks (2B6 pad history wrap), 054C/0524/0548, Z80 iff1/$0038
      handler; retire the s59/s60/s61/s62 emulations; audio fidelity.

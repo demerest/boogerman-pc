@@ -33,3 +33,10 @@ blacklist = [0x010001]
 # guest's own title init / pad-history / counter seeding never ran. Promote
 # them (and their BSR closure) to function entries.
 extra = [0x004E36, 0x004E38, 0x004E4A, 0x004E5C, 0x004E66]
+# s116: $014AF0 (demo-action routine, coverage gap 010001->098000) was trialed as
+# an extra seed. It compiles, but its coroutine RESUME label $014CC2 (stored at
+# (72,A4) by 014AF0) is a true interior label of the new func; the resume JSR is
+# declined UNSAFE no-op, stalling the boot/title intro (244 never set). Seeding
+# 014AF0 WITHOUT an in-function switch for 014CC2 regresses boot ⇒ reverted.
+# Proper fix = codegen in-function dispatch for coroutine-resume interior labels
+# (014AF0+014CC2 together), a dedicated M3/codegen effort. See ROADMAP s116.
