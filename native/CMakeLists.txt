@@ -15,9 +15,12 @@ if(WIN32)
         set(BOOGERMAN_SDL_TARGET SDL2::SDL2-static)
     endif()
 else()
-    # Linux/Steam Deck: system SDL2 (libsdl2-dev), CMake module mode.
-    find_package(SDL2 REQUIRED)
-    set(BOOGERMAN_SDL_TARGET SDL2::SDL2)
+    # Linux/Steam Deck: system SDL2 (libsdl2-dev) via pkg-config. Plain
+    # find_package(SDL2) has no FindSDL2 module and falls back to CONFIG mode,
+    # which picks up the vendored Windows sdl2-config.cmake (MSVC .lib).
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
+    set(BOOGERMAN_SDL_TARGET PkgConfig::SDL2)
 endif()
 
 include("${RECOMP_ROOT}/cmake/GenesisRecompGenerated.cmake")

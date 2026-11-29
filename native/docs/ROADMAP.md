@@ -3212,14 +3212,55 @@ verifiable much sooner.
       clear @f2024 EXACT (s127e3); both exes relinked after CMake change.
     * RUNS: s127w/e/e2/e3. No engine change; gitlinks stay 9907e77f40.
     * => Next: post-reboot WSL Linux build + parity (item 1 below).
+  - **Session 128 (2026-11-29): M5 Linux build VERIFIED end-to-end (WSL2
+    Ubuntu, gcc 15) — headless parity EXACT both regions; controller/save
+    states audited + documented; Windows release packaging.**
+    * WSL: user reboot completed component activation; the pre-reboot
+      Ubuntu registration did not survive (WSL_E_DISTRO_NOT_FOUND) —
+      re-registered Ubuntu (approved install scope), apt deps
+      (gcc 15.2, SDL2 2.32.10, ninja, cmake, pkg-config).
+    * ENGINE FIX (carried diff): m68k_interp.c includes game_cycles.h
+      unconditionally — the s111 non-COSIM exact-cost path calls
+      game_insn_cost but the include sat under #ifdef GENESIS_COSIM;
+      gcc-15 errors on implicit decls (MSVC only warned). Declaration-only,
+      regression-neutral: Windows relink + US f100 / EU f2024 EXACT
+      (s128w/e).
+    * OWNED FIXES: native/CMakeLists Linux SDL2 via pkg_check_modules
+      IMPORTED_TARGET (find_package(SDL2) has no FindSDL2 module → CONFIG
+      fallback picked the vendored Windows sdl2-config.cmake).
+      build-linux.sh: submodule init only when checkout lacks submodule
+      content (shared CRLF Windows checkout aborts `submodule update`);
+      --ignore-whitespace on all patch checks/applies (CRLF worktree vs LF
+      diffs); headless hint += SDL_RENDER_DRIVER=software (dummy video has
+      no render driver — first Linux run parked at SDL_CreateRenderer).
+    * LINUX PARITY: build-linux/ BoogermanRecomp_{us,eu} (gcc 15 + system
+      SDL2, recompiler built from source, ROM-derived C regenerated in the
+      Linux tree). Headless US f100 [CYC-STATS] EXACT insns=1194159
+      chunk_yields=61816 v0288=81 v0286=11 (s128lw); EU 005158/0286 clear
+      @f2024 EXACT (s128le). M5 Linux/Deck recipe proven where the ROM lives.
+    * AUDIT controller/save states: engine stack complete and wired —
+      input_map (12-button rebindable per player, settings.ini), gamepad
+      (SDL controller plug-and-play OR keyboard), local_states (9 slots +
+      rewind ring, F7/F8 browsers). Keys: Shift+F1..F9 save, hold F1..F9
+      load, LB/RB pad quicksave/quickload, Back+R3/Back+RB browsers, Tab
+      turbo, F11 fullscreen, Esc quit (RECOMP_LAUNCHER undefined here).
+      No engine change needed; README Controls section added.
+    * PACKAGING: native/package-release.ps1 → build/package/
+      boogerman-pc-win64.zip (exes + SDL2.dll + Play bats + PLAY.txt;
+      bsdtar forward-slash entries; exclusion-verified). LOCAL artifact
+      only (ROM-derived compiled code) — never commit/publish.
+    * RUNS: s128w/e (Windows regression), s128lw/le (Linux parity).
+      Submodule local commit for the prototype fix; gitlink stays
+      9907e77f40.
+    * => Next: Deck on-device build (user hardware) + optional Linux route
+      replay; M4/M6 polish (item 2).
   Next experiments (anticipated, in order):
-  1. M5 continued: after user reboot — WSL Ubuntu apt deps
-     (build-essential ninja-build cmake git libsdl2-dev), ./build-linux.sh
-     over /mnt/s, headless US f100 parity vs 1194159/61816/81/11 + EU f2024
-     commit (SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy); fix any gcc
-     fallout as carried engine diff. Then controller map + save states
-     (engine gamepad.c/input_map.c/local_states.c exist — audit first),
-     Windows release packaging. M3 closed s126; audio closed s124/s125.
+  1. M5 continued: Linux VERIFIED s128 (WSL). Remaining: Steam Deck
+     on-device build (user copies repo + owned ROMs; build-linux.sh recipe
+     proven; gamescope -f), optional full-route Linux replay parity vs the
+     8 US markers. Controller map + save states audited/documented s128;
+     Windows release packaging done s128 (local zip). M3 closed s126;
+     audio closed s124/s125.
   2. M4/M6 polish: widescreen injection, 60 fps presentation, internal-res
      redraws — each behind a fidelity guarantee (options off ⇒ byte-identical
      output).

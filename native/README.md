@@ -122,7 +122,35 @@ idempotently (same semantics as `apply-engine-patch.ps1`), and configures a
 separate `build-linux/` Ninja tree so the Windows `build/` tree is untouched.
 ROMs and generated C stay local (gitignored) — a remote CI cannot build the
 game without them. Headless parity runs use
-`SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy`.
+`SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy`
+(the dummy video driver has no render driver of its own). Verified s128 on
+WSL2 Ubuntu (gcc 15): US f100 census and EU f2024 commit marker byte-identical
+to the Windows build.
+
+## Controls, save states, release packaging (s128)
+
+Audited against the engine runner (`input_map.c`, `gamepad.c`,
+`local_states.c`, `main.c`); all of it is wired into our build already.
+
+- **Keyboard P1:** arrows = d-pad, `Z` = A (flick), `X` = B (jump), `C` = C
+  (burp), `Enter` = Start; 6-button extras `A/S/D/Backspace` = X/Y/Z/Mode;
+  `Tab` = turbo. P2 is opt-in (right-hand I/K/J/L set) via `settings.ini`.
+- **Gamepad:** plug-and-play, layered OR on top of the keyboard (Xbox /
+  PlayStation / Switch Pro via SDL's controller DB). D-pad + face buttons
+  (Genesis B on face-bottom, A on face-right); `LB` quicksave slot 1, hold
+  `RB` quickload, `Back+R3` rewind browser, `Back+RB` save-slot browser,
+  `Back/View` turbo. Bindings, deadzone and 3/6-button mode are rebindable
+  per player in `settings.ini` next to the exe.
+- **Save states:** `Shift+F1..F9` save slots 1..9; hold `F1..F9` ~1.5 s to
+  load; `F7` save-slot browser, `F8` rewind browser (arrows/Enter, Esc
+  cancels). Saves (`native_save_N.bin`) and `settings.ini` live next to the
+  exe. `F11`/`Alt+Enter` fullscreen; `Esc` quits (this build has no launcher
+  UI); `F12` dumps the dev sound/chip trace rings.
+- **Windows release zip:** `powershell -File native\package-release.ps1`
+  stages `build/package/boogerman-pc-win64.zip` (both exes, SDL2.dll,
+  Play-US/EU.bat, PLAY.txt; bsdtar so entries use forward slashes). The zip
+  embeds ROM-derived compiled game code: **local personal use only — never
+  commit, upload or redistribute it.**
 
 ## License
 

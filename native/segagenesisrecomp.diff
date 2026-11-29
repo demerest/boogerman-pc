@@ -1249,18 +1249,25 @@ index b1dc3fe..7f0f4d5 100644
 +/* Cancel auto-play and release all scripted holds (human takeover). */
 +void    input_script_abort(void);
 diff --git a/runner/m68k_interp.c b/runner/m68k_interp.c
-index 1290d52..146d22d 100644
+index 1290d52..92e0bae 100644
 --- a/runner/m68k_interp.c
 +++ b/runner/m68k_interp.c
-@@ -14,6 +14,8 @@
+@@ -14,10 +14,12 @@
   */
  #include "m68k_interp.h"
  #include "m68k_decoder.h"   /* recompiler/src — added to the runner include path */
 +#include "m68k_timing.h"    /* s117: clean-room nominal model for untabled PCs  */
 +#include "reverse_debug.h"  /* s53 CALLT watch trace */
  #include "rom_parser.h"     /* GenesisRom, rom_read* (decoder's fetch source)    */
- #ifdef GENESIS_COSIM
- #include "game_cycles.h"    /* game_insn_cost — clown-measured baked costs        */
+-#ifdef GENESIS_COSIM
+-#include "game_cycles.h"    /* game_insn_cost — clown-measured baked costs        */
+-#endif
++#include "game_cycles.h"    /* game_insn_cost — clown-measured baked costs; the
++                             * s111 non-COSIM exact-cost path needs the prototype
++                             * too (gcc errors on implicit decls; MSVC warned). */
+ 
+ #include <stdio.h>
+ #include <stdlib.h>
 @@ -660,7 +662,42 @@ long m68k_interp_cov_dump(FILE *f) {
      return n;
  }
