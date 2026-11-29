@@ -4,7 +4,7 @@ index 6f705f2..e86204c 160000
 +++ b/external/m68k-recomp-core
 @@ -1 +1 @@
 -Subproject commit 6f705f274f994250a473be4e11a1113e344bca8e
-+Subproject commit e86204c402391116582d2061c8accd8fef05f914
++Subproject commit e86204c402391116582d2061c8accd8fef05f914-dirty
 diff --git a/recompiler/src/game_config.c b/recompiler/src/game_config.c
 index 3e97d3b..f93d11f 100644
 --- a/recompiler/src/game_config.c
@@ -1003,7 +1003,7 @@ index 78f00b8..761c41e 100644
  void glue_shutdown(void);
  
 diff --git a/runner/include/genesis_runtime.h b/runner/include/genesis_runtime.h
-index ba1174a..e840863 100644
+index ba1174a..3df9b42 100644
 --- a/runner/include/genesis_runtime.h
 +++ b/runner/include/genesis_runtime.h
 @@ -109,6 +109,10 @@ int recomp_dispatch_ram_stub(uint32_t addr);
@@ -1017,6 +1017,20 @@ index ba1174a..e840863 100644
  /* Rewrite the runtime evidence files (dispatch_misses.toml & co.) with the
   * current counters. Returns the number of dispatch-miss addresses recorded
   * for this build across all sessions (runner/runtime_evidence.h). */
+@@ -194,6 +198,13 @@ extern int *g_rte_pending_ptr;
+  * interrupted chain's value before resuming it. */
+ extern int g_split_sp_popped;
+ 
++/* s120: 1 when g_rte_pending was produced by a capturing RTS / stack-skip (the
++ * guest return address is STILL on the stack at A7); 0 for RTE/RTR (PC already
++ * popped). The tail-dispatch drain uses it to re-dispatch the popped return
++ * (guest capture-RTS semantics) instead of unwinding one C level too high.
++ * Transient; defined in generated part00 alongside g_split_sp_popped. */
++extern int g_loose_return;
++
+ /* ---- Early return (addq.l #4,sp + rts pattern) ---- */
+ /* 68K code uses "addq.l #4,sp" to discard a return address, then "rts" to
+  * return to the caller's caller (skipping the rest of the current routine).
 diff --git a/runner/input_script.c b/runner/input_script.c
 index 19d82bf..0b3f987 100644
 --- a/runner/input_script.c

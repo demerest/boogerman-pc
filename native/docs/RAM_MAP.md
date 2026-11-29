@@ -1719,7 +1719,35 @@ A7 at the first capture-yield across a tail-dispatch boundary (2026-11-29)
   insns=1193853 chunk_yields=61778 v0288=81 v0286=11; u4 route frame-identical
   (1820/2353/2829/2859/10409/10439/12706/12737).
 - **RUNS**: e1 forced-alias census, e2 coverage, e3 slot census, e4 baseline
-  equivalence; u1/u4 US. NEXT s120: drain-level loose-return re-dispatch (or
-  pending-level correction) for capture-yields across tail-dispatch boundaries,
-  then re-apply the 84-pair EU config + re-census brake/tail vs web w4 + US
-  route/anchors; GPGX GPL cost-model decision only if the slip survives.
+  equivalence; u1/u4 US. NEXT s120 — EXECUTED by s120 (drain-level loose-return
+  re-dispatch implemented + regression-free, but the alias trial still dies
+  @452; strict-stack probe re-localizes the first desync to f51 object-sweep
+  PEA+RTS ⇒ s121).
+
+## s120: drain-level loose-return re-dispatch (g_loose_return) is regression-free
+but insufficient; first A7 desync is f51 object-sweep PEA+RTS, not the 4970 tail
+boundary (2026-11-29)
+- **ENGINE**: transient `g_loose_return` (1 = capturing RTS / stack-skip left the
+  guest return on the stack at A7; 0 = RTE/RTR popped). Set at MN_RTS capture/skip
+  + indirect-JSR _tail_k>=2; cleared at RTE/RTR, capture-transfer JSR, JSR
+  skip-unwind, TRAP RTE-consume. `recomp_drain_tailcalls`: when
+  g_rte_pending && g_loose_return, consume one pending, pop A7, re-dispatch the
+  popped return (guest capture-RTS) instead of `break`; RTE/RTR keep legacy
+  unwind. extern in runner/include/genesis_runtime.h; def in generated part00.
+- **TRIAL e1 (84-pair + fix)**: 374 entries, 0 UNSAFE, but FF1A12/FF1A56 still
+  freeze 0/1 @f450–454, no commit, selectors never set ⇒ death unchanged.
+- **NEW ROOT (t1, GENESIS_STRICT_JSR_STACK=1)**: exit-3 @f51
+  `JSR stack mismatch $0050FC->$0028BE pre=FF01FC slot=FF01F8 post=FF01F4` — the
+  object-sweep PEA+RTS dispatcher (0028BE split 0028BE+0028C4, PEA push carried via
+  g_split_sp_popped into RECOMP_TAIL_NATIVE) leaves A7 one slot LOW ~400f before
+  the coroutine, and ONLY with the alias config. s119's 4970-tail root-cause was
+  incomplete; baseline masks it (014AF0 interp there).
+- **REGRESSION-FREE (fix kept, inert for baseline)**: u1 US f100 insns=1193853
+  chunk_yields=61778 v0288=81 v0286=11 exact; e4 EU 286-line hash == s117e1
+  (792524806, n286=1079 nX=1181); u4 route markers identical
+  (1820/2353/2829/10409/10439/12706). EU baseline (5 stubs) restored.
+- **RUNS**: t1 strict-stack, e1 trial+fix, e4 baseline, u1/u4 US. NEXT s121: fix
+  the object-sweep PEA+RTS loose-stack accounting under alias ownership (why the
+  84-pair config changes 0028BE/0028C4/0029D0 stack behavior at f51), then re-apply
+  the alias config + re-census brake/tail vs web w4 + US route/anchors; GPGX GPL
+  cost-model decision only if the slip survives.

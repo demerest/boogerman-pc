@@ -11,6 +11,12 @@
 
 [game]
 output_prefix = "boogerman_eu"
+# s120 TRIALED (reverted): re-applied the s119 84-pair config WITH a drain-level
+# loose-return re-dispatch (g_loose_return). Death @452 PERSISTED; strict-stack
+# probe localizes the FIRST desync to f51 object-sweep PEA+RTS (0050FC->0028BE,
+# post=slot-4), i.e. alias emission corrupts the sweep stack BEFORE the coroutine.
+# s119 root-cause (4970 tail boundary) was incomplete. s121 = sweep loose-stack
+# accounting under alias ownership. Baseline restored here.
 # s119 TRIALED (reverted): function_aliases=true + resume_aliases = 84 forced
 # (resume -> 014AF0) pairs (the 5 phase heads 014CC2/014D1E/014EDA/014FD0/015026
 # + every continuation after a pops-JSR to 4970/49B0/31E0/3A14/49AA, extracted

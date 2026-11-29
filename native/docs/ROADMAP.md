@@ -2951,18 +2951,49 @@ verifiable much sooner.
     * METHOD: aligned disasm d1–d8; PS regex extraction of the resume set;
       resume-slot census (FF1A12/FF1A56/FF1A5A) as the desync discriminator;
       cadence histograms; s117e1 equivalence check.
+  - **Session 120 (2026-11-29): drain-level loose-return re-dispatch implemented
+    (g_loose_return) — regression-free but the alias trial STILL dies @452; the
+    strict-stack probe re-localizes the FIRST desync to f51, BEFORE the coroutine.**
+    * ENGINE: added transient `g_loose_return` (1 = capturing RTS / stack-skip left
+      the guest return on the stack at A7; 0 = RTE/RTR already popped). Set at the
+      MN_RTS capture/skip paths + indirect-JSR _tail_k>=2; cleared at RTE/RTR, the
+      capture-transfer JSR, the JSR skip-unwind and the TRAP RTE-consume.
+      `recomp_drain_tailcalls` now, when g_rte_pending && g_loose_return, consumes
+      one pending, pops A7 and re-dispatches the popped return (guest capture-RTS
+      semantics) instead of `break`; RTE/RTR keep the legacy break-and-unwind.
+      Declared in runner/include/genesis_runtime.h (dispatch.c doesn't include the
+      per-prefix decls.h); defined in generated part00.
+    * TRIAL e1 (84-pair config + fix): 374 entries (278+96), 0 UNSAFE, but resume
+      slots FF1A12/FF1A56 STILL freeze with non-code 0/1 @f450–454; no commit,
+      244/2BA/A65 never set ⇒ silent death unchanged. The drain fix did not help.
+    * NEW ROOT (t1, GENESIS_STRICT_JSR_STACK=1): exit-3 at f51
+      `JSR stack mismatch at $0050FC -> $0028BE: pre=FF01FC slot=FF01F8
+      post=FF01F4` — the object-sweep PEA+RTS dispatcher (0028BE split into
+      0028BE+0028C4) leaves A7 one slot LOW, ~400 frames BEFORE the coroutine.
+      So the alias emission corrupts the sweep's stack accounting first; the s119
+      root-cause (4970 tail boundary) was incomplete. Baseline masks it because
+      014AF0 runs interp there.
+    * REGRESSION-FREE (fix kept, inert for baseline): u1 US f100 insns=1193853
+      chunk_yields=61778 v0288=81 v0286=11 (exact). e4 EU baseline 286-line hash
+      == s117e1 (792524806; n286=1079 nX=1181). u4 US route markers identical
+      (1820/2353/2829/10409/10439/12706). EU baseline (5 stubs) restored.
+    * => Next s121: fix the object-sweep PEA+RTS loose-stack accounting under alias
+      ownership (why does the 84-pair config change 0028BE/0028C4/0029D0 stack
+      behavior at f51?), THEN re-apply the alias config and re-census brake/tail.
+    * METHOD: GENESIS_STRICT_JSR_STACK=1 exit-3 receipt as the first-desync
+      localizer; emitted-C inspection of func_0028BE (PEA + RECOMP_TAIL_NATIVE
+      split); baseline equivalence hashes.
   Next experiments (anticipated, in order):
-  1. EU demo-tail phase slip (s120): fix the emitted loose-stack unwind —
-     when g_rte_pending is set at a tail-dispatch drain boundary, consume one
-     pending, pop the return slot from A7 and re-dispatch there (guest
-     capture-RTS semantics), instead of letting the skip-unwind eat the JSR
-     wrapper fallthrough that equals the guest PC; keep multi-slot-skip/RTE
-     behavior. Then re-apply the s119 EU config (84 resume_aliases pairs +
-     014AF0/heads/continuation seeds + function_aliases=true; snippet kept in
+  1. EU demo-tail phase slip (s121): the s120 drain re-dispatch is necessary-but-
+     insufficient; the FIRST A7 desync is f51 in the object-sweep PEA+RTS
+     dispatcher (0050FC->0028BE, post=slot-4) and only appears with the 84-pair
+     alias config. Determine why alias ownership/boundary-split changes
+     0028BE/0028C4/0029D0 stack accounting (PEA push not popped / split carry),
+     fix it, then re-apply the s119 EU config (snippet in
      captures-us/s119-toml-snippet.txt) and re-census the iter0018 brake +
-     tail/early-exit vs web w4; US route + anchors after the engine edit. If
-     the slip survives, decide the GPGX GPL cost-model adoption (oracle =
-     Genesis Plus GX wasm; no vendored clown68000 model exists).
+     tail/early-exit vs web w4; US route + anchors after each engine edit. If the
+     slip survives, decide the GPGX GPL cost-model adoption (oracle = Genesis
+     Plus GX wasm; no vendored clown68000 model exists).
   2. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
      service tick/acks (2B6 pad history wrap), 054C/0524/0548, Z80 iff1/$0038
      handler; retire the s59/s60/s61/s62 emulations; audio fidelity.
