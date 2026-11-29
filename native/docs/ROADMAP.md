@@ -3019,24 +3019,42 @@ verifiable much sooner.
       identity (frame:addr:value) instead of hashes; frame-bounded marker
       extraction for recurring values (1506=0x180 also written @1852 attract;
       0244=0x10 @00508E also @6063 death).
+  - **Session 122 (2026-11-29): cost-model DECISION (user) — keep the clean-room
+    nominal model, web = PHASE-matched oracle; GPGX cost-identity REJECTED on
+    licensing (m68k core NON-COMMERCIAL, not plain GPL); the 84-pair alias config
+    ADOPTED as the EU default — s122e1 == s121e1 full store stream, strict-clean,
+    commit f2024; US anchor + route held.**
+    * DECISION: user chose "keep clean-room nominal". The residual EU attract
+      brake 0600→0480 @iter0018 is CLOSED as a GPGX pad-sampling phase artifact
+      (web samples the demo RIGHT-release one V-int late, s117), attract-only,
+      proven NOT an emission bug (s121 e1==e4 byte-identical). Licensing fact
+      checked in web/vendor/gpgx/LICENSE.txt: default license = NON-COMMERCIAL
+      (no sale/commercial use; modified redistributions must include complete
+      source); explicit exceptions only Nuked OPN2 (LGPL2.1) + TREMOR (BSD). The
+      m68k core (cycle model) falls under the default ⇒ adopting it would make
+      native a derivative and block future commercial/Steam distribution.
+      Corrects the earlier "GPL" shorthand in s118–s121 entries.
+    * ADOPTION: eu/game.toml [game] function_aliases=true + resume_aliases (84
+      pairs); [functions] extra = 95 seeds (5 stubs + 014AF0 + 84 resumes + 5
+      heads) ⇒ 374 entries = 278 canonical + 96 aliases (codegen receipt).
+      Backup B (GENESIS_EU_ATTRACT_ASSIST boot accommodation) stays documented.
+    * RECEIPTS: s122e1 (GENESIS_STRICT_JSR_STACK=1) exit 0 @2400f; FULL OBJ-TL
+      store stream (all 9 watched addrs) == s121e1 diff=0 (5654 stores); commit
+      @005158 = f2024 exact; 0 UNSAFE, 0 true-miss (6 MISS lines = 4 benign V-int
+      interior-label notices + evidence notice + INTERP summary, identical to
+      s121e1). u1 US f100 insns=1193853 chunk_yields=61778 v0288=81 v0286=11
+      exact. u4 US replay-best route all 8 markers identical (1820/2353/2829/
+      2859/10409/10439/12706/12737).
+    * => Next: M3 sound/Z80 RE to retire assists (item 1 below).
+    * METHOD: vendored-license read; user decision via question; full-stream
+      store identity (all watched addrs, not just 0286+1A44); pc-gated +
+      frame-lower-bounded marker extraction.
   Next experiments (anticipated, in order):
-  1. EU demo-tail phase slip DECISION (s122): s121 cured the stack root (split-
-     carry PEA+RTS) and proved emitted==interp timing (e1==e4 byte-identical),
-     so the residual vs web w4 (brake 0600→0480 @iter0018 absent natively; s117:
-     web samples the demo RIGHT-release one V-int late) is a cost-model/oracle-
-     phase question, not an emission bug. Decide the GPGX GPL cost-identity
-     adoption (oracle = Genesis Plus GX wasm; no vendored clown68000 model
-     exists; GPL = licensing decision) vs keeping the clean-room nominal model
-     with web as a PHASE-matched (not frame-matched) oracle; keep B (boot
-     accommodation) documented as backup. The 84-pair alias config + both engine
-     fixes are now regression-free and alive — adoption of the alias config as
-     the EU default is part of this decision (snippet in
-     captures-us/s119-toml-snippet.txt). US route + anchors after any engine edit.
-  2. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
+  1. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
      service tick/acks (2B6 pad history wrap), 054C/0524/0548, Z80 iff1/$0038
      handler; retire the s59/s60/s61/s62 emulations; audio fidelity.
-  3. M3 RAM map: identify `player_object`/`level_modes` from gameplay-phase RAM diffs.
-  4. M4 polish; M5 Linux/Steam Deck build (gcc/ninja/SDL2, gamescope), controller map.
+  2. M3 RAM map: identify `player_object`/`level_modes` from gameplay-phase RAM diffs.
+  3. M4 polish; M5 Linux/Steam Deck build (gcc/ninja/SDL2, gamescope), controller map.
 - **M3 — RE pass.** Establish `[ram_layout]`: game_mode, vint_runcount,
   vint_routine, stacks, object table (use web port's Dev RAM watch + framework
   reverse-debug/trace to find them). Resolve the 6 indirect dispatch sites

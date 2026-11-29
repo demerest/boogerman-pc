@@ -1771,5 +1771,26 @@ alive (commit f2024), emitted==interp timing; web phase slip survives (2026-11-2
   v0288=81 v0286=11; u4 markers 1820/2353/2829/2859/10409/10439/12706/12737.
   EU baseline (5 stubs) restored; fix kept inert.
 - **RUNS**: s121a baseline+strict, e1 trial+fix+strict, e4' baseline, u1/u4 US.
-  NEXT s122: GPGX GPL cost-identity decision + alias-config adoption as EU
-  default (config now regression-free and alive); web stays phase-matched oracle.
+  NEXT s122 — EXECUTED (user decision: keep clean-room nominal; alias config
+  ADOPTED as EU default; see s122).
+
+## s122: cost-model decision (keep clean-room nominal) + 84-pair alias config
+ADOPTED as EU default — s122e1 == s121e1 full store stream; US held (2026-11-29)
+- **DECISION (user)**: keep the clean-room nominal cost model; web = PHASE-matched
+  oracle (not frame-matched). The EU attract brake 0600→0480 @iter0018 is CLOSED
+  as a GPGX pad-sampling phase artifact (web samples the demo RIGHT-release one
+  V-int late, s117), attract-only, not an emission bug (s121 e1==e4). GPGX
+  cost-identity REJECTED on licensing: web/vendor/gpgx/LICENSE.txt default =
+  NON-COMMERCIAL (no sale/commercial use; modified redistributions must include
+  complete source); explicit exceptions only Nuked OPN2 (LGPL2.1) + TREMOR (BSD);
+  the m68k cycle model falls under the default ⇒ adoption would block future
+  commercial/Steam distribution of the native port. (Corrects "GPL" shorthand.)
+- **ADOPTION**: eu/game.toml [game] function_aliases=true + resume_aliases (84
+  pairs); [functions] extra = 95 seeds ⇒ 374 entries (278 canonical + 96 aliases).
+  Backup B (GENESIS_EU_ATTRACT_ASSIST) stays documented.
+- **RECEIPTS**: s122e1 strict armed exit 0 @2400f; FULL OBJ-TL stream (9 addrs) ==
+  s121e1 diff=0 (5654 stores); commit @005158 f2024 exact; 0 UNSAFE / 0 true-miss
+  (6 MISS lines = benign V-int interior-label notices, identical to s121e1).
+  u1 insns=1193853 chunk_yields=61778 v0288=81 v0286=11; u4 markers 1820/2353/
+  2829/2859/10409/10439/12706/12737.
+- **RUNS**: s122e1 EU census, s122u1/u4 US. NEXT: M3 sound/Z80 RE to retire assists.
