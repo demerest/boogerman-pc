@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# s127: Linux / Steam Deck build recipe (gcc + Ninja + system SDL2).
+# Deps (Debian/Ubuntu/SteamOS): build-essential ninja-build cmake git libsdl2-dev
+# ROMs stay local: place the owned dumps at the repo root (never committed).
+set -euo pipefail
+cd "$(dirname "$0")"
+
+for t in gcc g++ ninja cmake git; do
+    command -v "$t" >/dev/null 2>&1 || { echo "missing $t (apt: build-essential ninja-build cmake git libsdl2-dev)"; exit 1; }
+done
+pkg-config --exists sdl2 || { echo "missing SDL2 (apt: libsdl2-dev)"; exit 1; }
+
+for rom in "../Boogerman (U) [!].gen" "../Boogerman (E) [!].gen"; do
+    [ -f "$rom" ] || { echo "missing $rom - place the owned dump at the repo root"; exit 1; }
+done
+
+git submodule update --init --recursive
+
+# Idempotent engine patches (same semantics as apply-engine-patch.ps1).
+if ! git -C segagenesisrecomp apply --reverse --check "$(pwd)/segagenesisrecomp.diff" 2>/dev/null; then
+    git -C segagenesisrecomp apply --check "$(pwd)/segagenesisrecomp.diff"
+    git -C segagenesisrecomp apply "$(pwd)/segagenesisrecomp.diff"
+    echo "engine patch applied"
+fi
+core=segagenesisrecomp/external/m68k-recomp-core
+if ! git -C "$core" apply --reverse --check "$(pwd)/m68k-recomp-core-pea-rts.diff" 2>/dev/null; then
+    git -C "$core" apply --check "$(pwd)/m68k-recomp-core-pea-rts.diff"
+    git -C "$core" apply "$(pwd)/m68k-recomp-core-pea-rts.diff"
+    echo "core codegen patch applied"
+fi
+
+cmake -S . -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build-linux --parallel "$(nproc)"
+
+echo
+echo "Built: build-linux/BoogermanRecomp_us build-linux/BoogermanRecomp_eu"
+echo "Deck fullscreen: gamescope -f -- ./build-linux/BoogermanRecomp_us"
+echo "Headless smoke:  SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./build-linux/BoogermanRecomp_us"

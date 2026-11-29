@@ -8,10 +8,16 @@ set(RECOMP_ROOT "${CMAKE_SOURCE_DIR}/segagenesisrecomp" CACHE PATH "Genesis fram
 set(RUNNER_ROOT "${RECOMP_ROOT}/runner")
 set(SDL2_ROOT "${RECOMP_ROOT}/runner/external/SDL2/SDL2-2.28.5" CACHE PATH "SDL2 devel (VC) tree")
 
-find_package(SDL2 REQUIRED CONFIG NO_DEFAULT_PATH PATHS "${SDL2_ROOT}/cmake")
-set(BOOGERMAN_SDL_TARGET SDL2::SDL2)
-if(TARGET SDL2::SDL2-static)
-    set(BOOGERMAN_SDL_TARGET SDL2::SDL2-static)
+if(WIN32)
+    find_package(SDL2 REQUIRED CONFIG NO_DEFAULT_PATH PATHS "${SDL2_ROOT}/cmake")
+    set(BOOGERMAN_SDL_TARGET SDL2::SDL2)
+    if(TARGET SDL2::SDL2-static)
+        set(BOOGERMAN_SDL_TARGET SDL2::SDL2-static)
+    endif()
+else()
+    # Linux/Steam Deck: system SDL2 (libsdl2-dev), CMake module mode.
+    find_package(SDL2 REQUIRED)
+    set(BOOGERMAN_SDL_TARGET SDL2::SDL2)
 endif()
 
 include("${RECOMP_ROOT}/cmake/GenesisRecompGenerated.cmake")

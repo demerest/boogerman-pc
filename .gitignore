@@ -12,6 +12,7 @@ web/rom/boogerman_us.gen.js
 # Static-recompilation output is derived from the ROM code: build-time only.
 native/generated/
 native/build/
+native/build-linux/
 # Regenerable recompiler/toolchain build intermediates (not source).
 native/build-recomp/
 native/tools/*.exe

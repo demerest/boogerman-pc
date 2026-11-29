@@ -8,7 +8,10 @@ scheduler, SDL2). **No emulator core in the hot path.**
 
 The web port in `../web/` is kept as a reference oracle for validation.
 
-## Status: M2 — native exe builds and boots; stalls at PAL screen (M3 next)
+## Status: playable native port (US/EU boot + validated sewers route); M5 platforms in progress
+
+Current state and session log: `docs/ROADMAP.md` (M3 RAM map closed s126,
+audio fidelity closed s124/s125). The M2 measurements below are historical.
 
 Measured on our dump (`Boogerman (E) [!].gen`, SHA-1
 `4fd33eeaf1e804d005793a6e1185122fd7e9a751`, header checksum `DFAE` verified):
@@ -103,6 +106,23 @@ native\build\Release\BoogermanRecomp.exe "..\Boogerman (E) [!].gen" ^
 ```
 
 Details and the full milestone plan: `docs/ROADMAP.md`.
+
+## Linux / Steam Deck build (s127)
+
+```
+sudo apt install build-essential ninja-build cmake git libsdl2-dev
+cd native && ./build-linux.sh
+gamescope -f -- ./build-linux/BoogermanRecomp_us
+```
+
+The engine is cross-platform (POSIX fibers/sockets, SDL2 + optional OpenGL
+video); on non-Windows the CMake finds system SDL2 instead of the vendored
+VC tree. `build-linux.sh` initializes submodules, applies both engine diffs
+idempotently (same semantics as `apply-engine-patch.ps1`), and configures a
+separate `build-linux/` Ninja tree so the Windows `build/` tree is untouched.
+ROMs and generated C stay local (gitignored) — a remote CI cannot build the
+game without them. Headless parity runs use
+`SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy`.
 
 ## License
 

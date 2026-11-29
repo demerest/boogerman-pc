@@ -3186,12 +3186,40 @@ verifiable much sooner.
       first analysis pass lost all high bytes; cast [int] before shifting.
     * RUNS: s126n, s126d1–d9. No engine change; gitlinks stay 9907e77f40.
     * => Next: M5 platforms (item 1 below). M3 closed.
+  - **Session 127 (2026-11-29): M5 kickoff — Linux/Steam Deck portability
+    audit + recipe; WSL Ubuntu installed (activation pending user reboot);
+    Windows regression exact.**
+    * AUDIT: engine Linux-ready by design — POSIX fibers (fiber_compat
+      ucontext path), POSIX sockets (cmd_server), SDL2+OpenGL video
+      (APIENTRY defined by SDL_opengl.h on non-Windows); runner CMake has
+      GNU/Clang -fcf-protection=none + -fstack-clash-protection checks,
+      MSVC-only PGO default OFF, IPO graceful fallback; recompiler CMake
+      MSVC flags guarded. NO engine edit needed.
+    * OWNED FIXES: native/CMakeLists.txt SDL2 discovery split (WIN32 keeps
+      vendored VC tree; else system SDL2 module-mode). native/build-linux.sh
+      (deps check, submodule init, idempotent both-diff apply, separate
+      build-linux/ Ninja tree; bash -n clean). .gitignore += build-linux/.
+      README status refresh + Linux/Deck section.
+    * ROM/CI CONSTRAINT: native/generated gitignored (ROM-derived) ⇒ remote
+      CI can never build the playable binary without leaking the ROM; full
+      Linux build must run where the ROM lives (WSL /mnt/s or the Deck).
+    * WSL (user-approved): wsl --install -d Ubuntu --no-launch +
+      --no-distribution repair enabled VirtualMachinePlatform+WSL (DISM);
+      WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED until REBOOT — user-owned, not
+      performed. Linux build + headless parity = first task post-reboot.
+    * REGRESSION: US f100 no-assist anchor EXACT insns=1194159
+      chunk_yields=61816 v0288=81 v0286=11 (s127w); EU commit 005158/0286
+      clear @f2024 EXACT (s127e3); both exes relinked after CMake change.
+    * RUNS: s127w/e/e2/e3. No engine change; gitlinks stay 9907e77f40.
+    * => Next: post-reboot WSL Linux build + parity (item 1 below).
   Next experiments (anticipated, in order):
-  1. M5 Linux/Steam Deck build (gcc/ninja/SDL2, gamescope), controller map,
-     save states; Windows release build. M3 RAM map closed s126
-     (player_object/level_modes/plc_pending pinned; config+object tables
-     oracle-identical); audio closed s124/s125 (accepted residuals = hardware
-     FM LPF absent in web oracle + ymfm-vs-GPGX attack-curve slope).
+  1. M5 continued: after user reboot — WSL Ubuntu apt deps
+     (build-essential ninja-build cmake git libsdl2-dev), ./build-linux.sh
+     over /mnt/s, headless US f100 parity vs 1194159/61816/81/11 + EU f2024
+     commit (SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy); fix any gcc
+     fallout as carried engine diff. Then controller map + save states
+     (engine gamepad.c/input_map.c/local_states.c exist — audit first),
+     Windows release packaging. M3 closed s126; audio closed s124/s125.
   2. M4/M6 polish: widescreen injection, 60 fps presentation, internal-res
      redraws — each behind a fidelity guarantee (options off ⇒ byte-identical
      output).
