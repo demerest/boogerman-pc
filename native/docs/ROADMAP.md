@@ -3249,16 +3249,18 @@ verifiable much sooner.
       boogerman-pc-win64.zip (exes + SDL2.dll + Play bats + PLAY.txt;
       bsdtar forward-slash entries; exclusion-verified). LOCAL artifact
       only (ROM-derived compiled code) — never commit/publish.
-    * RUNS: s128w/e (Windows regression), s128lw/le (Linux parity).
-      Submodule local commit for the prototype fix; gitlink stays
-      9907e77f40.
+    * RUNS: s128w/e (Windows regression), s128lw/le (Linux parity),
+      s128lr (Linux full US route 13000f): all 8 crossing markers
+      frame+value exact (1820/2353/2829/2859/10409/10439/12707/12737) —
+      gameplay parity, not just boot. Submodule local commit for the
+      prototype fix; gitlink stays 9907e77f40.
     * => Next: Deck on-device build (user hardware) + optional Linux route
       replay; M4/M6 polish (item 2).
   Next experiments (anticipated, in order):
-  1. M5 continued: Linux VERIFIED s128 (WSL). Remaining: Steam Deck
-     on-device build (user copies repo + owned ROMs; build-linux.sh recipe
-     proven; gamescope -f), optional full-route Linux replay parity vs the
-     8 US markers. Controller map + save states audited/documented s128;
+  1. M5 continued: Linux VERIFIED s128 (WSL), incl. full-route replay
+     parity (8 US markers exact). Remaining: Steam Deck on-device build
+     (user copies repo + owned ROMs; build-linux.sh recipe proven;
+     gamescope -f). Controller map + save states audited/documented s128;
      Windows release packaging done s128 (local zip). M3 closed s126;
      audio closed s124/s125.
   2. M4/M6 polish: widescreen injection, 60 fps presentation, internal-res
