@@ -38,5 +38,14 @@ extra = [0x004E36, 0x004E38, 0x004E4A, 0x004E5C, 0x004E66]
 # (72,A4) by 014AF0) is a true interior label of the new func; the resume JSR is
 # declined UNSAFE no-op, stalling the boot/title intro (244 never set). Seeding
 # 014AF0 WITHOUT an in-function switch for 014CC2 regresses boot ⇒ reverted.
-# Proper fix = codegen in-function dispatch for coroutine-resume interior labels
-# (014AF0+014CC2 together), a dedicated M3/codegen effort. See ROADMAP s116.
+# s118: seeding 014AF0 (alone, pair with 014CC2, pair+function_aliases, or
+# single+GENESIS_DEMO_TIER phase-gate) ALL stall the boot-intro coroutine
+# (244/2BA/A65/5D4 never set; no demo commit). Receipt: with 014AF0 seeded the
+# resume dispatch to 014CC2 is declined at frame 934 — [FLOOR][UNSAFE] exit_pc
+# $0007CE (main-loop V-int wait) != expected_ret $014B5C: a coroutine resume
+# yields into the main loop, so the framed capsule's A7-neutral return contract
+# can never validate it. Unseeded, the resume runs INSIDE the 014AF0 interp
+# capsule (interp-internal JSR) and never misses. Seeding DOES steady the 0286
+# cadence to web's 2 frames/iter (jitter 1/3 = the excursion) ⇒ s119: declared
+# coroutine-resume aliases (forced ownership + union host scan) so the suffix
+# emits inside the host with native yields. Baseline restored here. ROADMAP s118.

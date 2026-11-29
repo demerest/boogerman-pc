@@ -1607,4 +1607,64 @@ lockstep/Z80 exonerated (2026-11-29)
   u2 (f100 anchor), u3 (13000f route); web w4 ledger; disasm s117d1/d2/d3.
   NEXT s118: clown68000-identical costs (re-stamp table / runtime dynamic interp)
   to align V-int delivery; codegen alias/in-function dispatch 014AF0+014CC2;
-  then M3 sound/Z80.
+  then M3 sound/Z80. — SUPERSEDED by s118 (below): the cost-identity premise is
+  refuted (web oracle = Genesis Plus GX wasm; clown68000 retired, no vendored
+  cycle model); the alias route re-scopes to declared coroutine-resume aliases
+  (s119) because the resume is CFG-disconnected and capsule-unvalidatable.
+
+## s118: cadence jitter = the 014AF0 interp excursion; every seed variant stalls
+boot-intro (coroutine resume exits into the main-loop wait ⇒ framed-capsule A7
+contract impossible); web oracle = Genesis Plus GX (2026-11-29)
+- **CADENCE PROOF**: seeding 014AF0 (any variant) steadies the 0286 store cadence
+  to d2=1167/d3=1/d1=0 over 2400f — web's steady 2 frames/iter — vs baseline
+  d1=24/d2=1027/d3=23 (s117e1). The 1/3-frame bunching IS the duplicated-physics
+  excursion (s115) run by the interp fallback at 014AF0.
+- **STALL RECEIPT**: with 014AF0 seeded, the resume dispatch to 014CC2 is
+  declined at frame 934: `[FLOOR][UNSAFE] miss $014CC2 ... exit_pc=$0007CE
+  expected_ret=$014B5C`. $0007CE is the main-loop V-int wait spin: a coroutine
+  resume YIELDS into the main loop instead of RTS-ing to the resume JSR site, so
+  the framed capsule's A7-neutral return contract can never validate it.
+  Unseeded, the resume runs INSIDE the 014AF0 interp capsule (interp-internal
+  JSR never misses) ⇒ intro completes. Selector census (e3): 244/2BA/A65/5D4
+  never set after f1500; 286 monotonic to 0x491; 02B4/02B6 never seeded ⇒ stall
+  is the boot-intro coroutine, earlier than the demo commit.
+- **ALIAS MACHINERY LIMIT**: build_entry_owners pass 2 requires a static
+  intra-CFG branch/JMP edge (labels set). The resume edge is indirect via
+  (72,A4) RAM ⇒ 014CC2 is CFG-disconnected from the host entry ⇒ not provable;
+  with function_aliases=true the only proven aliases are 014B1A→014AF0 (+1).
+  A declared-seed containment relaxation was trialed and reverted (inert:
+  containment also fails because the host CFG stops at the yield before 014CC2).
+  Hard-boundary pair-seed truncates the host; the fall-through tail call only
+  fires when the fall-through is a known entry, which does not restore coroutine
+  semantics.
+- **PHASE-GATE TRIAL (e4)**: single seed + GENESIS_DEMO_TIER (runner preempt
+  routes 014AF0 to the miss/capsule path until the 0286 re-zero store @005158,
+  then emitted) STILL stalls ⇒ the regression is the resume contract, not the
+  tier choice during intro. Infrastructure kept, inert by default:
+  glue_dispatch_preempt(addr) hook emitted at the top of generated
+  call_by_address (nested core); runner knob + s_demo_committed detection in
+  m68k_write16. Submodule 7323a08 / nested 6c1a54f (local, never push).
+- **ORACLE COST MODEL**: web/js/core.js bridges the Genesis Plus GX WASM core
+  (web/vendor/gpgx). clown68000 is retired from the native tree
+  (THIRD-PARTY-LICENSES.md); runner/external/clowncommon carries integer types
+  only ⇒ "re-stamp the table from the vendored clown68000 model" has no source.
+  Cost-identity with the oracle would mean adopting GPGX's GPL m68k timing
+  model — a licensing + scope decision, deferred.
+- **REGRESSION-FREE**: e5 == s117e1 exactly (commit 2024@005158, 1079 stores,
+  cadence d1=24/d2=1027/d3=23, X-window 2041–2062 identical). US f100
+  insns=1193853 chunk_yields=61778 v0288=81 v0286=11 (u1). US replay-best route
+  frame-identical alive (u4: 1820/2353/2829/2859(1506=0x180)/10409/10439/
+  12706(008832+00883C)/12737(00508E+0069CE); u2 partial to f12071 corroborates).
+- **RUNS**: e1 pair-seed, e2 pair+aliases, e3 selector census, e4 phase-gate,
+  e5 baseline restore; u1 anchor, u2/u4 route (u3 cancelled: PNG throughput). PITFALLS: OBJ-TL word stores
+  print v= as 6 hex digits (zero-test must parse hex, not compare '00000000');
+  the codegen tool is prebuilt at native/build-recomp/Release/GenesisRecomp.exe
+  (CMakeCache GENESIS_RECOMPILER_EXE) — nested-core edits require rebuilding
+  that target first or runner regeneration silently skips; --capture-out with
+  -Every 1 writes a 1080p PNG PER FRAME (SDL_RenderReadPixels+png_write) ⇒
+  ~2-12 f/s — use -Every 100000 for marker censuses (OBJ-TL in err.log is
+  independent of the snapshot interval).
+  NEXT s119: declared coroutine-resume aliases (forced ownership list + union
+  host scan with alias roots so the suffix emits inside the host with native
+  fiber yields; skip the containment-proof loop for forced aliases), EU seeds
+  014AF0+014CC2 + function_aliases; re-census brake/tail + US route/anchors.

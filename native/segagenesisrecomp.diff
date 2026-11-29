@@ -53,7 +53,7 @@ index 2503230..4ef0ae4 100644
          handle_frame_info(id);
      } else if (strcmp(cmd, "frame_range") == 0) {
 diff --git a/runner/glue.c b/runner/glue.c
-index 4eee55c..a1c4cfd 100644
+index 4eee55c..691a3d0 100644
 --- a/runner/glue.c
 +++ b/runner/glue.c
 @@ -214,6 +214,7 @@ static uint32_t g_rdb_current_func = 0;
@@ -685,7 +685,7 @@ index 4eee55c..a1c4cfd 100644
  uint16_t m68k_read16(uint32_t byte_addr)
  {
      byte_addr &= 0xFFFFFFu;
-@@ -2045,17 +2532,91 @@ uint32_t m68k_read32(uint32_t byte_addr)
+@@ -2045,17 +2532,101 @@ uint32_t m68k_read32(uint32_t byte_addr)
      return ((uint32_t)hi << 16) | (uint32_t)lo;
  }
  
@@ -703,6 +703,13 @@ index 4eee55c..a1c4cfd 100644
 + * enough to cover the whole run. */
 +static uint32_t s_obj_tl_addrs[40];
 +static int s_obj_tl_naddr;
++/* s118 phase-gated demo tier (GENESIS_DEMO_TIER): keep the 014AF0 demo-action
++ * coroutine on the framed interp capsule until the demo commit re-zeroes 0286
++ * (@005158), then let the emitted body run. Retires the duplicated-physics
++ * excursion that jitters the 0286 cadence 1/3 frames/iter during the demo,
++ * without disturbing the boot-intro coroutine that needs the capsule. */
++static int s_demo_tier = -1;
++static int s_demo_committed;
 +static void obj_tl_note(uint32_t addr, uint32_t val, int size)
 +{
 +    if (s_obj_tl < 0) {
@@ -746,6 +753,9 @@ index 4eee55c..a1c4cfd 100644
  void m68k_write16(uint32_t byte_addr, uint16_t val)
  {
      byte_addr &= 0xFFFFFFu;
++    if (!s_demo_committed && byte_addr == 0x00FF0286u && val == 0 &&
++        (g_cpu.PC & 0xFFFFFFu) == 0x005158u)
++        s_demo_committed = 1;
 +    /* s101 backup B (env-gated, OFF by default): native-EU integrates the
 +     * attract demo player ~2x per V-int vs the web oracle during the moving
 +     * entries (stream idx 0x20-0x40), overshooting into the exit trigger and
@@ -777,7 +787,7 @@ index 4eee55c..a1c4cfd 100644
      HYBRID_BUMP_CYCLES();
      if (g_mem_write_trace_fn) {
          g_mem_write_trace_fn(byte_addr,      (uint8_t)(val >> 8), g_audio_cycle_counter);
-@@ -2069,8 +2630,10 @@ void m68k_write8(uint32_t byte_addr, uint8_t val)
+@@ -2069,8 +2640,10 @@ void m68k_write8(uint32_t byte_addr, uint8_t val)
      byte_addr &= 0xFFFFFFu;
      watchdog_check(byte_addr, 1, val);
      bus_ring_push(byte_addr, 3);
@@ -788,7 +798,7 @@ index 4eee55c..a1c4cfd 100644
      if (s_io_log_enabled && byte_addr >= 0xA10000u && byte_addr <= 0xA1001Fu) {
          if (s_io_log_count < 200) {
              fprintf(stderr, "[IO-W] $%06X <= 0x%02X (vblk=%d frame=%"PRIu64")\n",
-@@ -2089,12 +2652,15 @@ void m68k_write32(uint32_t byte_addr, uint32_t val)
+@@ -2089,12 +2662,15 @@ void m68k_write32(uint32_t byte_addr, uint32_t val)
      byte_addr &= 0xFFFFFFu;
      watchdog_check(byte_addr, 1, (uint32_t)(val >> 16));
      bus_ring_push(byte_addr, 5);
@@ -804,7 +814,7 @@ index 4eee55c..a1c4cfd 100644
      /* Bump once for the whole 32-bit op — both halves at same cycle.
       * Critical for VDP control port: the VDP latches a 32-bit command
       * from two consecutive 16-bit writes. If VDP sync runs between
-@@ -2164,6 +2730,14 @@ uint32_t glue_peek32(uint32_t addr)
+@@ -2164,6 +2740,14 @@ uint32_t glue_peek32(uint32_t addr)
             (uint32_t)gbus_peek16(&g_machine.bus, (addr + 2u) & 0xFFFFFFu);
  }
  
@@ -819,7 +829,28 @@ index 4eee55c..a1c4cfd 100644
  static int host_is_z80_ram(uint32_t addr)
  {
      return addr >= 0xA00000u && addr < 0xA10000u && (addr & 0xFFFFu) < 0x2000u;
-@@ -2913,3 +3487,29 @@ int glue_rb_fiber_stack_range(uintptr_t *lo, uintptr_t *top)
+@@ -2524,6 +3108,20 @@ void genesis_log_dispatch_miss(uint32_t addr)
+     log_true_miss(addr);
+ }
+ 
++/* s118: computed-dispatch preempt for the phase-gated demo tier. Pre-commit
++ * the seeded 014AF0 must behave exactly like the historical unseeded miss
++ * (framed capsule), so route it through the same miss path; post-commit the
++ * emitted body runs and the excursion is gone. */
++int glue_dispatch_preempt(uint32_t addr)
++{
++    if (s_demo_tier < 0)
++        s_demo_tier = getenv("GENESIS_DEMO_TIER") ? 1 : 0;
++    if (!s_demo_tier || s_demo_committed || s_in_floor || addr != 0x014AF0u)
++        return 0;
++    genesis_log_dispatch_miss(addr);
++    return 1;
++}
++
+ /* NOTE: call_by_address() is implemented by sonic_dispatch.c (generated).
+  * Do not define it here; it would conflict with the generated implementation. */
+ 
+@@ -2913,3 +3511,29 @@ int glue_rb_fiber_stack_range(uintptr_t *lo, uintptr_t *top)
  {
      return s_game_fiber ? fiber_stack_range(s_game_fiber, lo, top) : -1;
  }
@@ -864,6 +895,21 @@ index 78f00b8..761c41e 100644
  /* Shutdown: signal game thread to stop (if running). */
  void glue_shutdown(void);
  
+diff --git a/runner/include/genesis_runtime.h b/runner/include/genesis_runtime.h
+index ba1174a..e840863 100644
+--- a/runner/include/genesis_runtime.h
++++ b/runner/include/genesis_runtime.h
+@@ -109,6 +109,10 @@ int recomp_dispatch_ram_stub(uint32_t addr);
+ 
+ /* Logging for dispatch misses */
+ void genesis_log_dispatch_miss(uint32_t addr);
++/* s118 phase-gated computed-dispatch preempt: returns nonzero when the runner
++ * consumed the dispatch itself (framed capsule) instead of the emitted table.
++ * Default inert; GENESIS_DEMO_TIER opts in. */
++int glue_dispatch_preempt(uint32_t addr);
+ /* Rewrite the runtime evidence files (dispatch_misses.toml & co.) with the
+  * current counters. Returns the number of dispatch-miss addresses recorded
+  * for this build across all sessions (runner/runtime_evidence.h). */
 diff --git a/runner/input_script.c b/runner/input_script.c
 index 19d82bf..0b3f987 100644
 --- a/runner/input_script.c

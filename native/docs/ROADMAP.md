@@ -2839,15 +2839,70 @@ verifiable much sooner.
       point; codegen alias/in-function dispatch for 014AF0+014CC2.
     * METHOD: e1–e5 + u2/u3; web w4 ledger; s70 disasm 33A0/8BC0/92E0; knob
       matrix; US route marker re-verify; submodule commit 8f2a3f1 (local).
+  - **Session 118 (2026-11-29): the 0286 cadence jitter IS the 014AF0 interp
+    excursion (seeding steadies it to web's 2 frames/iter); but EVERY seeding
+    variant stalls the boot-intro coroutine — receipt: resume 014CC2 declined
+    UNSAFE @f934 (exit $0007CE main-loop wait != expected_ret $014B5C), i.e. a
+    coroutine resume yields into the main loop and can never satisfy the framed
+    capsule's A7-neutral return contract. Route-A premise refuted: web oracle =
+    Genesis Plus GX wasm; no vendored clown68000 cycle model exists. EU baseline
+    restored; inert GENESIS_DEMO_TIER preempt infrastructure kept. US anchor +
+    route held.**
+    * TRIALS (EU 2400f censuses e1–e5): e1 pair-seed 014AF0+014CC2 as hard
+      boundaries ⇒ cadence d2=1167/d3=1/d1=0 (web-like steady 2; PROVES the
+      1/3-frame bunching = the duplicated-physics excursion) BUT no demo commit
+      (286 monotonic to 0x491; 02B4/02B6 never seeded; 206 X stores vs 1181).
+      e2 pair + function_aliases=true ⇒ byte-identical behavior: 014CC2 is NOT
+      alias-proven (resume edge indirect via (72,A4) RAM; CFG-disconnected from
+      the host entry); the 2 proven aliases are 014B1A→014AF0 + one other.
+      e3 selector census ⇒ 244/2BA/A65/5D4 never set after f1500 ⇒ the stall is
+      the boot-intro coroutine, earlier than the demo commit. e4 single seed +
+      GENESIS_DEMO_TIER phase-gate (capsule until the 0286 re-zero @005158,
+      emitted after) ⇒ STILL stalls; [FLOOR][UNSAFE] miss $014CC2 @f934
+      exit_pc=$0007CE expected_ret=$014B5C. Unseeded, the resume runs INSIDE the
+      014AF0 interp capsule (interp-internal JSR never misses) ⇒ intro works.
+      A declared-seed containment relaxation in build_entry_owners pass 2 was
+      trialed and reverted (inert: the host CFG stops at the yield before
+      014CC2, so containment fails too).
+    * CONCLUSION: the excursion is load-bearing for the intro AND the source of
+      the demo cadence jitter. Retiring it requires the resume suffix EMITTED
+      inside the host with native fiber yields — declared coroutine-resume
+      aliases (forced ownership + union host scan), not seed/capsule tricks.
+    * ROUTE A REFUTED: web/js/core.js bridges the Genesis Plus GX WASM core
+      (web/vendor/gpgx); clown68000 is retired from the native tree
+      (THIRD-PARTY-LICENSES.md) and runner/external/clowncommon carries integer
+      types only ⇒ "re-stamp from the vendored clown68000 model" has no source.
+      Oracle cost-identity would mean adopting GPGX's GPL m68k timing model —
+      a licensing + scope decision, deferred unless the slip survives s119.
+    * ENGINE (kept, inert default): generated call_by_address gains a
+      glue_dispatch_preempt(addr) hook (nested-core emit); runner implements it
+      (GENESIS_DEMO_TIER knob; s_demo_committed set on the 0286==0 store @PC
+      005158 in m68k_write16). EU game.toml restored to the 5-stub baseline.
+      Submodule 7323a08 / nested 6c1a54f (local, never pushed); both diffs
+      regenerated base→worktree.
+    * REGRESSION-FREE: e5 == s117e1 exactly (commit 2024@005158, 1079 stores,
+      cadence d1=24/d2=1027/d3=23, X-window 2041–2062 identical). US f100
+      insns=1193853 chunk_yields=61778 v0288=81 v0286=11 (u1). US replay-best
+      route frame-identical alive (u4: 1820/2353/2829/2859(1506=180)/10409/
+      10439/12706(008832+00883C)/12737(00508E+0069CE)).
+    * => Next s119: declared coroutine-resume aliases in build_entry_owners
+      (cfg forced list; union host scan with alias roots so the suffix emits
+      inside the host; skip the containment-proof loop for forced aliases) +
+      EU seeds 014AF0+014CC2 + function_aliases; re-census brake/tail/early-exit
+      and US route/anchors. GPGX cost-identity only if the slip survives.
+    * METHOD: e1–e5 + u1/u2/u4; per-frame-final X ledger; 0286 cadence
+      histograms; selector-flag ledger; floor_unsafe receipt; PNG-snapshot
+      throughput diagnosis (-Every 1 = 1080p PNG/frame ⇒ use -Every 100000).
   Next experiments (anticipated, in order):
-  1. EU demo-tail phase slip (s118): make native charge clown68000-identical
-     per-insn costs (re-stamp the cycles table from the vendored clown68000
-     model, or runtime dynamic costs for interp) so the V-int delivery point
-     matches web and the iter0018 physics resume reads the pad release;
-     re-census brake + tail/early-exit. Separately, codegen alias/in-function
-     dispatch for coroutine-resume interior labels (014AF0+014CC2 together;
-     function_aliases/entry-ownership already present) to retire the f3652
-     excursion without boot regression; US route + anchors after any engine edit.
+  1. EU demo-tail phase slip (s119): declared coroutine-resume aliases so the
+     014CC2 suffix emits inside func_014AF0 with native fiber yields (forced
+     ownership list in build_entry_owners + union host scan with alias roots;
+     skip the containment-proof loop for forced aliases), EU seeds
+     014AF0+014CC2 + function_aliases=true; this retires the f3652 excursion
+     (cadence jitter) without the capsule-contract stall; re-census the
+     iter0018 brake + tail/early-exit vs web w4; US route + anchors after the
+     engine edit. If the slip survives, decide the GPGX GPL cost-model adoption
+     (oracle = Genesis Plus GX wasm; no vendored clown68000 model exists).
   2. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
      service tick/acks (2B6 pad history wrap), 054C/0524/0548, Z80 iff1/$0038
      handler; retire the s59/s60/s61/s62 emulations; audio fidelity.
