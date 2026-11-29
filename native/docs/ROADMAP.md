@@ -3298,6 +3298,35 @@ verifiable much sooner.
     * README Releases section; no engine change; gitlinks stay 9907e77f40.
     * => Next: user Deck test of tarball; optional interpreter-build public
       path; M4/M6 polish (item 2).
+  - **Session 131 (2026-11-29): GUI launcher PLANNED alongside engine-only
+    build (user directive) — public-safe playable package.**
+    * USER: include a GUI launcher in the roadmap next to the engine-only
+      build, to help with own-ROM inclusion, controller mapping, settings.
+    * AUDIT: runner already has a cross-platform SDL runtime settings UI
+      (recomp_runtime_ui; video/audio/states items; gamepad-navigable) but
+      it is RECOMP_LAUNCHER-gated and our build defines it 0 (Esc quits).
+      input_map/app_config provide the full rebindable per-player model +
+      settings.ini persistence; gamepad overlay masks exist for modal nav.
+      Upstream launcher module recomp-ui is NOT vendored (engine
+      .gitmodules lacks it; tests reference a sibling checkout;
+      app_config.c includes recomp_launcher.h under RECOMP_LAUNCHER) —
+      audit license/fit before adopting; preferred path = extend the
+      in-engine runtime UI (works on Deck/gamescope, no OS dialogs).
+    * PLAN (Next item 2): (a) engine-only interpreter build per s130 (no
+      generated C / cost table; nominal timing; ROM at runtime); (b)
+      launcher pages: ROM inclusion (scan/validate owned dumps next to the
+      exe — region header + known SHA-1/checksums, US/EU select, guided
+      placement; never redistribute), controller mapping (per-player
+      keyboard/pad capture over input_map, deadzone, 3/6-button), settings
+      (existing runtime UI items + rewind depth/interval); decouple the
+      RECOMP_LAUNCHER guards or shim recomp_launcher.h so the UI compiles
+      without upstream recomp-ui.
+    * EFFORT: engine-only ≈ several sessions (s130); launcher ≈ 2-3
+      sessions (binding capture + ROM page + persistence + Deck nav);
+      combined ⇒ public-safe release matching the bloodborne_pc model
+      (engine + launcher public; user's ROM stays local).
+    * No code change this session; gitlinks stay 9907e77f40.
+    * => Next: item 2 public-safe package; user Deck test (item 1).
   Next experiments (anticipated, in order):
   1. M5 continued: Linux VERIFIED s128 (WSL) incl. full-route parity;
      s129 Deck PREBUILT tarball packaged (symbol floor GLIBC_2.34 below
@@ -3307,7 +3336,13 @@ verifiable much sooner.
      on-device build-linux.sh. Optional public-safe interpreter build
      deferred. Controller/save states + Windows zip done s128. M3 closed
      s126; audio closed s124/s125.
-  2. M4/M6 polish: widescreen injection, 60 fps presentation, internal-res
+  2. Public-safe playable package (s131 plan): engine-only interpreter
+     build (s130) + GUI launcher — ROM inclusion/validation, controller
+     mapping, settings via the in-engine SDL runtime UI (Deck-friendly);
+     decouple RECOMP_LAUNCHER or shim recomp_launcher.h; audit upstream
+     recomp-ui as alternative. Enables public releases (engine + launcher
+     only, user ROM local). ≈ several + 2-3 sessions.
+  3. M4/M6 polish: widescreen injection, 60 fps presentation, internal-res
      redraws — each behind a fidelity guarantee (options off ⇒ byte-identical
      output).
 - **M3 — RE pass.** Establish `[ram_layout]`: game_mode, vint_runcount,
@@ -3319,7 +3354,9 @@ verifiable much sooner.
   record passed/failed/untested like the framework guide demands.
 - **M5 — platforms & polish.** Linux/Steam Deck build (gcc/ninja/SDL2 deps per
   reference README; AppImage or static-SDL tarball; gamescope fullscreen),
-  Windows release build, controller mapping, save states.
+  Windows release build, controller mapping, save states. GUI launcher (own
+  ROM inclusion, controller mapping, settings) + engine-only public-safe
+  build planned s131 (Next item 2).
 - **M6 — enhancements (optional).** Widescreen injection sites, 60 fps
   presentation with unchanged simulation, internal-res redraws — each behind
   a fidelity guarantee (options off ⇒ byte-identical output).
