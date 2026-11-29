@@ -2983,17 +2983,55 @@ verifiable much sooner.
     * METHOD: GENESIS_STRICT_JSR_STACK=1 exit-3 receipt as the first-desync
       localizer; emitted-C inspection of func_0028BE (PEA + RECOMP_TAIL_NATIVE
       split); baseline equivalence hashes.
+  - **Session 121 (2026-11-29): split-carry PEA+RTS root cause FOUND + FIXED —
+    the 84-pair alias trial is now strict-clean and the coroutine ALIVE (commit
+    f2024 exact); emitted==interp timing byte-identical; the web phase slip
+    survives ⇒ GPGX cost-model decision = s122.**
+    * ROOT CAUSE: baseline func_0028BE holds PEA $29D0 + the popping RTS in ONE
+      function (has_sp_adjust ⇒ the `_sp_popped == -4` computed-jump branch).
+      Under the 84-pair config the union host scan promotes 0028C4 to an entry
+      (boundary split), so the RTS-side tail has NO local SP adjust: the
+      prologue never consumes the carried -4, the PEA branch (gated on
+      has_sp_adjust) is not emitted, and the fallback only handles
+      g_split_sp_popped >= 4 ⇒ RTS returns leaving the pushed 0029D0 on the
+      stack (A7 = slot-4), the computed jump never runs, and the JSR wrapper
+      silently discards the carry. s121a (baseline + GENESIS_STRICT_JSR_STACK=1,
+      2400f, exit 0, no mismatch) proved the f51 trip alias-specific.
+    * ENGINE FIX (nested code_generator.c MN_RTS): else-branch for
+      !has_sp_adjust emits `if (g_split_sp_popped == -4) { pop A7;
+      recomp_call_addr(popped target); return; }`. Inert for baseline (carry 0
+      at real JSR boundaries); positive-carry splits keep the legacy >=4 path.
+    * TRIAL e1 (84-pair + s120 drain + s121 fix, strict armed): exit 0 @2400f,
+      0 UNSAFE, 0 true-miss. Coroutine ALIVE: commit @005158 = f2024 exact;
+      244@1804, A65@1834, 2BA@2023, 05D4@62; resume slots FF1A12/FF1A56
+      code-valued from f51. 0286+1A44 store sequence BYTE-IDENTICAL to baseline
+      e4 (diff=0 over 2260 stores) ⇒ emitted coroutine timing == interp timing.
+    * SLIP SURVIVES: no web brake 0600→0480 @iter0018 (~f2085) in e1 (velocity
+      holds 0600 thru 2103, later accel/decel phases); e1==e4 ⇒ the residual
+      demo-tail phase slip is NOT stack-related. Per plan, the GPGX GPL
+      cost-identity decision is next (s122).
+    * REGRESSION-FREE: e4' (baseline restored) == s120e4 diff=0 (2260 stores);
+      u1 US f100 insns=1193853 chunk_yields=61778 v0288=81 v0286=11 exact; u4 US
+      replay-best route all 8 markers identical (1820/2353/2829/2859/10409/
+      10439/12706/12737). EU baseline (5 stubs) restored; engine fix kept.
+    * METHOD: baseline-vs-alias strict A/B; emitted-C shape comparison
+      (baseline part24 single func vs trial part12 split tail); store-sequence
+      identity (frame:addr:value) instead of hashes; frame-bounded marker
+      extraction for recurring values (1506=0x180 also written @1852 attract;
+      0244=0x10 @00508E also @6063 death).
   Next experiments (anticipated, in order):
-  1. EU demo-tail phase slip (s121): the s120 drain re-dispatch is necessary-but-
-     insufficient; the FIRST A7 desync is f51 in the object-sweep PEA+RTS
-     dispatcher (0050FC->0028BE, post=slot-4) and only appears with the 84-pair
-     alias config. Determine why alias ownership/boundary-split changes
-     0028BE/0028C4/0029D0 stack accounting (PEA push not popped / split carry),
-     fix it, then re-apply the s119 EU config (snippet in
-     captures-us/s119-toml-snippet.txt) and re-census the iter0018 brake +
-     tail/early-exit vs web w4; US route + anchors after each engine edit. If the
-     slip survives, decide the GPGX GPL cost-model adoption (oracle = Genesis
-     Plus GX wasm; no vendored clown68000 model exists).
+  1. EU demo-tail phase slip DECISION (s122): s121 cured the stack root (split-
+     carry PEA+RTS) and proved emitted==interp timing (e1==e4 byte-identical),
+     so the residual vs web w4 (brake 0600→0480 @iter0018 absent natively; s117:
+     web samples the demo RIGHT-release one V-int late) is a cost-model/oracle-
+     phase question, not an emission bug. Decide the GPGX GPL cost-identity
+     adoption (oracle = Genesis Plus GX wasm; no vendored clown68000 model
+     exists; GPL = licensing decision) vs keeping the clean-room nominal model
+     with web as a PHASE-matched (not frame-matched) oracle; keep B (boot
+     accommodation) documented as backup. The 84-pair alias config + both engine
+     fixes are now regression-free and alive — adoption of the alias config as
+     the EU default is part of this decision (snippet in
+     captures-us/s119-toml-snippet.txt). US route + anchors after any engine edit.
   2. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
      service tick/acks (2B6 pad history wrap), 054C/0524/0548, Z80 iff1/$0038
      handler; retire the s59/s60/s61/s62 emulations; audio fidelity.

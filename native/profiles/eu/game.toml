@@ -11,6 +11,18 @@
 
 [game]
 output_prefix = "boogerman_eu"
+# s121 TRIALED (reverted): s119 84-pair config + s121 split-carry PEA+RTS fix
+# (MN_RTS else-branch: a boundary-split RTS-only tail reads the carried -4 from
+# g_split_sp_popped, pops the pushed target and dispatches it) + s120 drain fix.
+# s121a: baseline+strict NEVER desyncs ⇒ f51 trip alias-specific (0028C4 becomes
+# an entry only when 014AF0 is statically scanned; the RTS-only split tail then
+# lost the PEA branch, gated on local has_sp_adjust). RESULT with fix: strict
+# CLEAN 2400f, coroutine ALIVE (commit @005158 f2024 exact; 244@1804/A65@1834/
+# 2BA@2023; resume slots code-valued from f51; 0 true-miss). 0286+1A44 store
+# sequence BYTE-IDENTICAL to baseline (diff=0 over 2260) ⇒ emitted==interp
+# timing; web phase slip (brake 0600->0480 @iter0018 absent) SURVIVES ⇒ GPGX
+# GPL cost-model decision = s122. Engine fix kept (inert for baseline). Baseline
+# restored here.
 # s120 TRIALED (reverted): re-applied the s119 84-pair config WITH a drain-level
 # loose-return re-dispatch (g_loose_return). Death @452 PERSISTED; strict-stack
 # probe localizes the FIRST desync to f51 object-sweep PEA+RTS (0050FC->0028BE,

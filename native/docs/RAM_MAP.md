@@ -1746,8 +1746,30 @@ boundary (2026-11-29)
   chunk_yields=61778 v0288=81 v0286=11 exact; e4 EU 286-line hash == s117e1
   (792524806, n286=1079 nX=1181); u4 route markers identical
   (1820/2353/2829/10409/10439/12706). EU baseline (5 stubs) restored.
-- **RUNS**: t1 strict-stack, e1 trial+fix, e4 baseline, u1/u4 US. NEXT s121: fix
-  the object-sweep PEA+RTS loose-stack accounting under alias ownership (why the
-  84-pair config changes 0028BE/0028C4/0029D0 stack behavior at f51), then re-apply
-  the alias config + re-census brake/tail vs web w4 + US route/anchors; GPGX GPL
-  cost-model decision only if the slip survives.
+- **RUNS**: t1 strict-stack, e1 trial+fix, e4 baseline, u1/u4 US. NEXT s121 —
+  EXECUTED by s121 (split-carry PEA+RTS fix; alias trial strict-clean + alive;
+  slip survives ⇒ s122 GPGX decision).
+
+## s121: split-carry PEA+RTS root cause fixed — alias trial strict-clean, coroutine
+alive (commit f2024), emitted==interp timing; web phase slip survives (2026-11-29)
+- **ROOT CAUSE**: baseline func_0028BE = PEA $29D0 + popping RTS in ONE function
+  (has_sp_adjust ⇒ `_sp_popped == -4` computed-jump branch). The 84-pair config's
+  union host scan promotes 0028C4 to an entry ⇒ boundary split; the RTS-only tail
+  has no local SP adjust ⇒ prologue never consumes the carried -4, PEA branch not
+  emitted, fallback only handles >=4 ⇒ RTS returns with the pushed target still on
+  the stack (A7=slot-4), jump to 0029D0 never runs, wrapper discards the carry.
+  s121a: baseline+strict 2400f exit 0, no mismatch ⇒ f51 trip alias-specific.
+- **ENGINE FIX**: MN_RTS else-branch (!has_sp_adjust): `if (g_split_sp_popped ==
+  -4) { pop A7; recomp_call_addr(target); return; }`. Inert for baseline;
+  positive-carry splits unchanged.
+- **TRIAL e1 (84-pair + s120 + s121, strict armed)**: exit 0 @2400f; 0 UNSAFE /
+  0 true-miss; commit @005158 f2024 exact; 244@1804/A65@1834/2BA@2023/05D4@62;
+  FF1A12/FF1A56 code-valued from f51. 0286+1A44 sequence == baseline e4 (diff=0,
+  2260 stores) ⇒ emitted==interp timing. Brake 0600→0480 @iter0018 ABSENT (holds
+  0600 thru 2103) ⇒ slip survives, not stack-related ⇒ s122 GPGX GPL decision.
+- **REGRESSION-FREE**: e4' == s120e4 diff=0; u1 insns=1193853 chunk_yields=61778
+  v0288=81 v0286=11; u4 markers 1820/2353/2829/2859/10409/10439/12706/12737.
+  EU baseline (5 stubs) restored; fix kept inert.
+- **RUNS**: s121a baseline+strict, e1 trial+fix+strict, e4' baseline, u1/u4 US.
+  NEXT s122: GPGX GPL cost-identity decision + alias-config adoption as EU
+  default (config now regression-free and alive); web stays phase-matched oracle.

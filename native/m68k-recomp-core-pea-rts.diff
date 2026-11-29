@@ -1,5 +1,5 @@
 diff --git a/profiles/genesis/code_generator.c b/profiles/genesis/code_generator.c
-index 6366979..8a7fd6a 100644
+index 6366979..78fca1b 100644
 --- a/profiles/genesis/code_generator.c
 +++ b/profiles/genesis/code_generator.c
 @@ -1698,6 +1698,23 @@ static uint32_t *build_entry_owners(const GenesisRom *rom,
@@ -65,7 +65,7 @@ index 6366979..8a7fd6a 100644
  /* =========================================================================
   * Emit one instruction — big switch
   * ========================================================================= */
-@@ -2034,13 +2076,27 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
+@@ -2034,13 +2076,40 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
           * callee with a PROVEN capturing exit (the path-local byte count
           * decides whether that exit ran), or one that explicitly skips
           * stack through ADDQ/SUBQ (SMPS stop-track), may consume the slot. */
@@ -79,6 +79,19 @@ index 6366979..8a7fd6a 100644
 +            fprintf(f, "  if (_sp_popped == -4) { /* PEA+RTS computed jump */\n");
 +            fprintf(f, "    uint32_t _pea_t = m68k_read32(g_cpu.A[7]) & 0xFFFFFFu;\n");
 +            fprintf(f, "    g_cpu.A[7] += 4; _sp_popped = 0;\n");
++            fprintf(f, "    recomp_call_addr(_pea_t);\n");
++            fprintf(f, "    return;\n");
++            fprintf(f, "  }\n");
++        } else {
++            /* s121: a boundary-split PEA+RTS tail has no local SP adjust, so
++             * the prologue never consumes the carried -4 into _sp_popped and
++             * the branch above is not emitted. The carry stays in the global;
++             * read it here. Without this the RTS returns leaving the pushed
++             * target on the stack (A7 = slot-4) and the computed jump never
++             * runs (Boogerman 0028BE->0028C4 object sweep under alias config). */
++            fprintf(f, "  if (g_split_sp_popped == -4) { /* PEA+RTS computed jump, split carry */\n");
++            fprintf(f, "    uint32_t _pea_t = m68k_read32(g_cpu.A[7]) & 0xFFFFFFu;\n");
++            fprintf(f, "    g_cpu.A[7] += 4; g_split_sp_popped = 0;\n");
 +            fprintf(f, "    recomp_call_addr(_pea_t);\n");
 +            fprintf(f, "    return;\n");
 +            fprintf(f, "  }\n");
@@ -96,7 +109,7 @@ index 6366979..8a7fd6a 100644
          }
          emit_cycle_accounting(f, "  ", estimate_cycles(instr));
          fprintf(f, "  return;\n");
-@@ -2065,7 +2121,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
+@@ -2065,7 +2134,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
          fprintf(f, "  g_cpu.SR = (uint16_t)m68k_read16(g_cpu.A[7]); g_cpu.A[7] += 2; /* RTE: pop SR */\n");
          fprintf(f, "  g_cpu.PC = m68k_read32(g_cpu.A[7]);            g_cpu.A[7] += 4; /* RTE: pop PC */\n");
          emit_cycle_accounting(f, "  ", estimate_cycles(instr));
@@ -105,7 +118,7 @@ index 6366979..8a7fd6a 100644
          *skip_until_label = true;
          break;
  
-@@ -2127,7 +2183,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
+@@ -2127,7 +2196,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
              fprintf(f, "    int _saved_split_sp_popped = g_split_sp_popped; g_split_sp_popped = 0;\n");
              fprintf(f, "    recomp_call_func(func_%06X);\n", handler);
              fprintf(f, "    g_split_sp_popped = _saved_split_sp_popped;\n");
@@ -114,7 +127,7 @@ index 6366979..8a7fd6a 100644
              fprintf(f, "  }\n");
          } else {
              emit_cycle_accounting(f, "  ", estimate_cycles(instr));
-@@ -2155,7 +2211,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
+@@ -2155,7 +2224,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
          fprintf(f, "    g_cpu.SR = (uint16_t)((g_cpu.SR & 0xFF00u) | (_ccrw & 0x00FFu)); }\n");
          fprintf(f, "  g_cpu.PC = m68k_read32(g_cpu.A[7]); g_cpu.A[7] += 4;\n");
          emit_cycle_accounting(f, "  ", estimate_cycles(instr));
@@ -123,7 +136,7 @@ index 6366979..8a7fd6a 100644
          *skip_until_label = true;
          break;
  
-@@ -2228,7 +2284,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
+@@ -2228,7 +2297,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
                  fprintf(f, "    recomp_call_addr(0x%06Xu);\n", instr->target_addr);
              fprintf(f, "    g_split_sp_popped = _saved_split_sp_popped;\n");
              fprintf(f, "  }\n");
@@ -132,7 +145,7 @@ index 6366979..8a7fd6a 100644
              emit_cycle_accounting(f, "  ", estimate_cycles(instr));
              fprintf(f, "  return; /* callee captured return addr: no pop, no fall-through */\n");
              *skip_until_label = true;
-@@ -2273,7 +2329,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
+@@ -2273,7 +2342,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
              fprintf(f, "    if (_tail_sp >= _jsr_slot_sp_%06X &&\n", addr);
              fprintf(f, "        ((_tail_sp - _jsr_slot_sp_%06X) %% 4u) == 0) {\n", addr);
              fprintf(f, "      int _tail_k = (int)((_tail_sp - _jsr_slot_sp_%06X) / 4u);\n", addr);
@@ -141,7 +154,7 @@ index 6366979..8a7fd6a 100644
          } else {
              codegen_diag_record(CGD_TODO_DYNAMIC_JSR_UNSUPPORTED, addr,
                                  instr->words[0], instr->mnemonic,
-@@ -2314,7 +2370,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
+@@ -2314,7 +2383,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
           * Doing our pop here would double-adjust A7 by +4. Skipping the
           * pop keeps A7 in sync with hardware. Consume one skipped return
           * slot; additional skipped slots continue through outer callers. */
@@ -150,7 +163,7 @@ index 6366979..8a7fd6a 100644
          emit_cycle_accounting(f, "    ", estimate_cycles(instr));
          fprintf(f, "    return; } /* RTE/skip propagation (pre-pop) */\n");
          fprintf(f,
-@@ -4693,6 +4749,11 @@ static void emit_decls_preamble(FILE *f) {
+@@ -4693,6 +4762,11 @@ static void emit_decls_preamble(FILE *f) {
      fprintf(f, " * split calls preserve it until the next RTS consumes it. One file-scope\n");
      fprintf(f, " * definition lives in part00; every split TU links against this extern. */\n");
      fprintf(f, "extern int g_split_sp_popped;\n");
@@ -162,7 +175,7 @@ index 6366979..8a7fd6a 100644
      fprintf(f, "\n");
  }
  
-@@ -4903,7 +4964,8 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
+@@ -4903,7 +4977,8 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
              fprintf(f_parts[k],
                  "/* The one file-scope definition for the extern declared in\n"
                  " * %s_decls.h — every other split TU links against this. */\n"
@@ -172,7 +185,7 @@ index 6366979..8a7fd6a 100644
          }
      }
  
-@@ -4959,6 +5021,11 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
+@@ -4959,6 +5034,11 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
                            all_funcs.addrs, all_funcs.count, &extern_targets,
                            cfg ? cfg->extra_seeds : NULL,
                            cfg ? cfg->extra_seed_count : 0, cfg);
@@ -184,7 +197,7 @@ index 6366979..8a7fd6a 100644
              addrset_free(&instrs);
              addrset_free(&labels);
          }
-@@ -5110,6 +5177,9 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
+@@ -5110,6 +5190,9 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
                        all_funcs.addrs, all_funcs.count, NULL,
                        cfg ? cfg->extra_seeds : NULL,
                        cfg ? cfg->extra_seed_count : 0, cfg);
@@ -194,7 +207,7 @@ index 6366979..8a7fd6a 100644
  
          /* Sort instruction addresses */
          addrset_sort(&instrs);
-@@ -5680,8 +5750,23 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
+@@ -5680,8 +5763,23 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
          "#else\n"
          "        recomp_dispatch_once(addr);\n"
          "#endif\n"
@@ -219,7 +232,7 @@ index 6366979..8a7fd6a 100644
          "        /* Native pause loops can span many yielded wall frames.\n"
          "         * Bound transfers without frame progress, not their lifetime. */\n"
          "        if (guard_frame != g_frame_count) {\n"
-@@ -5715,6 +5800,7 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
+@@ -5715,6 +5813,7 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
          "    g_recomp_tail_frame = frame.prev;\n"
          "}\n\n"
          "void call_by_address(uint32_t addr) {\n"

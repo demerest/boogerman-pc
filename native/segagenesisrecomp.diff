@@ -1,10 +1,10 @@
 diff --git a/external/m68k-recomp-core b/external/m68k-recomp-core
-index 6f705f2..e86204c 160000
+index 6f705f2..6b31838 160000
 --- a/external/m68k-recomp-core
 +++ b/external/m68k-recomp-core
 @@ -1 +1 @@
 -Subproject commit 6f705f274f994250a473be4e11a1113e344bca8e
-+Subproject commit e86204c402391116582d2061c8accd8fef05f914-dirty
++Subproject commit 6b3183811c1bdf88076734bae96626b4100dbdf2
 diff --git a/recompiler/src/game_config.c b/recompiler/src/game_config.c
 index 3e97d3b..f93d11f 100644
 --- a/recompiler/src/game_config.c
