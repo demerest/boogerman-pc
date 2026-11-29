@@ -14,6 +14,7 @@ param(
     [switch]$NoZ80Sync,
     [switch]$NoBusHalt,
     [switch]$NoBootAssist,
+    [switch]$BootAssist,
     [switch]$EuAttractAssist,
     [string]$ExecCov = '',
     [string]$Rom = 'US'
@@ -22,7 +23,12 @@ $ErrorActionPreference = 'Stop'
 # s107: the engine parses these knobs with getenv()!=NULL, so '0' still means
 # ON — the old -No* switches were no-ops (s106 matrix partly invalid). Remove
 # the variable to disable.
-if ($NoBootAssist) { Remove-Item Env:GENESIS_BOOT_ASSIST -ErrorAction SilentlyContinue } else { $env:GENESIS_BOOT_ASSIST='1' }
+# s123: BOOT_ASSIST RETIRED as default — the mature scheduler (boot lockstep +
+# FULL_SYNC + NO_BUS_HALT + bus-ack window) resolves the 68K/Z80 startup
+# handshake guest-driven; no-assist US/EU boot + US route are frame-identical
+# to assisted (s123c/d/e/f). -BootAssist re-enables the stimuli for bisect;
+# -NoBootAssist kept as an inert no-op (default already off).
+if ($BootAssist) { $env:GENESIS_BOOT_ASSIST='1' } else { Remove-Item Env:GENESIS_BOOT_ASSIST -ErrorAction SilentlyContinue }
 # s110: engine parses GENESIS_LOCKSTEP by value (1/boot/0); unset = region
 # default (US boot-only, PAL full). -Lockstep forces a mode; -NoLockstep = 0.
 if ($Lockstep) { $env:GENESIS_LOCKSTEP=$Lockstep }

@@ -1794,3 +1794,28 @@ ADOPTED as EU default — s122e1 == s121e1 full store stream; US held (2026-11-2
   u1 insns=1193853 chunk_yields=61778 v0288=81 v0286=11; u4 markers 1820/2353/
   2829/2859/10409/10439/12706/12737.
 - **RUNS**: s122e1 EU census, s122u1/u4 US. NEXT: M3 sound/Z80 RE to retire assists.
+  — EXECUTED by s123 (BOOT_ASSIST retired; see s123).
+
+## s123: BOOT_ASSIST retired as default — startup handshake resolved guest-driven by
+the mature scheduler; no-assist US/EU boot + US route frame-identical (2026-11-29)
+- **FINDING**: the s22–s31 circular 68K↔Z80 sound-init deadlock is GONE with the
+  current scheduler (boot lockstep + FULL_SYNC + NO_BUS_HALT + bus-ack window,
+  s30/s31/s106/s110). No-assist US boot reaches the mode-4/8 main loop; the guest
+  Z80 driver acks ($0FAC clear, $0FC2 drain) and the 68K service issues the
+  $0FC2/$0FAD stimuli itself. Attract commit 0244=34 @1820; A65=3 @1851 via the
+  guest's own 001440 copy (the "143C copy" block); 5D4=0F @106 (006A48); 2BA=1
+  @2058 (0055EA). 0 true-miss.
+- **A/B**: s123c (no-assist) vs s123d (assisted) US boot: full-store-stream
+  diff=336/6789, all four state markers identical; diffs = boot-phase offset in
+  free-running 0286/service counters only. EU s123e vs s122e1 diff=2/5654;
+  commit @005158 f2024 exact.
+- **ROUTE**: s123f no-assist US replay-best exit 0; 8 markers 1820/2353/2829/
+  2859/10409/10439/12707/12737; sewers alive.
+- **ANCHOR (no-assist re-baseline)**: f100 insns=1194159 chunk_yields=61816
+  v0288=81 v0286=11 (0288/0286 == assisted; +306 insns boot-phase).
+- **RETIRE**: s69 default OFF (-BootAssist opt-in; -NoBootAssist inert); 4 bats
+  drop GENESIS_BOOT_ASSIST=1; engine stimuli kept env-gated backup (glue.c /
+  genesis_bus.c comments). Submodule local b8c2111 (never pushed); gitlink
+  9907e77f40. TITLE_ASSIST (s59–s62) already OFF since s68.
+- **RUNS**: s123a (windowed no-assist trace), c/d US A/B, e EU, f route, u1 anchor.
+  NEXT: M3 audio fidelity + RAM map.

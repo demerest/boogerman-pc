@@ -160,7 +160,7 @@ index 2503230..4ef0ae4 100644
          handle_frame_info(id);
      } else if (strcmp(cmd, "frame_range") == 0) {
 diff --git a/runner/glue.c b/runner/glue.c
-index 4eee55c..691a3d0 100644
+index 4eee55c..d75c3f3 100644
 --- a/runner/glue.c
 +++ b/runner/glue.c
 @@ -214,6 +214,7 @@ static uint32_t g_rdb_current_func = 0;
@@ -309,7 +309,7 @@ index 4eee55c..691a3d0 100644
      if (genesis_force_interp()) {
          /* Interpret the V-int handler body from the level-6 autovector; delivery
           * (A7/stack save-restore, stamp rebase, cycle charging) is identical. */
-@@ -993,6 +1064,316 @@ static void own_deliver_vint(GVDP *vdp)
+@@ -993,6 +1064,320 @@ static void own_deliver_vint(GVDP *vdp)
      s_irq_cycle_debt += g_audio_cycle_counter - cyc_before;
      if (s_irq_cycle_debt)
          s_irq_cycle_debt_level = 6;
@@ -318,7 +318,11 @@ index 4eee55c..691a3d0 100644
 +     * Supply them each V-int during boot to break the circular handshake.
 +     * s97: retire permanently once the guest driver/service writes those
 +     * cells itself (g_sound_guest_alive): re-seeding the DAC request each
-+     * V-int restarted the playing sample every tick, looping PCM SFX. */
++     * V-int restarted the playing sample every tick, looping PCM SFX.
++     * s123: RETIRED as default — the mature scheduler (boot lockstep +
++     * FULL_SYNC + NO_BUS_HALT + bus-ack window) resolves the startup
++     * handshake guest-driven; no-assist US/EU boot + US route frame-identical
++     * to assisted (s123c/d/e/f). Env GENESIS_BOOT_ASSIST now opt-in (bisect). */
 +    {
 +        static int assist = -1;
 +        if (assist < 0) assist = getenv("GENESIS_BOOT_ASSIST") != NULL;
@@ -626,7 +630,7 @@ index 4eee55c..691a3d0 100644
  #ifdef GEN_DEV_TRACE
      /* [IRQ-DEBT] a V-int handler owing more than one full frame of raster
       * debt freezes the main loop for multiple wall frames (and with it the
-@@ -1102,6 +1483,14 @@ void glue_own_interrupt(int level, GVDP *vdp)
+@@ -1102,6 +1487,14 @@ void glue_own_interrupt(int level, GVDP *vdp)
      int imask = (g_cpu.SR >> 8) & 7;
  
      if (level == 6) {
@@ -641,7 +645,7 @@ index 4eee55c..691a3d0 100644
          /* Fire V_Int once per wall frame, exactly like hardware — NOT only when
           * the game has parked at WaitForVBlank. If the 68K currently has IRQs
           * masked, latch it and deliver when the mask drops instead of losing it.
-@@ -1189,6 +1578,7 @@ int glue_own_vint_service_latched(GVDP *vdp)
+@@ -1189,6 +1582,7 @@ int glue_own_vint_service_latched(GVDP *vdp)
  {
      if (!s_own_vint_latched || !s_game_running) return 0;
      if(s_native_pc_scope && s_native_instruction_open)return 0;
@@ -649,7 +653,7 @@ index 4eee55c..691a3d0 100644
      /* Deliver as soon as the mask drops; do NOT hold behind outstanding raster
       * debt (that indefinitely-deferred S1's SEGA-screen V-int — see
       * glue_own_interrupt). Debt is still charged/drained for cycle stamping. */
-@@ -1414,6 +1804,9 @@ void glue_service_vblank(void)
+@@ -1414,6 +1808,9 @@ void glue_service_vblank(void)
      /* Handlers now fire from glue_check_vblank (contextual recompiler)
       * at the exact cycle count. No handler here — just bookkeeping. */
  
@@ -659,7 +663,7 @@ index 4eee55c..691a3d0 100644
  
      glue_reset_frame_sync();
  
-@@ -1710,6 +2103,7 @@ void glue_restart_game_fiber(uint32_t resume_pc)
+@@ -1710,6 +2107,7 @@ void glue_restart_game_fiber(uint32_t resume_pc)
      s_chunk_cycles = 0;
      s_irq_cycle_debt = 0;
      s_irq_cycle_debt_level = 0;
@@ -667,7 +671,7 @@ index 4eee55c..691a3d0 100644
      s_watchdog_counter = 0;
      s_vblank_fired_this_frame = 0;
      s_vblank_executed_this_frame = 0;
-@@ -1842,16 +2236,40 @@ static inline void spin_check(uint32_t byte_addr, int is_write)
+@@ -1842,16 +2240,40 @@ static inline void spin_check(uint32_t byte_addr, int is_write)
   * machine_z80_sync_to. Z80 domain = Z80 address space $A00000-$A0FFFF (RAM,
   * YM2612, bank register), BUSREQ $A11100 and RESET $A11200. One choke point
   * for all six 68K accessors, so no access shape can bypass it. */
@@ -716,7 +720,7 @@ index 4eee55c..691a3d0 100644
  }
  
  /* Bounded no-progress fallback for Z80 RAM polls the scheduler cannot
-@@ -1916,6 +2334,75 @@ static int z80_no_progress_bound(uint32_t addr)
+@@ -1916,6 +2338,75 @@ static int z80_no_progress_bound(uint32_t addr)
      return 0;
  }
  
@@ -792,7 +796,7 @@ index 4eee55c..691a3d0 100644
  uint16_t m68k_read16(uint32_t byte_addr)
  {
      byte_addr &= 0xFFFFFFu;
-@@ -2045,17 +2532,101 @@ uint32_t m68k_read32(uint32_t byte_addr)
+@@ -2045,17 +2536,101 @@ uint32_t m68k_read32(uint32_t byte_addr)
      return ((uint32_t)hi << 16) | (uint32_t)lo;
  }
  
@@ -894,7 +898,7 @@ index 4eee55c..691a3d0 100644
      HYBRID_BUMP_CYCLES();
      if (g_mem_write_trace_fn) {
          g_mem_write_trace_fn(byte_addr,      (uint8_t)(val >> 8), g_audio_cycle_counter);
-@@ -2069,8 +2640,10 @@ void m68k_write8(uint32_t byte_addr, uint8_t val)
+@@ -2069,8 +2644,10 @@ void m68k_write8(uint32_t byte_addr, uint8_t val)
      byte_addr &= 0xFFFFFFu;
      watchdog_check(byte_addr, 1, val);
      bus_ring_push(byte_addr, 3);
@@ -905,7 +909,7 @@ index 4eee55c..691a3d0 100644
      if (s_io_log_enabled && byte_addr >= 0xA10000u && byte_addr <= 0xA1001Fu) {
          if (s_io_log_count < 200) {
              fprintf(stderr, "[IO-W] $%06X <= 0x%02X (vblk=%d frame=%"PRIu64")\n",
-@@ -2089,12 +2662,15 @@ void m68k_write32(uint32_t byte_addr, uint32_t val)
+@@ -2089,12 +2666,15 @@ void m68k_write32(uint32_t byte_addr, uint32_t val)
      byte_addr &= 0xFFFFFFu;
      watchdog_check(byte_addr, 1, (uint32_t)(val >> 16));
      bus_ring_push(byte_addr, 5);
@@ -921,7 +925,7 @@ index 4eee55c..691a3d0 100644
      /* Bump once for the whole 32-bit op — both halves at same cycle.
       * Critical for VDP control port: the VDP latches a 32-bit command
       * from two consecutive 16-bit writes. If VDP sync runs between
-@@ -2164,6 +2740,14 @@ uint32_t glue_peek32(uint32_t addr)
+@@ -2164,6 +2744,14 @@ uint32_t glue_peek32(uint32_t addr)
             (uint32_t)gbus_peek16(&g_machine.bus, (addr + 2u) & 0xFFFFFFu);
  }
  
@@ -936,7 +940,7 @@ index 4eee55c..691a3d0 100644
  static int host_is_z80_ram(uint32_t addr)
  {
      return addr >= 0xA00000u && addr < 0xA10000u && (addr & 0xFFFFu) < 0x2000u;
-@@ -2524,6 +3108,20 @@ void genesis_log_dispatch_miss(uint32_t addr)
+@@ -2524,6 +3112,20 @@ void genesis_log_dispatch_miss(uint32_t addr)
      log_true_miss(addr);
  }
  
@@ -957,7 +961,7 @@ index 4eee55c..691a3d0 100644
  /* NOTE: call_by_address() is implemented by sonic_dispatch.c (generated).
   * Do not define it here; it would conflict with the generated implementation. */
  
-@@ -2913,3 +3511,29 @@ int glue_rb_fiber_stack_range(uintptr_t *lo, uintptr_t *top)
+@@ -2913,3 +3515,29 @@ int glue_rb_fiber_stack_range(uintptr_t *lo, uintptr_t *top)
  {
      return s_game_fiber ? fiber_stack_range(s_game_fiber, lo, top) : -1;
  }
@@ -1919,7 +1923,7 @@ index 2deb32c..e00d9fb 100644
  
  /* Per-instruction breakpoint table (separate from block breaks). */
 diff --git a/runner/video/genesis_bus.c b/runner/video/genesis_bus.c
-index bd712d9..2f00907 100644
+index bd712d9..a594203 100644
 --- a/runner/video/genesis_bus.c
 +++ b/runner/video/genesis_bus.c
 @@ -8,7 +8,10 @@
@@ -2025,13 +2029,15 @@ index bd712d9..2f00907 100644
          case 0x02: return pad_read(b, 0);        /* $A10002/3 P1 data          */
          case 0x04: return pad_read(b, 1);        /* $A10004/5 P2 data          */
          case 0x06: return 0xFF;                  /* $A10006/7 EXP data         */
-@@ -367,6 +439,18 @@ uint16_t gbus_read16(GenesisBus *b, uint32_t a)
+@@ -367,6 +439,20 @@ uint16_t gbus_read16(GenesisBus *b, uint32_t a)
      if (extra_ram) return (uint16_t)((extra_ram[0] << 8) | extra_ram[1]);
      if (a >= 0xFF0000u) {                                            /* RAM     */
          uint16_t o = (uint16_t)(a & 0xFFFFu);
 +        /* Boogerman BOOT-ASSIST path (b): lengthen the sound-init wait timeout
 +         * ($FF0520) and clear the retry flag ($FF054C) so the 68K does not
-+         * re-deposit cmd-01 before the Z80 finishes the DAC/ack (s26). */
++         * re-deposit cmd-01 before the Z80 finishes the DAC/ack (s26).
++         * s123: retired as default (env opt-in); the scheduler now completes
++         * the handshake guest-driven, so these masks are bisect-only. */
 +        {
 +            static int assist = -1;
 +            if (assist < 0) assist = getenv("GENESIS_BOOT_ASSIST") != NULL;
@@ -2044,7 +2050,7 @@ index bd712d9..2f00907 100644
          return (uint16_t)((g_ram[o] << 8) | g_ram[(uint16_t)(o + 1)]);
      }
      if (a >= 0xC00000u && a < 0xC00010u) {                          /* VDP      */
-@@ -385,6 +469,20 @@ uint16_t gbus_read16(GenesisBus *b, uint32_t a)
+@@ -385,6 +471,20 @@ uint16_t gbus_read16(GenesisBus *b, uint32_t a)
               * driver decompression's back-reference copy (MOVE.B (A4,D4.W),
               * (A5)+) — the S2 silent-audio bug. */
              unsigned off = a & 0x1FFFu;
@@ -2065,7 +2071,7 @@ index bd712d9..2f00907 100644
              return (uint16_t)(((uint16_t)b->z80_ram[off] << 8)
                                | b->z80_ram[(off + 1u) & 0x1FFFu]);
          }
-@@ -398,7 +496,7 @@ uint16_t gbus_read16(GenesisBus *b, uint32_t a)
+@@ -398,7 +498,7 @@ uint16_t gbus_read16(GenesisBus *b, uint32_t a)
          return 0xFFFFu;                          /* bank/PSG region: open bus  */
      }
      if (a >= 0xA10000u && a < 0xA10020u) return io_read(b, a);      /* I/O      */
@@ -2074,7 +2080,7 @@ index bd712d9..2f00907 100644
          snd_trace_busreq("REQ-READack", ack ? 1 : 0); return ack; }  /* [SND-TRACE] */
      if (a == 0xA11200u) return (uint16_t)(b->z80_reset_off ? 0x0100 : 0x0000);
      return 0xFFFFu;
-@@ -437,7 +535,7 @@ uint16_t gbus_peek16(const GenesisBus *b, uint32_t a)
+@@ -437,7 +537,7 @@ uint16_t gbus_peek16(const GenesisBus *b, uint32_t a)
          return 0xFFFFu;
      }
      if (a >= 0xA10000u && a < 0xA10020u) return io_read(b, a);
@@ -2083,7 +2089,7 @@ index bd712d9..2f00907 100644
      if (a == 0xA11200u) return (uint16_t)(b->z80_reset_off ? 0x0100 : 0x0000);
      return 0xFFFFu;
  }
-@@ -487,6 +585,8 @@ void gbus_write16(GenesisBus *b, uint32_t a, uint16_t v)
+@@ -487,6 +587,8 @@ void gbus_write16(GenesisBus *b, uint32_t a, uint16_t v)
          if ((a & 0xFFFFu) < 0x2000u) { unsigned off = a & 0x1FFFu;
              snd_trace_68k_write((uint16_t)off, b->z80_ram[off], (uint8_t)(v >> 8),
                                  b->z80_busreq, b->z80_reset_off);  /* [SND-TRACE] */
@@ -2092,7 +2098,7 @@ index bd712d9..2f00907 100644
              b->z80_ram[off] = (uint8_t)(v >> 8); return; }
          if (a >= 0xA04000u && a <= 0xA04003u) {
              uint8_t port = (uint8_t)(a & 3);
-@@ -496,7 +596,30 @@ void gbus_write16(GenesisBus *b, uint32_t a, uint16_t v)
+@@ -496,7 +598,30 @@ void gbus_write16(GenesisBus *b, uint32_t a, uint16_t v)
          return;
      }
      if (a >= 0xA10000u && a < 0xA10020u) { io_write(b, a, (uint8_t)v); return; }
@@ -2124,7 +2130,7 @@ index bd712d9..2f00907 100644
          snd_trace_busreq("REQ", b->z80_busreq); return; }                /* [SND-TRACE] */
      if (a == 0xA11200u) { int o = b->z80_reset_off; b->z80_reset_off = (v & 0x0100) ? 1 : 0;
          /* Asserting the reset line (1->0) resets the Z80 core: it must restart
-@@ -505,6 +628,13 @@ void gbus_write16(GenesisBus *b, uint32_t a, uint16_t v)
+@@ -505,6 +630,13 @@ void gbus_write16(GenesisBus *b, uint32_t a, uint16_t v)
           * a stale PC after the post-upload reset pulse and ran the driver from
           * garbage — the S2 silent-audio bad-jump. */
          if (o == 1 && b->z80_reset_off == 0) b->z80_reset_pending = 1;
@@ -2138,7 +2144,7 @@ index bd712d9..2f00907 100644
          snd_trace_busreq("RESET_OFF", b->z80_reset_off);  /* [SND-TRACE] */
          return; }
  }
-@@ -539,6 +669,8 @@ void gbus_write8(GenesisBus *b, uint32_t a, uint8_t v)
+@@ -539,6 +671,8 @@ void gbus_write8(GenesisBus *b, uint32_t a, uint8_t v)
          if ((a & 0xFFFFu) < 0x2000u) { unsigned off = a & 0x1FFFu;
              snd_trace_68k_write((uint16_t)off, b->z80_ram[off], v,
                                  b->z80_busreq, b->z80_reset_off);  /* [SND-TRACE] */
@@ -2147,7 +2153,7 @@ index bd712d9..2f00907 100644
              b->z80_ram[off] = v; return; }
          if (a >= 0xA04000u && a <= 0xA04003u) {
              uint8_t port = (uint8_t)(a & 3);
-@@ -573,7 +705,25 @@ void gbus_z80_write(GenesisBus *b, uint16_t addr, uint8_t val)
+@@ -573,7 +707,25 @@ void gbus_z80_write(GenesisBus *b, uint16_t addr, uint8_t val)
  {
      if (addr < 0x4000u) { unsigned off = addr & 0x1FFFu;
          if (g_sndwatch[off]) snd_trace_z80((uint16_t)off, val, 1);  /* [SND-TRACE] */

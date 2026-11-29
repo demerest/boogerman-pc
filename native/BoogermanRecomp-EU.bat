@@ -6,9 +6,10 @@ rem headroom. Without these the boot stalls before the title screen.
 set GENESIS_Z80_NO_BUS_HALT=1
 set GENESIS_WATCHDOG_INSN=400000000
 set GENESIS_WATCHDOG_BUS=100000000
-rem Lockstep 68K/Z80 interleave + concurrent sync + boot sound-init assist:
-rem together these let the boot reach the interactive title (M2/M3).
+rem Lockstep 68K/Z80 interleave + concurrent sync let the boot reach the
+rem interactive title guest-driven (M2/M3).
+rem s123: BOOT_ASSIST retired — the scheduler resolves the sound startup
+rem handshake natively; no stimuli needed (set GENESIS_BOOT_ASSIST=1 to bisect).
 set GENESIS_LOCKSTEP=1
 set GENESIS_Z80_FULL_SYNC=1
-set GENESIS_BOOT_ASSIST=1
 start "" "%~dp0build\Release\BoogermanRecomp_eu.exe" "%~dp0..\Boogerman (E) [!].gen"

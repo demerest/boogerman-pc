@@ -3049,10 +3049,39 @@ verifiable much sooner.
     * METHOD: vendored-license read; user decision via question; full-stream
       store identity (all watched addrs, not just 0286+1A44); pc-gated +
       frame-lower-bounded marker extraction.
+  - **Session 123 (2026-11-29): BOOT_ASSIST RETIRED as default — the s26
+    circular 68K↔Z80 startup handshake is resolved GUEST-DRIVEN by the mature
+    scheduler; no-assist US/EU boot + US route frame-identical to assisted.**
+    * FINDING: no-assist US cold boot is NOT stalled at sound-init (the s22–s31
+      deadlock). With boot lockstep + FULL_SYNC + NO_BUS_HALT + the bus-ack
+      window (s30/s31/s106/s110), the guest Z80 driver acks and the 68K service
+      issues the $0FC2/$0FAD stimuli itself. Boot reaches the mode-4/8 main
+      loop; attract commit 0244=34 @1820, A65=3 @1851 (guest's own 001440 copy),
+      5D4=0F @106, 2BA=1 @2058; 0 true-miss, exit 0.
+    * A/B: s123c (no-assist) vs s123d (assisted) US boot full-store-stream
+      diff=336/6789 but ALL four state markers identical (1820/2058/1851/106);
+      the diffs are a boot-phase offset in the free-running 0286/service
+      counters only, not structural divergence.
+    * EU: s123e no-assist commit @005158 = f2024 exact; 244@1804 / 2BA@2023 /
+      A65@1834; full stream vs s122e1 diff=2/5654 (boot tick only).
+    * ROUTE: s123f no-assist US replay-best exit 0; all 8 markers
+      (1820/2353/2829/2859/10409/10439/12707/12737); sewers mode-24 alive.
+    * ANCHOR re-baseline (no-assist): f100 insns=1194159 chunk_yields=61816
+      v0288=81 v0286=11 (0288/0286 identical to assisted; +306 insns boot-phase).
+    * RETIRE: s69 default BOOT_ASSIST OFF (-BootAssist opt-in bisect;
+      -NoBootAssist kept inert); the 4 launcher bats drop GENESIS_BOOT_ASSIST=1;
+      engine stimuli kept env-gated as a documented backup (glue.c /
+      genesis_bus.c comments marked retired). Submodule local b8c2111 (never
+      pushed); gitlink stays 9907e77f40. TITLE_ASSIST emulations (s59–s62) were
+      already OFF by default since s68.
+    * => Next: M3 audio fidelity + RAM map (items 1–2 below).
+    * METHOD: --snd-dump-frame + z80_ram_dump + SND/MBOX/Z80-INSN rings;
+      full-store-stream Compare-Object; pc-gated + frame-lower-bounded markers.
   Next experiments (anticipated, in order):
-  1. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
-     service tick/acks (2B6 pad history wrap), 054C/0524/0548, Z80 iff1/$0038
-     handler; retire the s59/s60/s61/s62 emulations; audio fidelity.
+  1. M3 audio fidelity: capture WAV (--capture-wav) vs web audio dumps
+     (qualitative then spectral); Z80/YM2612/PSG timing polish. BOOT_ASSIST
+     retired s123; TITLE_ASSIST (s59–s62) already OFF since s68 — delete the
+     dead emulation code once a no-assist full-route regression is green.
   2. M3 RAM map: identify `player_object`/`level_modes` from gameplay-phase RAM diffs.
   3. M4 polish; M5 Linux/Steam Deck build (gcc/ninja/SDL2, gamescope), controller map.
 - **M3 — RE pass.** Establish `[ram_layout]`: game_mode, vint_runcount,
