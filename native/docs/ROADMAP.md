@@ -2729,12 +2729,49 @@ verifiable much sooner.
       sound/Z80 RE.
     * METHOD: e1–e4 + u1–u3 + ur; web s114w; ROM table read + s114d1/d2
       disasm; phase-aligned X/velocity/schedule ledgers; anchor both ways.
+  - **Session 115 (2026-11-29): EU tail census — phase-match extends to
+    0286=0231, then Δ1 decel seed → walk misphase → early-exit; excursion
+    root = interior-label dispatch miss 014AF0@098A30 (sound driver) ⇒
+    framed fallback duplicated physics; upload/CRAM cadence phase-matched;
+    boot-span iteration residual REFUTED under exact costs (both lockstep
+    modes); US anchor 1193853 held. Measurement-only, no adoption.**
+    * TAIL (e1 vs w f2900–4400): X/schedule/upload ledgers Δ0 through
+      0286=0231 (idx≈00B0; two full walk cycles exact); Δ1 decel seed @0232
+      (web 0283 / native 0284) grows to walk misphase by idx00C0 (X 0262 vs
+      02d2 @0252), X pin 01D9 vs web 0320; early-exit 00A0C4 @f3678 (033B).
+      Stream-exhaust 2b4=FFFF @0375 BOTH (native f3793 / web f3825); 5AC0/
+      5ADE @3796; second demo (244=35) starts native @4011 / web @4050 and
+      phase-matches again from its start ⇒ misplay specific to demo-34 tail.
+    * EXCURSION RE-CENSUS: one-off emitted 2752/26FE×5/39EC/3A12 persists
+      under exact costs at f3652 (PRM: f2374); root = [dispatch] interior-
+      label miss $014AF0 inside func $098A30 (sound-driver region) ⇒ framed
+      fallback runs a DUPLICATED physics pass (26FE×5 vs ×4). AFTER the Δ1
+      seed ⇒ aggravator, not seed; tier promotion stays exonerated.
+    * UPLOAD/CRAM: 1a58 pointer cadence + 02B6 idx align by 0286 within ±1
+      web-slip jitter through the tail (b5d4/b6xx, a7xx, cd00, ad96, b0ba
+      waves); palette staging FF23A2 active throughout (2169 stores). No
+      structural upload divergence beyond the misplay.
+    * BOOT SPAN (e2/e3/e4 vs w2/w3): 0286 IDENTICAL at every service
+      milestone under default AND boot-only: round1 0→10; attract 244=34 @
+      0368 (native f1804 / web f1811); 2ba=1/reset @0377 (f2023/f2036). Wall
+      Δ 7→14f = web uncompensated slips. "79-80 vs 83" residual REFUTED
+      under exact costs (PRM-era artifact).
+    * REGRESSION: US f100 insns 1193853 (u1) = s114 baseline; no engine
+      edits ⇒ US route s114ur-identical by construction.
+    * => Next s116: root-cause Δ1 decel seed @0232 (X-writer PC census +
+      physics-order PC-TL f3100–3200); emit interior label 014AF0 (098A30
+      in-function switch) to remove the fallback excursion; then M3 sound/
+      Z80 RE to retire assists.
+    * METHOD: e1–e4 + u1; web w/w2/w3; per-frame-final OBJ-TL ledgers (X
+      double-store pre/post sites); byte-swapped web word comparison;
+      dispatch-miss grep; milestone span tables.
   Next experiments (anticipated, in order):
-  1. EU fidelity tail + boot span (s115): extend the EU default census to
-     0286≥01da and confirm the X tail (web 02E8) and upload/CRAM phase beyond
-     idx176; re-census the f2374-class one-off emitted excursion under exact
-     costs (expect gone or inert); then the 0286 span residual (boot-only
-     79-80 vs web 83) via M3 sound/Z80 RE.
+  1. EU demo-tail misplay root cause (s116): Δ1 decel seed @0286=0232 —
+     per-iteration X-writer PC census (OBJ-TL pc= for 1a32) + physics-order
+     PC-TL around 022F–023E vs web X ledger; then emit interior label
+     014AF0 (func 098A30 in-function switch) to remove the framed-fallback
+     duplicated-physics excursion; re-census tail/early-exit; US route +
+     anchors after any engine edit.
   2. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
      service tick/acks (2B6 pad history wrap), 054C/0524/0548, Z80 iff1/$0038
      handler; retire the s59/s60/s61/s62 emulations; audio fidelity.

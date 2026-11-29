@@ -1484,3 +1484,46 @@ silently filters taps above 0x2212 — set HI≥550A to tap the 54FC span.
 - **RUNS**: e1–e4 + u1–u3 + ur; web s114w (286/1a32/1a44 f1800–3000);
   s114d1/d2 disasm. NEXT s115: EU tail ≥01da + upload/CRAM past idx176 +
   f2374 re-census; then 0286 boot-span residual via M3 sound/Z80 RE.
+  — COMPLETED by s115 (below).
+
+## s115: EU tail census — Δ1 decel seed @0232 ends the phase-match;
+## excursion root = dispatch miss 014AF0@098A30; boot-span residual refuted
+## (2026-11-29)
+- **TAIL LEDGERS** (e1 OBJ-TL per-frame-final vs w web f2900–4400): X and
+  02B6 idx Δ0 through 0286=0231 (idx≈00B0; walk cycles 01e4–0228 exact).
+  Δ1 decel seed @0232 (web 0283 / nat 0284) → +1 through the stop (0253 vs
+  0254) → walk misphase by idx00C0 (nat 0262 vs web 02d2 @0252) → X pin
+  01D9 (web 0320). Early-exit 00A0C4 @f3678 (033B); 2b4=FFFF @0375 BOTH
+  (nat f3793 / web f3825); 5AC0×15+5ADE @3796–3824; 244→35 nat @3796 /
+  web @3827; demo-35 reset nat @4011 / web @4050; demo-35 X phase-matches
+  from start (00a1@0016, 00f0@001e) ⇒ misplay specific to demo-34 tail.
+- **X DOUBLE-STORE**: native 1a32 written twice per iteration at some
+  phases (pre/post sites, e.g. 0277→0270 @023E); web trace sees final only.
+  Compare per-frame FINAL values, not every store.
+- **EXCURSION ROOT**: [dispatch] interior-label miss $014AF0 inside func
+  $098A30 @f3652 (sound-driver region) → framed fallback executes one
+  DUPLICATED physics pass (INSNT 0026FE×5 vs ×4, +2752/39EC/3A12 emitted).
+  Persists under exact costs (PRM had it @f2374). After the Δ1 seed ⇒
+  aggravator of the pin/early-exit, not the seed. Fix direction: emit
+  014AF0 as interior label / in-function switch (M3 sound RE).
+- **UPLOAD/CRAM**: 1a58 pointer waves (b5d4/b6xx @01a8, a7xx @020e, cd00
+  @01fc, ad96 @0256, b0ba @0287…) align by 0286 within ±1 slip jitter;
+  FF23A2 palette staging 2169 stores, bursts through f4398. OBJ-TL is
+  RAM-only (addr<FF0000 filtered) ⇒ VDP ports not watchable; use 1a56/58
+  + 23a2 proxies (GENESIS_OBJ_TL_HI=4000 for 23a2).
+- **BOOT SPAN** (e2/e3 default, e4 boot-only vs w2/w3): 0286 identical at
+  every milestone in BOTH modes: 284=2 round1 @0 (nat f62/web f68), clear
+  @10 (f92/f99); attract 244=34+284=5 @0368 (f1804/f1811); 284=0+a65 @0377
+  (f1834/f1841); 2ba=1 @0377 (f2023/f2036); reset @0 (f2024/f2037). Wall
+  Δ 7→14f = web slips. "boot-only 79-80 vs web 83" REFUTED under exact
+  costs (PRM-era artifact). Web words are LE per word ⇒ byte-swap before
+  comparing to OBJ-TL v=.
+- **REGRESSION**: u1 US f100 insns=1193853 = s114 anchor. No engine edits.
+- **PITFALLS**: PS '-f' precedence vs '+' (byte-swap formula must
+  parenthesize the whole arithmetic); OBJ-TL key = a.Substring(2) not (4);
+  per-frame-final dedup needed for double-store words.
+- **RUNS**: e1 (4400f tail, INSN_TL+PC_TL A0C4/A23E/5AC0/5ADE/45F0,
+  OBJ_TL_HI=4000), e2/e3 (boot 0–1400/1300–2100), e4 (boot-only), u1;
+  web w (2900–4400), w2 (0–1400), w3 (1300–2100). NEXT s116: Δ1 seed
+  root cause (X-writer PC census + physics-order PC-TL f3100–3200); emit
+  014AF0 interior label; re-census tail; then M3 sound/Z80 retire assists.
