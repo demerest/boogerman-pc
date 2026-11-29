@@ -3547,6 +3547,32 @@ verifiable much sooner.
       gitlink stays 9907e77f40. No release repackage yet.
     * => Next: item 2 remainder = public packaging (ROM-less configure,
       package scripts, fresh-clone build proof, public release).
+  - **Session 137 (2026-11-29): item 2 public packaging DONE — public-safe
+    package built + verified; a fresh PUBLIC clone builds and plays without
+    any ROM at build time. Publish decision pending (assets stay local).**
+    * CMake: BOOGERMAN_BUILD_PROFILES option, auto-default ON only when both
+      owned dumps exist at the repo root, else OFF; the profiles foreach is
+      guarded, BoogermanEngine stays unconditional. build-linux.sh: missing
+      dumps = informational (engine-only public build), not an error.
+    * PACKAGE SCRIPTS: package-public.ps1 → build/package-public/
+      boogerman-engine-win64.zip (BoogermanEngine.exe + SDL2.dll + PLAY.txt);
+      package-public-linux.sh → boogerman-engine-linux64.tar.gz
+      (BoogermanEngine + PLAY.txt). bsdtar forward-slash entries; forbidden-
+      artifact gate (.gen/.bin/.wav/captures/.input/Recomp_). PLAY.txt from
+      engine/PLAY-public.txt: own-ROM browser flow, skip-launcher, rebind,
+      settings, Deck gamescope, PolyForm Noncommercial note.
+    * VERIFIED: fresh clone of git@github.com:demerest/boogerman-pc @81e6c35
+      + submodule update --init --recursive (gitlinks 9907e77f40 / 6f705f2)
+      + carried diffs apply clean (fresh clone is LF); configure lists ONLY
+      BoogermanEngine (no dumps present); Win MSVC + WSL gcc builds succeed;
+      clone-built engine f100 census 1194153/61816/81/11 EXACT on BOTH
+      platforms with the owned ROM loaded at runtime from OUTSIDE the clone
+      (the public play model). Extracted zip exe and tarball binary: same
+      census EXACT. Package entries contain no ROM-derived artifacts.
+    * Private v0.1.2 (hybrid profiles) remains the current published release;
+      the public-safe assets are NOT uploaded yet — public exposure is
+      irreversible, publish is a user decision (Next item 2 tail).
+    * => Next: publish decision, then item 3 M4/M6 polish.
   Next experiments (anticipated, in order):
   1. CLOSED s134: USER Deck + PC re-test confirms the EU audio interruptions
      are gone (v0.1.2 = s133 region-aware wall-frame drain). EU visual/
@@ -3563,19 +3589,14 @@ verifiable much sooner.
      FF0288), EU chip-clock pitch ~1% high, s125 FM attack curve. Optional
      future fidelity: exact V-int movem-range model; EU envelope cosim (s124
      pipeline needs an EU commit anchor).
-  2. Public-safe playable package (s131 plan): engine-only interpreter
-     build DONE s135; GUI launcher DONE s136 (clean-room SDL UI: own-ROM
-     browser/validation, controller rebind, settings, skip-launcher;
-     no-env double-click boot; Win+Linux verified incl. full route).
-     REMAINING: public packaging — CMake profiles still configure
-     unconditionally and need the owned dumps at configure time, so a fresh
-     public clone cannot build yet: make profiles opt-in
-     (BOOGERMAN_BUILD_PROFILES, auto-off when ROMs absent) in CMakeLists +
-     build-linux.sh; package-public scripts (win64 zip + linux64 tarball:
-     BoogermanEngine + SDL2.dll + own-ROM README, no ROM-derived code);
-     prove a fresh public clone configures/builds/runs the engine without
-     dumps; then publish the public-safe release (engine + launcher only;
-     user ROM stays local). ≈ 1 session.
+  2. Public-safe playable package (s131 plan): DONE s135 (engine-only) +
+     s136 (GUI launcher) + s137 (packaging + fresh-public-clone proof,
+     Win+Linux; packaged artifacts frame-exact). TAIL = publish decision:
+     assets ready at native/build/package-public/ (boogerman-engine-win64.zip
+     + boogerman-engine-linux64.tar.gz, engine + launcher + PLAY.txt only).
+     Publishing to the PUBLIC repo is irreversible exposure — user decision;
+     optional pre-step: Deck re-test of the engine-only build (gamescope).
+     Private v0.1.2 stays current for the hybrid profiles meanwhile.
   3. M4/M6 polish: widescreen injection, 60 fps presentation, internal-res
      redraws — each behind a fidelity guarantee (options off ⇒ byte-identical
      output).
@@ -3590,7 +3611,7 @@ verifiable much sooner.
   reference README; AppImage or static-SDL tarball; gamescope fullscreen),
   Windows release build, controller mapping, save states. GUI launcher (own
   ROM inclusion, controller mapping, settings) + engine-only public-safe
-  build planned s131 (Next item 2).
+  build DONE s135/s136/s137 (Next item 2; publish decision pending).
 - **M6 — enhancements (optional).** Widescreen injection sites, 60 fps
   presentation with unchanged simulation, internal-res redraws — each behind
   a fidelity guarantee (options off ⇒ byte-identical output).
