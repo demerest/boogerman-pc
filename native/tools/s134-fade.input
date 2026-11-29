@@ -1,0 +1,4 @@
+# s134: late-title fade convergence shot (0288 >= 0x760).
+WAIT_RAM16_GE 0xFF0288 0x0760
+SCREENSHOT S:\home\dev\boogerman-pc\native\captures-us\s134p\shot0760.png
+EXIT

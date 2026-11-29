@@ -1,0 +1,8 @@
+# s134: EU attract background-art bisect. No pad input; VDP dumps at the
+# title-commit window and late attract + late screenshot (same window s132).
+WAIT 2100
+DUMP_VDP S:\home\dev\boogerman-pc\native\captures-us\s134e\vdp2100.txt
+WAIT 499
+DUMP_VDP S:\home\dev\boogerman-pc\native\captures-us\s134e\vdp2599.txt
+SCREENSHOT S:\home\dev\boogerman-pc\native\captures-us\s134e\shot2599.png
+EXIT

@@ -1,0 +1,10 @@
+# s134: phase-matched (0288 V-int count) native EU shots vs web ?stop.
+# GE: 0288 can skip a value on double-V-int frames (equality missed 0x960).
+WAIT_RAM16_GE 0xFF0288 0x0300
+SCREENSHOT S:\home\dev\boogerman-pc\native\captures-us\s134p\shot0300.png
+WAIT_RAM16_GE 0xFF0288 0x0700
+SCREENSHOT S:\home\dev\boogerman-pc\native\captures-us\s134p\shot0700.png
+WAIT_RAM16_GE 0xFF0288 0x0960
+SCREENSHOT S:\home\dev\boogerman-pc\native\captures-us\s134p\shot0960.png
+DUMP_VDP S:\home\dev\boogerman-pc\native\captures-us\s134p\vdp0960.txt
+EXIT

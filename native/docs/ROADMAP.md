@@ -3402,22 +3402,74 @@ verifiable much sooner.
     * Carried diff regenerated; submodule local 5eb9ffa (never pushed);
       gitlink stays 9907e77f40. Repackage v0.1.2 for Deck audio re-test.
     * => Next: item 1b attract background art (cosmetic); item 2 package.
+  - **Session 134 (2026-11-29): USER confirms EU audio fix (v0.1.2, PC + Deck)
+    — item 1 CLOSED. Item 1b attract "black background" RESOLVED AS MEASUREMENT
+    ARTIFACT: the art chain DOES run (tier-3 capsule owns the EU main loop from
+    f62); phase-matched shots show the same art. Residuals = fade band +
+    attract-selector phase + 0288 title-idle freeze. Anchors + full US route
+    re-verified EXACT Win + Linux.**
+    * USER: "Tested and confirming EU audio issue gone." ⇒ s133 region-aware
+      drain validated end-to-end. No behavior change this session ⇒ v0.1.2
+      remains the current release (no repackage).
+    * TRACE TRUTH: s132 INSN_TL/CALLT watches showed the art chain (000AD2 →
+      0017DA → 001816 → 001FE8 → 00203C) never executing, while OBJ-TL showed
+      real-PC writes (001810/000AD4/00079E). Root: from f62 the EU main loop
+      runs INSIDE the tier-3 framed interp capsule — the boot coroutine yield
+      (31E0) skip-return re-dispatches the popped return 00077A, an interior
+      label of func_0006DA; genesis_log_dispatch_miss runs the floor capsule
+      there and the capsule never returns (the main loop is infinite). The
+      capsule loop updates g_cpu.PC per instruction but calls NEITHER watch
+      hook ⇒ CALLT/INSNT blind, OBJ-TL real. Thereafter ~1 hybrid call/frame
+      to the same interior PC = silent no-op (1 raw miss total, 0 true-miss).
+      Absence of CALLT/INSNT at a PC does NOT prove non-execution. Extended
+      s_watch + INSNT with the s134 transition/art PCs (env-gated, inert
+      default) to get backend-agnostic execution truth.
+    * ART PRESENT: late-attract native shot (f2599) shows the same pipes /
+      platforms / HUD as web; 40x28 luminance-block diff = constant column
+      offsets = camera phase (the s122 accepted attract residual), NOT missing
+      art. The art-load chain executes every frame via the capsule.
+    * PHASE ARTIFACT: the s132 "background black" observation was frame/phase
+      mismatch. Phase-matched title shots (native WAIT_RAM16_GE 0288 vs web
+      ?stop) show identical screen content; the background differs by one
+      luminance band = fade phase. AND 0288 is NOT a valid cross-title phase
+      axis: native 0288 stalls above ~0x700 at title idle because glue.c's
+      V-int register-save emulation restores a stack-relative 256-byte window
+      (STK-256..STK-1) which covers FF0288 with the shallow title-idle stack,
+      rolling back the 4E14 bump each V-int; web's true movem range excludes
+      it. WAIT_RAM16 is equality (missed values); probes use WAIT_RAM16_GE.
+    * DECISION: no code fix — residuals are the cosmetic timing class (s122
+      user decision: keep clean-room nominal; web = phase-matched oracle).
+      Exact V-int movem-range modeling = future fidelity item only if it ever
+      affects gameplay (it does not: user-verified PC + Deck).
+    * REGRESSION: US f100 census EXACT 1194159/61816/81/11 (Win s134w + Linux
+      s134lw); EU f2024 @005158 EXACT (Win s134e3 + Linux s134le); full US
+      route 8 markers EXACT (Win s134r + Linux s134lr: 1820/2353/2829/2859/
+      10409/10439/12707/12737). Linux parity runs need capture-mode flags for
+      turbo (realtime + OBJ-TL on the /mnt/s 9P mount ≈ 13 fps), a bounded
+      GENESIS_OBJ_TL_ADDRS list (full-range tap exhausts the 600k line cap in
+      boot), and logs on /tmp.
+    * TOOLING: tools/s134-eu.input, s134-phase.input, s134-fade.input,
+      s134-viddiff.ps1 (native 320x224 PNG vs web ram-shot VID luminance diff,
+      same 40x28 blocks/thresholds as the harness).
+    * Carried diff regenerated (reverse_debug.c s134 watch block); submodule
+      local 4682c25 (never pushed); gitlink stays 9907e77f40.
+    * => Next: item 2 public-safe package (engine-only + GUI launcher).
   Next experiments (anticipated, in order):
-  1. M5 continued: USER Deck re-test s133 — EU visual/playability VERIFIED
-     (Level 1 → sewers → Level 1 → Level 2); EU audio interruptions root-caused
-     (fixed-NTSC drain under PAL) + FIXED s133 (region-aware wall-frame drain).
-     Linux VERIFIED s128/s132/s133 (WSL) incl. full-route parity; s129 Deck
+  1. CLOSED s134: USER Deck + PC re-test confirms the EU audio interruptions
+     are gone (v0.1.2 = s133 region-aware wall-frame drain). EU visual/
+     playability verified s133 (Level 1 → sewers → Level 1 → Level 2). Linux
+     VERIFIED s128/s132/s133/s134 (WSL) incl. full-route parity; s129 Deck
      PREBUILT tarball; s130 releases PRIVATE (demerest/boogerman-pc-releases).
-     Repackage v0.1.2 with the EU audio fix for Deck audio re-test. Fallback
-     on-device build-linux.sh. M3 closed s126; audio s124/s125 + s133 EU
-     delivery closed (EU pitch-domain + FM attack residual documented).
-  1b. EU attract background-plane art (s132, cosmetic only — USER confirms
-     gameplay visuals correct): boot-intro decompress 001FE8/00203C not run
-     natively ⇒ black attract background vs web; trace with the s132 INSN_TL
-     PCs + phase-matched web ram-shot VID map; likely another missed function
-     entry / interior label in the art-load chain (000AD2/0017DA/001816).
-     Optional: EU envelope cosim (s124 pipeline needs an EU commit anchor)
-     and PAL chip-clock pitch domain (~1%).
+     Fallback on-device build-linux.sh. M3 closed s126; audio s124/s125 +
+     s133 EU delivery closed.
+  1b. CLOSED s134 as measurement artifact: the attract background art IS
+     uploaded natively (art chain runs via the tier-3 capsule; phase-matched
+     shots match web content). Remaining cosmetic residuals folded into the
+     s122 attract-phase class: attract-selector phase offset, title fade-band
+     offset, native 0288 title-idle freeze (V-int save/restore window covers
+     FF0288), EU chip-clock pitch ~1% high, s125 FM attack curve. Optional
+     future fidelity: exact V-int movem-range model; EU envelope cosim (s124
+     pipeline needs an EU commit anchor).
   2. Public-safe playable package (s131 plan): engine-only interpreter
      build (s130) + GUI launcher — ROM inclusion/validation, controller
      mapping, settings via the in-engine SDL runtime UI (Deck-friendly);

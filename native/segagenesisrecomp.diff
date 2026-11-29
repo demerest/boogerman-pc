@@ -1785,7 +1785,7 @@ index 3e146ce..2306f92 100644
  
  /* ---- sections ---------------------------------------------------------------- */
 diff --git a/runner/reverse_debug.c b/runner/reverse_debug.c
-index ccb0f9c..b45cf2c 100644
+index ccb0f9c..14f5993 100644
 --- a/runner/reverse_debug.c
 +++ b/runner/reverse_debug.c
 @@ -20,6 +20,7 @@
@@ -1832,7 +1832,7 @@ index ccb0f9c..b45cf2c 100644
  static struct {
      int      step_mode;
      /* For STEP_OVER: snapshot of the 68K call-stack depth at the moment
-@@ -386,6 +416,115 @@ static void rdb_insn_refresh_pending(void)
+@@ -386,6 +416,125 @@ static void rdb_insn_refresh_pending(void)
      g_rdb_insn_pending = s_tier4.step_insn || s_tier4.break_count > 0;
  }
  
@@ -1863,6 +1863,12 @@ index ccb0f9c..b45cf2c 100644
 +    /* s56: EU main-loop mode-8 chain callees (park hunt before 5968). */
 +    0x00285Au, 0x005906u, 0x004882u, 0x0015C4u, 0x000C66u, 0x000C90u,
 +    0x000964u, 0x006A36u,
++    /* s134: EU main-loop transition chain + attract art-load chain. CALLT
++     * fires on native block entries AND every interp step, so this list
++     * gives backend-agnostic execution truth for the black-background bisect. */
++    0x000762u, 0x00076Eu, 0x000776u, 0x00077Au, 0x000782u, 0x000786u,
++    0x00078Eu, 0x000AD2u, 0x000BDEu, 0x0017DAu, 0x001810u, 0x001816u,
++    0x001FE8u, 0x001FF8u,
 +};
 +int g_rdb_insn_watch_on = -1;
 +static unsigned long s_insn_watch_n;
@@ -1891,6 +1897,10 @@ index ccb0f9c..b45cf2c 100644
 +    case 0x00033Au: case 0x000340u: case 0x00034Au: case 0x000350u:
 +    case 0x00035Eu: case 0x000360u: case 0x00036Au: case 0x0006C8u:
 +    case 0x000BDEu: case 0x001816u: case 0x001FE8u: case 0x00203Cu:
++    /* s134: transition chain + art chain, emitted-side attribution. */
++    case 0x000762u: case 0x00076Eu: case 0x000776u: case 0x00077Au:
++    case 0x000782u: case 0x000786u: case 0x00078Eu: case 0x000AD2u:
++    case 0x0017DAu: case 0x001810u: case 0x001FF8u:
 +        break;
 +    default:
 +        return;
