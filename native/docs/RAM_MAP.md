@@ -1411,4 +1411,35 @@ silently filters taps above 0x2212 — set HI≥550A to tap the 54FC span.
   1303668; EU 1700822 vs 1796132) and BREAK US route (s112ur all markers
   missing, fallback_hits 109). US default route remains s111ur-identical.
 - **RUNS**: e1/e2/e4/e5/e6 + u1/ur; charge-site + wait traces; slip census.
-  NEXT s113: phase-matched upload-burst comparison + demo per-tick fidelity.
+  — COMPLETED by s113 (below): phase-match proven; residual is downstream of
+  the demo misplay, not raster pacing.
+
+## s113: phase-match PROVEN; per-tick gap = resume-vs-physics ALTERNATION +
+## hybrid tier excursion; force-interp uniform test BLOCKED (2026-11-29)
+- **PHASE-MATCH**: every 02B6 demo-schedule index occurs at the SAME 0286
+  value native vs web (ledger e1 vs s111w/s113w); wall-frame delta 11→24 =
+  boot jitter 11 + web's 14 uncompensated slip frames. Wave-1 art-upload
+  freeze aligned: native f1834–2026 vs web f1841–2037; 0286 reset @005158 both
+  (native 2026, web 2037).
+- **UPLOAD STRUCTURE**: native art load straddles the demo commit — post-reset
+  wave idx01–25 (~15k words f2027–2099, no slips); web completes pre-reset.
+  Web slip windows idx3C–176 = later demo work native never reaches: native
+  player X Δ1 from idx10, v44 0800 vs web 0600 at idx3C, early-exit teardown
+  00A0C4 @2441 / 00A23E @2656, X pin 02D9 ⇒ no post-idx3C uploads/CRAM.
+- **PER-TICK GAP**: native player-coroutine resume alternates phase per
+  iteration (accel→physics / physics→accel); web fixed accel→integrate.
+  PC-TL ctx census: ALL object work main-loop (ctx=1); handler 004DF0/4E00/
+  4E14 emitted, 774 entries post-reset, zero object work in handler. One-off
+  EMITTED excursion f2374 (002752/0026FE/0039EC/003A12) inside interp attract
+  ⇒ hybrid tier boundary reorders work. 0284 service sequence MATCHES web
+  (1811/1841/1847/1954/1969/2037/2066 vs native 1804/1834/1840/1946/1961/
+  2026/2054) and player countdown ~0 both ⇒ both hypotheses refuted.
+- **BLOCKED**: GENESIS_FORCE_INTERP=1 (e5) stalls boot (v0286=0, v0288=48
+  @2800, 64.8M insns) ⇒ uniform-tier attract comparison needs post-boot-gated
+  forcing or tier-promotion fix ⇒ s114.
+- **PROBES (default OFF)**: GENESIS_PC_TL(+_MAX) interp exec-PC trace
+  (m68k_interp.c pc_tl_note, glue_pc_tl_context bit0 interleave/bit1 service);
+  INSN_TL list += 4DF0/4E00/4E14/4970/2752/931C/3410/26FE (reverse_debug.c).
+- **REGRESSION**: US f100 insns 1303668 unchanged (u1); default env untouched.
+- **RUNS**: e1–e5 + u1; web s113w (1a58 cadence), s113w2 (288 parity ledger),
+  s113w3 (284/1a5a). NEXT s114: pass-count census per phase + gated interp.

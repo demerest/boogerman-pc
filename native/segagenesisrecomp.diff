@@ -53,7 +53,7 @@ index 2503230..4ef0ae4 100644
          handle_frame_info(id);
      } else if (strcmp(cmd, "frame_range") == 0) {
 diff --git a/runner/glue.c b/runner/glue.c
-index 4eee55c..3b1b1fb 100644
+index 4eee55c..a1c4cfd 100644
 --- a/runner/glue.c
 +++ b/runner/glue.c
 @@ -214,6 +214,7 @@ static uint32_t g_rdb_current_func = 0;
@@ -804,7 +804,22 @@ index 4eee55c..3b1b1fb 100644
      /* Bump once for the whole 32-bit op — both halves at same cycle.
       * Critical for VDP control port: the VDP latches a 32-bit command
       * from two consecutive 16-bit writes. If VDP sync runs between
-@@ -2913,3 +3479,29 @@ int glue_rb_fiber_stack_range(uintptr_t *lo, uintptr_t *top)
+@@ -2164,6 +2730,14 @@ uint32_t glue_peek32(uint32_t addr)
+            (uint32_t)gbus_peek16(&g_machine.bus, (addr + 2u) & 0xFFFFFFu);
+ }
+ 
++/* s113 probe: execution context for GENESIS_PC_TL (bit0 = interleave active,
++ * bit1 = inside V-blank service). Read-only; the interpreter floor prints it
++ * per traced PC so handler-path vs main-loop-path work can be told apart. */
++int glue_pc_tl_context(void)
++{
++    return (s_in_vblank_service ? 2 : 0) | (s_interleave_active ? 1 : 0);
++}
++
+ static int host_is_z80_ram(uint32_t addr)
+ {
+     return addr >= 0xA00000u && addr < 0xA10000u && (addr & 0xFFFFu) < 0x2000u;
+@@ -2913,3 +3487,29 @@ int glue_rb_fiber_stack_range(uintptr_t *lo, uintptr_t *top)
  {
      return s_game_fiber ? fiber_stack_range(s_game_fiber, lo, top) : -1;
  }
@@ -986,7 +1001,7 @@ index b1dc3fe..7f0f4d5 100644
 +/* Cancel auto-play and release all scripted holds (human takeover). */
 +void    input_script_abort(void);
 diff --git a/runner/m68k_interp.c b/runner/m68k_interp.c
-index 1290d52..cee2d17 100644
+index 1290d52..bdb38ca 100644
 --- a/runner/m68k_interp.c
 +++ b/runner/m68k_interp.c
 @@ -14,6 +14,7 @@
@@ -997,7 +1012,50 @@ index 1290d52..cee2d17 100644
  #include "rom_parser.h"     /* GenesisRom, rom_read* (decoder's fetch source)    */
  #ifdef GENESIS_COSIM
  #include "game_cycles.h"    /* game_insn_cost — clown-measured baked costs        */
-@@ -691,6 +692,39 @@ static M68kiStatus exec_one(const M68KInstr *ins, uint32_t *next_pc) {
+@@ -660,7 +661,42 @@ long m68k_interp_cov_dump(FILE *f) {
+     return n;
+ }
+ 
++/* s113 probe: GENESIS_PC_TL=<hex,hex,...> traces execution of the listed PCs
++ * in the interpreter floor (attract/demo code is interp-only). Default off. */
++static void pc_tl_note(uint32_t pc)
++{
++    static int on = -1;
++    static uint32_t list[16];
++    static int nlist = 0;
++    static long left = 0;
++    if (on < 0) {
++        const char *e = getenv("GENESIS_PC_TL");
++        on = (e && *e) ? 1 : 0;
++        if (on) {
++            const char *m = getenv("GENESIS_PC_TL_MAX");
++            left = m ? atol(m) : 200000;
++            char buf[256];
++            strncpy(buf, e, sizeof buf - 1);
++            buf[sizeof buf - 1] = 0;
++            for (char *tok = strtok(buf, ","); tok && nlist < 16; tok = strtok(NULL, ","))
++                list[nlist++] = (uint32_t)strtoul(tok, NULL, 16);
++        }
++    }
++    if (!on || left <= 0) return;
++    for (int i = 0; i < nlist; i++) {
++        if (list[i] == pc) {
++            extern uint64_t g_frame_count;
++            extern int glue_pc_tl_context(void);
++            left--;
++            fprintf(stderr, "[PC-TL] f=%lu pc=%06X ctx=%d\n",
++                    (unsigned long)g_frame_count, (unsigned)pc, glue_pc_tl_context());
++            break;
++        }
++    }
++}
++
+ static M68kiStatus exec_one(const M68KInstr *ins, uint32_t *next_pc) {
++    pc_tl_note(ins->addr);
+     cov_mark(ins->addr);   /* every interpreted instruction, all entry paths */
+     ExtR er; er_init(&er, ins);
+     uint32_t fall = ins->addr + ins->byte_length;
+@@ -691,6 +727,39 @@ static M68kiStatus exec_one(const M68KInstr *ins, uint32_t *next_pc) {
          flags_logic(g_cpu.D[ins->reg], M68K_SIZE_L);
          return M68KI_OK;
  
@@ -1037,7 +1095,7 @@ index 1290d52..cee2d17 100644
      case MN_LEA:
          g_cpu.A[ins->reg] = addr_ea(ins, ins->src_ea, &er);
          return M68KI_OK;
-@@ -1294,6 +1328,42 @@ static int interp_estimate_cycles(const M68KInstr *instr) {
+@@ -1294,6 +1363,42 @@ static int interp_estimate_cycles(const M68KInstr *instr) {
      }
  }
  
@@ -1080,7 +1138,7 @@ index 1290d52..cee2d17 100644
  /* The emit_cycle_accounting() tail, executed after one interpreted instruction. */
  static void interp_account_cycles(const M68KInstr *ins) {
      int cyc = -1;
-@@ -1301,12 +1371,24 @@ static void interp_account_cycles(const M68KInstr *ins) {
+@@ -1301,12 +1406,24 @@ static void interp_account_cycles(const M68KInstr *ins) {
      /* Charge the SAME clown-measured cost the recompiled code was stamped with,
       * so g_audio_cycle_counter converges with the recomp instead of drifting on
       * a PRM estimate. Falls back to the estimate for addresses not in the table
@@ -1107,7 +1165,7 @@ index 1290d52..cee2d17 100644
      g_native_insn_count++;
      g_cycle_accumulator   += (uint32_t)cyc;
      g_audio_cycle_counter += (uint32_t)cyc;
-@@ -1326,6 +1408,7 @@ static void interp_account_cycles(const M68KInstr *ins) {
+@@ -1326,6 +1443,7 @@ static void interp_account_cycles(const M68KInstr *ins) {
  /* Execute one instruction at g_cpu.PC; advance g_cpu.PC. */
  M68kiStatus m68k_interp_step(void) {
      uint32_t pc = g_cpu.PC & 0xFFFFFFu;
@@ -1115,7 +1173,7 @@ index 1290d52..cee2d17 100644
      if (!pc_fetchable(pc)) { g_m68ki_bad_pc = pc; return M68KI_HALT_BADADDR; }
      if (interp_game_hook(pc)) { g_cpu.PC = pop32_rts() & 0xFFFFFFu; return M68KI_OK; }
  
-@@ -1343,6 +1426,12 @@ M68kiStatus m68k_interp_step(void) {
+@@ -1343,6 +1461,12 @@ M68kiStatus m68k_interp_step(void) {
          return M68KI_HALT_UNIMPL;
      }
      g_cpu.PC = next & 0xFFFFFFu;
@@ -1406,7 +1464,7 @@ index 3e146ce..2306f92 100644
  
  /* ---- sections ---------------------------------------------------------------- */
 diff --git a/runner/reverse_debug.c b/runner/reverse_debug.c
-index ccb0f9c..476cde0 100644
+index ccb0f9c..4bf4fb1 100644
 --- a/runner/reverse_debug.c
 +++ b/runner/reverse_debug.c
 @@ -20,6 +20,7 @@
@@ -1453,7 +1511,7 @@ index ccb0f9c..476cde0 100644
  static struct {
      int      step_mode;
      /* For STEP_OVER: snapshot of the 68K call-stack depth at the moment
-@@ -386,6 +416,107 @@ static void rdb_insn_refresh_pending(void)
+@@ -386,6 +416,111 @@ static void rdb_insn_refresh_pending(void)
      g_rdb_insn_pending = s_tier4.step_insn || s_tier4.break_count > 0;
  }
  
@@ -1502,6 +1560,10 @@ index ccb0f9c..476cde0 100644
 +    /* s104: player coroutine drivers / dispatch-resume + physics halves. */
 +    case 0x0031B2u: case 0x0039ECu: case 0x0031D8u: case 0x003A12u:
 +    case 0x0027FEu: case 0x00285Au:
++    /* s113: V-int handler entry/clear + scheduler/physics/velocity PCs, so
++     * emitted-side executions pair with the interp-floor GENESIS_PC_TL. */
++    case 0x004DF0u: case 0x004E00u: case 0x004E14u: case 0x004970u:
++    case 0x002752u: case 0x00931Cu: case 0x003410u: case 0x0026FEu:
 +    case 0x005980u: case 0x00598Au: case 0x005996u: case 0x0059A0u:
 +    case 0x0059A2u: case 0x0059AAu: case 0x0059D2u:
 +        break;

@@ -2650,13 +2650,52 @@ verifiable much sooner.
       demo-playback phase (s100 per-tick fidelity gap), not raster pacing alone.
     * METHOD: e1/e2/e4/e5/e6 + u1/ur; charge-site + wait traces; slip census;
       boot-insn anchors; route markers.
+  - **Session 113 (2026-11-29): phase-match PROVEN (demo schedule idx identical
+    in 0286; wall delta = boot jitter + web slips); per-tick gap refined to a
+    resume-vs-physics phase ALTERNATION + hybrid tier excursion; uniform-tier
+    test BLOCKED (force-interp stalls boot); no adoption.**
+    * PHASE-MATCH (s113e1 vs s111w/s113w): every 02B6 demo-schedule index lands
+      at the SAME 0286 value on both sides; wall-frame delta grows 11→24 =
+      boot jitter 11 + web's 14 uncompensated slip frames. Wave-1 art-upload
+      freeze phase-matched (native f1834–2026 vs web f1841–2037; 0286 reset
+      @005158 both).
+    * UPLOAD STRUCTURE: native art load STRADDLES the demo commit (post-reset
+      wave idx01–25, ~15k words f2027–2099, no slips); web completes it
+      pre-reset, and web's slip windows (idx3C–176) are later demo work native
+      NEVER reaches: native demo player diverges (X Δ1 from idx10; v44 0800 vs
+      web 0600 at idx3C), takes the early-exit teardown (00A0C4 @2441, 00A23E
+      @2656) and pins X=02D9 ⇒ no post-idx3C uploads/CRAM ⇒ the s111
+      slip-structure residual is downstream of the misplay, not raster pacing.
+    * PER-TICK GAP FINEST FORM (s113e2/e4, PC-TL + INSN_TL): native
+      player-coroutine resume ALTERNATES phase per iteration (accel→physics,
+      then physics→accel); web is fixed accel→integrate. All native object
+      work ctx=1 (main loop); handler 004DF0/4E00/4E14 emitted (774 entries
+      post-reset) with ZERO object work inside handler. One-off EMITTED
+      excursion f2374 (002752/0026FE/0039EC/003A12 emitted inside otherwise
+      interp attract) ⇒ hybrid tier boundary reorders work. 0284 service bits
+      MATCH web (same sequence modulo jitter) and player countdown ~0 both ⇒
+      service-bit and countdown hypotheses REFUTED.
+    * UNIFORM-TIER TEST BLOCKED: GENESIS_FORCE_INTERP=1 (s113e5) never leaves
+      boot (v0286=0, v0288=48 @2800, 64.8M insns spin) ⇒ uniform-interp attract
+      comparison needs post-boot-gated forcing or a tier-promotion fix (s114).
+    * PROBES SHIPPED (default OFF): GENESIS_PC_TL(+_MAX) interp exec-PC trace
+      (m68k_interp.c pc_tl_note) + glue_pc_tl_context(); INSN_TL watch list
+      extended with 4DF0/4E00/4E14/4970/2752/931C/3410/26FE (reverse_debug.c).
+    * REGRESSION: US f100 boot insns 1303668 = s111u2/s112 baseline (s113u1);
+      default env untouched ⇒ US route s111ur-identical by construction.
+    * => Next s114: census scheduler/driver pass counts per V-int phase on both
+      sides; gate FORCE_INTERP post-boot (or fix tier promotion) to remove the
+      resume-phase alternation; re-verify EU idx3C ledger + early-exit + upload
+      phase, then US route + boot anchors.
+    * METHOD: e1–e5 + u1; web s113w/w2/w3; phase-aligned ledgers (0286/0288);
+      two-tier PC census; 0284/countdown refutations.
   Next experiments (anticipated, in order):
-  1. EU fidelity (s113): phase-match the cutscene upload bursts (native f2000s
-     vs web slip windows 2154+) by 0286 iteration index, and close the demo
-     per-tick playback fidelity gap (s100) that shifts/spreads native uploads;
-     the s112 raster-debt knobs stay default-off measured tools. Then re-verify
-     US route + boot anchors; then the 0286 span residual (boot-only 79-80 vs
-     web 83) via M3 sound/Z80 RE.
+  1. EU fidelity (s114): remove the demo resume-vs-physics phase alternation
+     (s113): census 004970/0031B2/0039EC pass counts per V-int phase native vs
+     web, gate GENESIS_FORCE_INTERP post-boot or fix the hybrid tier-promotion
+     reorder (one-off emitted excursion f2374); re-verify EU idx3C velocity /
+     early-exit / upload phase against web, then US route + boot anchors; then
+     the 0286 span residual (boot-only 79-80 vs web 83) via M3 sound/Z80 RE.
   2. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
      service tick/acks (2B6 pad history wrap), 054C/0524/0548, Z80 iff1/$0038
      handler; retire the s59/s60/s61/s62 emulations; audio fidelity.
