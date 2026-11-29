@@ -3569,10 +3569,12 @@ verifiable much sooner.
       platforms with the owned ROM loaded at runtime from OUTSIDE the clone
       (the public play model). Extracted zip exe and tarball binary: same
       census EXACT. Package entries contain no ROM-derived artifacts.
-    * Private v0.1.2 (hybrid profiles) remains the current published release;
-      the public-safe assets are NOT uploaded yet — public exposure is
-      irreversible, publish is a user decision (Next item 2 tail).
-    * => Next: publish decision, then item 3 M4/M6 polish.
+    * PUBLISHED (user decision, this session): public release v0.2.0 on
+      demerest/boogerman-pc — github.com/demerest/boogerman-pc/releases/tag/
+      v0.2.0 — assets boogerman-engine-win64.zip (1,079,522 B) +
+      boogerman-engine-linux64.tar.gz (310,522 B), verified uploaded.
+      Private v0.1.2 remains current for the ROM-derived hybrid profiles.
+    * => Next: item 3 M4/M6 polish.
   Next experiments (anticipated, in order):
   1. CLOSED s134: USER Deck + PC re-test confirms the EU audio interruptions
      are gone (v0.1.2 = s133 region-aware wall-frame drain). EU visual/
@@ -3589,14 +3591,12 @@ verifiable much sooner.
      FF0288), EU chip-clock pitch ~1% high, s125 FM attack curve. Optional
      future fidelity: exact V-int movem-range model; EU envelope cosim (s124
      pipeline needs an EU commit anchor).
-  2. Public-safe playable package (s131 plan): DONE s135 (engine-only) +
-     s136 (GUI launcher) + s137 (packaging + fresh-public-clone proof,
-     Win+Linux; packaged artifacts frame-exact). TAIL = publish decision:
-     assets ready at native/build/package-public/ (boogerman-engine-win64.zip
-     + boogerman-engine-linux64.tar.gz, engine + launcher + PLAY.txt only).
-     Publishing to the PUBLIC repo is irreversible exposure — user decision;
-     optional pre-step: Deck re-test of the engine-only build (gamescope).
-     Private v0.1.2 stays current for the hybrid profiles meanwhile.
+  2. CLOSED s137: public-safe playable package PUBLISHED as public release
+     v0.2.0 (engine + launcher + PLAY.txt only; fresh-public-clone build
+     proof Win+Linux; packaged artifacts frame-exact; user-approved upload).
+     Private v0.1.2 stays current for the ROM-derived hybrid profiles.
+     Optional follow-up: user Deck play-test of the engine tarball (same
+     verified runner/SDL stack as the s129 Deck-prebuilt path).
   3. M4/M6 polish: widescreen injection, 60 fps presentation, internal-res
      redraws — each behind a fidelity guarantee (options off ⇒ byte-identical
      output).
@@ -3611,7 +3611,7 @@ verifiable much sooner.
   reference README; AppImage or static-SDL tarball; gamescope fullscreen),
   Windows release build, controller mapping, save states. GUI launcher (own
   ROM inclusion, controller mapping, settings) + engine-only public-safe
-  build DONE s135/s136/s137 (Next item 2; publish decision pending).
+  build DONE s135/s136/s137 (Next item 2 CLOSED; public release v0.2.0).
 - **M6 — enhancements (optional).** Widescreen injection sites, 60 fps
   presentation with unchanged simulation, internal-res redraws — each behind
   a fidelity guarantee (options off ⇒ byte-identical output).
