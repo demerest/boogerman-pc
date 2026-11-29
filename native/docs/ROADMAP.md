@@ -3495,6 +3495,58 @@ verifiable much sooner.
       gitlink stays 9907e77f40. No release repackage (profiles unchanged;
       engine binary not yet packaged — launcher + packaging remain).
     * => Next: item 2 remainder = GUI launcher + public packaging.
+  - **Session 136 (2026-11-29): item 2 GUI launcher DONE — clean-room SDL2
+    launcher UI in the engine-only build, VERIFIED Win + Linux; engine now
+    boots double-click with NO env setup.**
+    * DESIGN: upstream recomp-ui is ABSENT from the submodule checkout, so the
+      launcher is our own code: engine/boogerman_launcher.c (+ .h), rendered
+      with the runner's shared software bitmap font (overlay_draw) into an
+      ARGB framebuffer uploaded as a streaming texture. Menu (Play / Choose
+      ROM / Controls / Settings / Quit); ROM browser (dirs + .gen/.bin/.md/
+      .smd) with validation (SEGA header @0x100, size == spec 3MB, region
+      @0x1F0 PAL set {E,F,B,H}; interleaved .smd refused with a convert
+      message); Controls P1 (device none/keyboard/gamepad/both, 3/6-button,
+      12-button rebind by pressing the new key OR pad button/axis, reset
+      defaults); Settings (window scale, fullscreen, integer scale, linear
+      filter, volume, audio rate, skip-launcher, rewind). Persistence rides
+      the runner's own app_config_save (settings.ini incl. [input.pN]) and
+      rom_cfg_write on PLAY; skip_launcher + rom-Boogerman.cfg boot straight
+      in next time. Keyboard AND SDL_GameController navigation (dpad/left
+      stick edges, A select, B back, Start play), hotplug handled.
+    * INTEGRATION: main.c gate `#elif defined(GENESIS_BOOGERMAN_LAUNCHER)`
+      after the RECOMP_LAUNCHER branch, same positional-ROM/automation guards
+      as upstream; CMake BoogermanEngine += launcher source + define.
+    * NO-ENV BOOT DEFAULTS (GENESIS_ENGINE_ONLY compile gate, carried diff):
+      Z80 FULL_SYNC=1, NO_BUS_HALT=1, watchdog 400M insn / 100M bus unless env
+      present (=0 bisects). The public double-click build resolves the boot
+      sound handshake guest-driven without the bat env; profiles untouched.
+    * VERIFIED Win + Linux: headless UI autotest (env GENESIS_LAUNCHER_EVENTS /
+      _SHOT / _TEST_ROM / _START_DIR, inert default) — browser navigate +
+      select US dump (region/size/SEGA info line), rebind key.A=28 +
+      pad.B=button:0 and settings scale=4/fullscreen=1/freq=32000/skip=1 all
+      persisted to settings.ini; launcher Start -> US boot (title renders
+      f1200); EU launcher Start -> PAL + [OBJ-TL] f=2024 pc=005158 EXACT;
+      skip-launcher cached boot; engine f100 census 1194153/61816/81/11 EXACT
+      with NO runtime env; full US route 13001f, 8 markers EXACT at identical
+      frames with NO env on BOTH platforms; profile regressions EXACT post-
+      edit (US f100 1194159/61816/81/11, EU f2024).
+    * PITFALLS: (1) capture-mode / --measure-runtime / --benchmark all set
+      no_launcher + max_frames => the launcher gate is skipped; dev/CI runs
+      must pass the ROM positionally (a picker dialog appearing headless is
+      this gate, not a launcher bug). (2) png_write_argb's last arg is stride
+      in PIXELS (its header comment says bytes — stale). (3) path_parent with
+      out==path is overlapping snprintf = UB; glibc corrupts it to empty
+      (MSVC tolerated) — fixed with a tmp buffer. (4) WSL /tmp is tmpfs: a VM
+      restart between calls wipes logs — keep test logs under the repo.
+      (5) route captures default --capture-every 1 => 13000 full-res PNGs
+      (minutes over drvfs); use sparse --capture-every. (6) UI autotest event
+      sequences depend on the browser start dir (remembered ROM changes it)
+      — GENESIS_LAUNCHER_START_DIR makes them deterministic.
+    * TOOLING: tools/s136-linux-test.sh / s136-linux-debug.sh (headless suite).
+    * Carried diff regenerated; submodule local 0869fe9 (never pushed);
+      gitlink stays 9907e77f40. No release repackage yet.
+    * => Next: item 2 remainder = public packaging (ROM-less configure,
+      package scripts, fresh-clone build proof, public release).
   Next experiments (anticipated, in order):
   1. CLOSED s134: USER Deck + PC re-test confirms the EU audio interruptions
      are gone (v0.1.2 = s133 region-aware wall-frame drain). EU visual/
@@ -3512,14 +3564,18 @@ verifiable much sooner.
      future fidelity: exact V-int movem-range model; EU envelope cosim (s124
      pipeline needs an EU commit anchor).
   2. Public-safe playable package (s131 plan): engine-only interpreter
-     build DONE s135 (BoogermanEngine; Win+Linux frame-exact route, EU
-     anchor, 60 fps; public-safe by construction). REMAINING: GUI launcher
-     — ROM inclusion/validation, controller mapping, settings via the
-     in-engine SDL runtime UI (Deck-friendly); decouple RECOMP_LAUNCHER or
-     shim recomp_launcher.h; audit upstream recomp-ui as alternative — plus
-     public release packaging (engine + launcher only, user ROM local;
-     engine-only build needs no ROM at build time, so a fresh public clone
-     builds it directly). ≈ 2-3 sessions.
+     build DONE s135; GUI launcher DONE s136 (clean-room SDL UI: own-ROM
+     browser/validation, controller rebind, settings, skip-launcher;
+     no-env double-click boot; Win+Linux verified incl. full route).
+     REMAINING: public packaging — CMake profiles still configure
+     unconditionally and need the owned dumps at configure time, so a fresh
+     public clone cannot build yet: make profiles opt-in
+     (BOOGERMAN_BUILD_PROFILES, auto-off when ROMs absent) in CMakeLists +
+     build-linux.sh; package-public scripts (win64 zip + linux64 tarball:
+     BoogermanEngine + SDL2.dll + own-ROM README, no ROM-derived code);
+     prove a fresh public clone configures/builds/runs the engine without
+     dumps; then publish the public-safe release (engine + launcher only;
+     user ROM stays local). ≈ 1 session.
   3. M4/M6 polish: widescreen injection, 60 fps presentation, internal-res
      redraws — each behind a fidelity guarantee (options off ⇒ byte-identical
      output).

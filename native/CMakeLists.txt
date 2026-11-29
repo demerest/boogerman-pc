@@ -75,15 +75,16 @@ endforeach()
 # s135 (ROADMAP Next item 2): public-safe engine-only build. No generated C
 # and no ROM at configure/build time — the clean-room interpreter runs the
 # user's own dump at runtime (region detected from the cart header).
-add_executable(BoogermanEngine ${RUNNER} engine/boogerman_engine_adapter.c)
+add_executable(BoogermanEngine ${RUNNER} engine/boogerman_engine_adapter.c
+    engine/boogerman_launcher.c)
 target_include_directories(BoogermanEngine PRIVATE
     "${RECOMP_ROOT}/external/m68k-recomp-core/common"
     "${RUNNER_ROOT}" "${RUNNER_ROOT}/include"
     "${RUNNER_ROOT}/video" "${RUNNER_ROOT}/external/ymfm/src"
     "${RUNNER_ROOT}/external/superzazu" "${RUNNER_ROOT}/external/clowncommon"
-    "${RECOMP_ROOT}/recompiler/src")
+    "${RECOMP_ROOT}/recompiler/src" "${CMAKE_SOURCE_DIR}/engine")
 target_compile_definitions(BoogermanEngine PRIVATE
-    GENESIS_ENGINE_ONLY=1 DEFAULT_DEBUG_PORT=4402
+    GENESIS_ENGINE_ONLY=1 GENESIS_BOOGERMAN_LAUNCHER=1 DEFAULT_DEBUG_PORT=4402
     GEN_ENABLE_TRACE=1 SONIC_REVERSE_DEBUG=1 GEN_DEV_TRACE=1)
 genesisrecomp_runner_target(BoogermanEngine)
 target_link_libraries(BoogermanEngine PRIVATE ${BOOGERMAN_SDL_TARGET})

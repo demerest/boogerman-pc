@@ -415,7 +415,7 @@ index 2503230..4ef0ae4 100644
          handle_frame_info(id);
      } else if (strcmp(cmd, "frame_range") == 0) {
 diff --git a/runner/glue.c b/runner/glue.c
-index 4eee55c..c2d33f1 100644
+index 4eee55c..dbacfb4 100644
 --- a/runner/glue.c
 +++ b/runner/glue.c
 @@ -214,6 +214,7 @@ static uint32_t g_rdb_current_func = 0;
@@ -426,7 +426,7 @@ index 4eee55c..c2d33f1 100644
  
  #include "genesis_machine.h"
  /* Debug write-trace hooks (--mem-write-log, FM trace) are normally defined in
-@@ -225,6 +226,31 @@ void (*g_fm_write_trace_fn )(uint32_t address,      uint8_t value, uint32_t targ
+@@ -225,6 +226,37 @@ void (*g_fm_write_trace_fn )(uint32_t address,      uint8_t value, uint32_t targ
  void (*g_mem_write_trace_fn)(uint32_t byte_address, uint8_t value, uint32_t target_cycle) = NULL;
  
  #define INSN_WATCHDOG_LIMIT GENESIS_NATIVE_WATCHDOG_LIMIT
@@ -442,6 +442,9 @@ index 4eee55c..c2d33f1 100644
 +        const char *e = getenv("GENESIS_WATCHDOG_INSN");
 +        v = e ? strtoull(e, 0, 10) : 0;
 +        if (!v) v = INSN_WATCHDOG_LIMIT;
++#ifdef GENESIS_ENGINE_ONLY
++        if (!e) v = 400000000;   /* boot sound-init headroom, no env needed */
++#endif
 +    }
 +    return v;
 +}
@@ -452,13 +455,16 @@ index 4eee55c..c2d33f1 100644
 +        const char *e = getenv("GENESIS_WATCHDOG_BUS");
 +        v = e ? (uint32_t)strtoul(e, 0, 10) : 0;
 +        if (!v) v = WATCHDOG_LIMIT;
++#ifdef GENESIS_ENGINE_ONLY
++        if (!e) v = 100000000;
++#endif
 +    }
 +    return v;
 +}
  GenesisNativeRegisterBudget g_native_register_budget={0,0,0,1,0,0};
  #define s_insn_watchdog_base g_native_register_budget.watchdog_base
  #define s_interleave_active g_native_register_budget.interleave_active
-@@ -242,7 +268,7 @@ static void instruction_watchdog_reset(void)
+@@ -242,7 +274,7 @@ static void instruction_watchdog_reset(void)
  
  static void instruction_watchdog_check(void)
  {
@@ -467,7 +473,7 @@ index 4eee55c..c2d33f1 100644
          return;
  
      char reason[160];
-@@ -329,7 +355,7 @@ static void dump_bus_ring(void)
+@@ -329,7 +361,7 @@ static void dump_bus_ring(void)
  static void watchdog_check(uint32_t addr, int is_write, uint32_t val)
  {
      (void)val;
@@ -476,7 +482,7 @@ index 4eee55c..c2d33f1 100644
          return;
  
      char reason[128];
-@@ -530,13 +556,35 @@ static int  latched_vint_unmasked(void); /* fwd: that V-int may now be taken */
+@@ -530,13 +562,35 @@ static int  latched_vint_unmasked(void); /* fwd: that V-int may now be taken */
  int genesis_force_interp(void) {
      static int v = -1;
      if (v < 0) {
@@ -512,7 +518,7 @@ index 4eee55c..c2d33f1 100644
  /* WaitForVBla entry PC (env GENESIS_COSIM_WAITVBL_PC, hex). The recompiler
   * pattern-detects the vblank spin (move/tst.b/bne self/rts) and replaces the
   * whole function with `SR=0x2300; glue_yield_for_vblank(); <return>`. For
-@@ -746,6 +794,11 @@ static uint32_t s_irq_cycle_debt = 0;
+@@ -746,6 +800,11 @@ static uint32_t s_irq_cycle_debt = 0;
   * raster debt. A second level-6 interrupt cannot be accepted while the real
   * 68000 would still be inside the previous level-6 handler. */
  static int s_irq_cycle_debt_level = 0;
@@ -524,7 +530,7 @@ index 4eee55c..c2d33f1 100644
  /* g_audio_cycle_counter value at the last budget drain (see
   * check_cycle_budget — the budget drains by real elapsed 68K cycles). */
  #if SONIC_REVERSE_DEBUG
-@@ -783,6 +836,8 @@ void glue_run_game_chunk(uint32_t cycles)
+@@ -783,6 +842,8 @@ void glue_run_game_chunk(uint32_t cycles)
       * not advance — matching hardware, where the handler occupies the CPU
       * for those scanlines. */
      if (s_irq_cycle_debt) {
@@ -533,7 +539,7 @@ index 4eee55c..c2d33f1 100644
          if (s_irq_cycle_debt >= cycles) {
              s_irq_cycle_debt -= (uint32_t)cycles;
              if (s_irq_cycle_debt == 0)
-@@ -828,9 +883,15 @@ void glue_run_game_chunk(uint32_t cycles)
+@@ -828,9 +889,15 @@ void glue_run_game_chunk(uint32_t cycles)
   * queue-read where hardware places it after (the S3 giant-ring entry-sound
   * kill). */
  uint64_t g_chunk_yield_count = 0;
@@ -550,7 +556,7 @@ index 4eee55c..c2d33f1 100644
          uint32_t now = g_audio_cycle_counter;
          if (s_main_cpu_divisor > 1 && !s_irq_in_progress && now > s_budget_cyc_seen) {
              uint32_t elapsed = now - s_budget_cyc_seen;
-@@ -889,9 +950,40 @@ void glue_sr_written(void)
+@@ -889,9 +956,40 @@ void glue_sr_written(void)
   * is picked up as raster debt by the own-backend handler paths (V-int DMA). */
  void glue_charge_68k_stall(uint32_t cycles)
  {
@@ -592,7 +598,7 @@ index 4eee55c..c2d33f1 100644
  }
  
  /* Called from Clown68000_Interrupt during Iterate when VBlank/HBlank fires. */
-@@ -984,15 +1076,152 @@ static void own_deliver_vint(GVDP *vdp)
+@@ -984,15 +1082,152 @@ static void own_deliver_vint(GVDP *vdp)
      uint8_t vbla_routine_at_entry =
          glue_peek8(g_game_layout.vint_routine_addr & 0xFFFFFF);
  #endif
@@ -746,7 +752,7 @@ index 4eee55c..c2d33f1 100644
  #ifdef GEN_DEV_TRACE
      /* [IRQ-DEBT] a V-int handler owing more than one full frame of raster
       * debt freezes the main loop for multiple wall frames (and with it the
-@@ -1065,7 +1294,7 @@ static void own_run_handler_interleaved(int level, GVDP *vdp)
+@@ -1065,7 +1300,7 @@ static void own_run_handler_interleaved(int level, GVDP *vdp)
      uint8_t saved_vb = vdp->in_vblank; vdp->in_vblank = 1;
      g_rte_pending = 0; g_rte_pending_ptr = &s_rte_dummy; g_rte_pending = 0;
      if (genesis_force_interp()) {
@@ -755,7 +761,7 @@ index 4eee55c..c2d33f1 100644
      } else
      if (level == 6) { if (g_game_spec.call_vblank) g_game_spec.call_vblank(); }
      else            { if (g_game_spec.call_hblank) g_game_spec.call_hblank(); }
-@@ -1102,6 +1331,14 @@ void glue_own_interrupt(int level, GVDP *vdp)
+@@ -1102,6 +1337,14 @@ void glue_own_interrupt(int level, GVDP *vdp)
      int imask = (g_cpu.SR >> 8) & 7;
  
      if (level == 6) {
@@ -770,7 +776,7 @@ index 4eee55c..c2d33f1 100644
          /* Fire V_Int once per wall frame, exactly like hardware — NOT only when
           * the game has parked at WaitForVBlank. If the 68K currently has IRQs
           * masked, latch it and deliver when the mask drops instead of losing it.
-@@ -1165,7 +1402,7 @@ void glue_own_interrupt(int level, GVDP *vdp)
+@@ -1165,7 +1408,7 @@ void glue_own_interrupt(int level, GVDP *vdp)
          uint32_t cyc_before = g_audio_cycle_counter;
          if (genesis_force_interp()) {
              /* Interpret the H-int handler body from the level-4 autovector. */
@@ -779,7 +785,7 @@ index 4eee55c..c2d33f1 100644
          } else
          if (g_game_spec.call_hblank) g_game_spec.call_hblank();
          s_irq_cycle_debt += g_audio_cycle_counter - cyc_before;
-@@ -1189,6 +1426,7 @@ int glue_own_vint_service_latched(GVDP *vdp)
+@@ -1189,6 +1432,7 @@ int glue_own_vint_service_latched(GVDP *vdp)
  {
      if (!s_own_vint_latched || !s_game_running) return 0;
      if(s_native_pc_scope && s_native_instruction_open)return 0;
@@ -787,7 +793,7 @@ index 4eee55c..c2d33f1 100644
      /* Deliver as soon as the mask drops; do NOT hold behind outstanding raster
       * debt (that indefinitely-deferred S1's SEGA-screen V-int — see
       * glue_own_interrupt). Debt is still charged/drained for cycle stamping. */
-@@ -1275,6 +1513,16 @@ extern uint32_t m68k_read32(uint32_t);
+@@ -1275,6 +1519,16 @@ extern uint32_t m68k_read32(uint32_t);
   * yield to main loop for one frame. */
  void glue_yield_for_vblank(void)
  {
@@ -804,7 +810,7 @@ index 4eee55c..c2d33f1 100644
      if (s_in_vblank_service || s_irq_in_progress)
          return;   /* inside a handler (atomic or interleaved) — don't re-park */
      s_watchdog_counter = 0;
-@@ -1414,6 +1662,9 @@ void glue_service_vblank(void)
+@@ -1414,6 +1668,9 @@ void glue_service_vblank(void)
      /* Handlers now fire from glue_check_vblank (contextual recompiler)
       * at the exact cycle count. No handler here — just bookkeeping. */
  
@@ -814,7 +820,7 @@ index 4eee55c..c2d33f1 100644
  
      glue_reset_frame_sync();
  
-@@ -1710,6 +1961,7 @@ void glue_restart_game_fiber(uint32_t resume_pc)
+@@ -1710,6 +1967,7 @@ void glue_restart_game_fiber(uint32_t resume_pc)
      s_chunk_cycles = 0;
      s_irq_cycle_debt = 0;
      s_irq_cycle_debt_level = 0;
@@ -822,7 +828,7 @@ index 4eee55c..c2d33f1 100644
      s_watchdog_counter = 0;
      s_vblank_fired_this_frame = 0;
      s_vblank_executed_this_frame = 0;
-@@ -1842,16 +2094,40 @@ static inline void spin_check(uint32_t byte_addr, int is_write)
+@@ -1842,16 +2100,47 @@ static inline void spin_check(uint32_t byte_addr, int is_write)
   * machine_z80_sync_to. Z80 domain = Z80 address space $A00000-$A0FFFF (RAM,
   * YM2612, bank register), BUSREQ $A11100 and RESET $A11200. One choke point
   * for all six 68K accessors, so no access shape can bypass it. */
@@ -841,7 +847,14 @@ index 4eee55c..c2d33f1 100644
 +     * service), so a boot sound-init wait that polls a Z80 flag lets the Z80
 +     * accrue its hardware share and complete the DAC/ack (s27). Default off. */
 +    static int full = -1;
-+    if (full < 0) full = getenv("GENESIS_Z80_FULL_SYNC") != NULL;
++    if (full < 0) {
++#ifdef GENESIS_ENGINE_ONLY
++        const char *fe = getenv("GENESIS_Z80_FULL_SYNC");
++        full = fe ? *fe != '0' : 1;
++#else
++        full = getenv("GENESIS_Z80_FULL_SYNC") != NULL;
++#endif
++    }
 +    if (!s_in_vblank_service && !full) return;
 +    /* Boogerman s107: implicit bus-arbitration model (env GENESIS_Z80_ARB).
 +     * Hardware halts the Z80 for EVERY 68K Z80-bus access, not only while
@@ -871,7 +884,7 @@ index 4eee55c..c2d33f1 100644
  }
  
  /* Bounded no-progress fallback for Z80 RAM polls the scheduler cannot
-@@ -1916,6 +2192,75 @@ static int z80_no_progress_bound(uint32_t addr)
+@@ -1916,6 +2205,75 @@ static int z80_no_progress_bound(uint32_t addr)
      return 0;
  }
  
@@ -947,7 +960,7 @@ index 4eee55c..c2d33f1 100644
  uint16_t m68k_read16(uint32_t byte_addr)
  {
      byte_addr &= 0xFFFFFFu;
-@@ -2045,17 +2390,101 @@ uint32_t m68k_read32(uint32_t byte_addr)
+@@ -2045,17 +2403,101 @@ uint32_t m68k_read32(uint32_t byte_addr)
      return ((uint32_t)hi << 16) | (uint32_t)lo;
  }
  
@@ -1049,7 +1062,7 @@ index 4eee55c..c2d33f1 100644
      HYBRID_BUMP_CYCLES();
      if (g_mem_write_trace_fn) {
          g_mem_write_trace_fn(byte_addr,      (uint8_t)(val >> 8), g_audio_cycle_counter);
-@@ -2069,8 +2498,10 @@ void m68k_write8(uint32_t byte_addr, uint8_t val)
+@@ -2069,8 +2511,10 @@ void m68k_write8(uint32_t byte_addr, uint8_t val)
      byte_addr &= 0xFFFFFFu;
      watchdog_check(byte_addr, 1, val);
      bus_ring_push(byte_addr, 3);
@@ -1060,7 +1073,7 @@ index 4eee55c..c2d33f1 100644
      if (s_io_log_enabled && byte_addr >= 0xA10000u && byte_addr <= 0xA1001Fu) {
          if (s_io_log_count < 200) {
              fprintf(stderr, "[IO-W] $%06X <= 0x%02X (vblk=%d frame=%"PRIu64")\n",
-@@ -2089,12 +2520,15 @@ void m68k_write32(uint32_t byte_addr, uint32_t val)
+@@ -2089,12 +2533,15 @@ void m68k_write32(uint32_t byte_addr, uint32_t val)
      byte_addr &= 0xFFFFFFu;
      watchdog_check(byte_addr, 1, (uint32_t)(val >> 16));
      bus_ring_push(byte_addr, 5);
@@ -1076,7 +1089,7 @@ index 4eee55c..c2d33f1 100644
      /* Bump once for the whole 32-bit op — both halves at same cycle.
       * Critical for VDP control port: the VDP latches a 32-bit command
       * from two consecutive 16-bit writes. If VDP sync runs between
-@@ -2164,6 +2598,14 @@ uint32_t glue_peek32(uint32_t addr)
+@@ -2164,6 +2611,14 @@ uint32_t glue_peek32(uint32_t addr)
             (uint32_t)gbus_peek16(&g_machine.bus, (addr + 2u) & 0xFFFFFFu);
  }
  
@@ -1091,7 +1104,7 @@ index 4eee55c..c2d33f1 100644
  static int host_is_z80_ram(uint32_t addr)
  {
      return addr >= 0xA00000u && addr < 0xA10000u && (addr & 0xFFFFu) < 0x2000u;
-@@ -2524,6 +2966,20 @@ void genesis_log_dispatch_miss(uint32_t addr)
+@@ -2524,6 +2979,20 @@ void genesis_log_dispatch_miss(uint32_t addr)
      log_true_miss(addr);
  }
  
@@ -1112,7 +1125,7 @@ index 4eee55c..c2d33f1 100644
  /* NOTE: call_by_address() is implemented by sonic_dispatch.c (generated).
   * Do not define it here; it would conflict with the generated implementation. */
  
-@@ -2913,3 +3369,29 @@ int glue_rb_fiber_stack_range(uintptr_t *lo, uintptr_t *top)
+@@ -2913,3 +3382,29 @@ int glue_rb_fiber_stack_range(uintptr_t *lo, uintptr_t *top)
  {
      return s_game_fiber ? fiber_stack_range(s_game_fiber, lo, top) : -1;
  }
@@ -1612,10 +1625,22 @@ index dc913ac..d14282b 100644
  /* Per-run diagnostics (the manifest/floor layers read these). */
  extern uint32_t g_m68ki_bad_pc;      /* PC of the offending instruction (UNIMPL) */
 diff --git a/runner/main.c b/runner/main.c
-index 771b446..14494ee 100644
+index 771b446..92b88bf 100644
 --- a/runner/main.c
 +++ b/runner/main.c
-@@ -711,16 +711,43 @@ static void report_z80_sync(void)
+@@ -259,6 +259,11 @@ static int run_picker_cmd(const char *cmd, char *out, size_t max_len)
+ #include "recomp_launcher.h"
+ #include "recomp_runtime_ui.h"
+ #endif
++#ifdef GENESIS_BOOGERMAN_LAUNCHER
++/* Clean-room SDL launcher shipped with the game repo (engine/), used by the
++ * public-safe engine-only build instead of the absent upstream recomp-ui. */
++#include "boogerman_launcher.h"
++#endif
+ #if GENESIS_HAS_RECOMP_NET
+ #include "genesis_netplay.h"
+ #include "genesis_netplay_identity.h"
+@@ -711,16 +716,43 @@ static void report_z80_sync(void)
  {
      extern unsigned long g_z80poll_fallback_hits, g_z80poll_yields;
      extern unsigned long g_z80poll_service_fallback_hits, g_z80poll_unscheduled_reads;
@@ -1662,7 +1687,7 @@ index 771b446..14494ee 100644
  /* Own-backend scanline sink: copy our VDP's rendered ARGB row to the framebuf. */
  static const uint32_t *provided_native_row(void *ctx) { return (const uint32_t *)ctx; }
  static void own_scanline_sink(void *u, int line, const uint32_t *argb, int width)
-@@ -1018,8 +1045,9 @@ static cc_bool input_requested_cb(void *user_data,
+@@ -1018,8 +1050,9 @@ static cc_bool input_requested_cb(void *user_data,
      if (player_id == 0 && (s_script_start_frame || s_script_right_frame)) {
          uint32_t f = s_current_frame_for_input;
          if (button_id == GB_START) {
@@ -1674,7 +1699,7 @@ index 771b446..14494ee 100644
                  return cc_true;
          }
          if (button_id == GB_RIGHT) {
-@@ -1145,6 +1173,39 @@ static void collect_sim_input(GenesisSimInput *in)
+@@ -1145,6 +1178,39 @@ static void collect_sim_input(GenesisSimInput *in)
              in->human_mask |= 1u << p;
  }
  
@@ -1714,7 +1739,7 @@ index 771b446..14494ee 100644
  /*
   * Audio accumulation buffers.
   *
-@@ -1733,6 +1794,30 @@ static int runner_dump_vram_file(const char *path)
+@@ -1733,6 +1799,30 @@ static int runner_dump_vram_file(const char *path)
      return ok;
  }
  
@@ -1745,7 +1770,7 @@ index 771b446..14494ee 100644
  int runner_write_screenshot_file(const char *path)
  {
      char full_path[512];
-@@ -2512,6 +2597,10 @@ static void replay_view(GenesisReplayView *v,int apply)
+@@ -2512,6 +2602,10 @@ static void replay_view(GenesisReplayView *v,int apply)
  
  int main(int argc, char *argv[])
  {
@@ -1756,7 +1781,34 @@ index 771b446..14494ee 100644
      cmd_server_owner_review_init(getenv("GENESIS_OWNER_REVIEW"));
      init_exe_dir(argv[0]);
      const char *user_dir=getenv("GENESIS_USER_DIR");
-@@ -3078,6 +3167,20 @@ int main(int argc, char *argv[])
+@@ -2923,6 +3017,26 @@ int main(int argc, char *argv[])
+                 /* lr == 2 (unavailable) -> fall through to the native picker. */
+             }
+         }
++#elif defined(GENESIS_BOOGERMAN_LAUNCHER)
++        if (!positional_rom && !automation) {
++            static char cached_rom[600];
++            int booted_cached = 0;
++            if (g_app_config.skip_launcher && !force_launcher &&
++                rom_cfg_read(rom_cfg_path, cached_rom, sizeof cached_rom)) {
++                FILE *probe = fopen(cached_rom, "rb");
++                if (probe) { fclose(probe); rom_path = cached_rom; booted_cached = 1; }
++            }
++            if (!booted_cached) {
++                char initial_rom[600] = "";
++                rom_cfg_read(rom_cfg_path, initial_rom, sizeof initial_rom);
++                static char picked[600] = "";
++                int lr = boogerman_launcher_run(initial_rom, picked, sizeof picked,
++                                                settings_ini, rom_cfg_path);
++                if (lr == 1) return 0;
++                if (lr == 0 && picked[0]) rom_path = picked;
++                /* lr == 2 (SDL unavailable) -> native picker below. */
++            }
++        }
+ #else
+         (void)positional_rom; (void)automation; (void)force_launcher;
+ #endif
+@@ -3078,6 +3192,20 @@ int main(int argc, char *argv[])
          }
      }
  
@@ -1777,7 +1829,7 @@ index 771b446..14494ee 100644
      if(replay_path) {
  #if RECOMP_LAUNCHER
          const RecompLauncherCModProvider *p=app_config_video_mods(g_game_spec.video,settings_ini);
-@@ -3418,10 +3521,11 @@ int main(int argc, char *argv[])
+@@ -3418,10 +3546,11 @@ int main(int argc, char *argv[])
          fprintf(stderr, "[display] interlace_display=%s\n",
                  s_interlace_display_mode == INTERLACE_DISPLAY_RAW ? "raw" : "tv");
      }
@@ -1791,7 +1843,7 @@ index 771b446..14494ee 100644
      fprintf(stderr, "[pacer] target frame rate: %.4f fps\n", target_fps);
      int debug_port = debug_port_cli ? debug_port_cli :
                       (debug_port_from_ini ? debug_port_from_ini :
-@@ -3976,6 +4080,7 @@ session_begin:;
+@@ -3976,6 +4105,7 @@ session_begin:;
            else
  #endif
            collect_sim_input(&sim_in);
@@ -1799,7 +1851,7 @@ index 771b446..14494ee 100644
            GenesisSimAudio sim_audio = {
                (int16_t *)s_fm_accum,  FM_ACCUM_FRAMES,  &s_fm_count,
                (int16_t *)s_psg_accum, PSG_ACCUM_FRAMES, &s_psg_count };
-@@ -4189,6 +4294,23 @@ session_begin:;
+@@ -4189,6 +4319,23 @@ session_begin:;
  
          if (g_game_spec.state_size) host_state_tick();
  
@@ -1823,7 +1875,7 @@ index 771b446..14494ee 100644
          /* Tick the input script (if loaded). RAM read helpers route
           * through clownmdemu's main RAM via emu_read8/16 â€” same
           * accessors the cmd_server uses. Auto-exit if the script
-@@ -4211,6 +4333,8 @@ session_begin:;
+@@ -4211,6 +4358,8 @@ session_begin:;
                      runner_dump_ram_file(state_path);
                  if (input_script_take_vram_dump(state_path, sizeof(state_path)))
                      runner_dump_vram_file(state_path);
@@ -1832,7 +1884,7 @@ index 771b446..14494ee 100644
                  if (input_script_take_screenshot(state_path, sizeof(state_path)))
                      runner_write_screenshot_file(state_path);
              }
-@@ -4237,6 +4361,20 @@ session_begin:;
+@@ -4237,6 +4386,20 @@ session_begin:;
                  if(!genesis_host_stream_flush_all())fprintf(stderr,"[capture] final write failed\n");
                  genesis_replay_shutdown();
                  report_z80_sync();
@@ -1853,7 +1905,7 @@ index 771b446..14494ee 100644
                  return input_script_exit_code();
              }
          }
-@@ -4711,6 +4849,7 @@ session_begin:;
+@@ -4711,6 +4874,7 @@ session_begin:;
                (unsigned long long)g_cvblank_fires_total,
                g_dbg_b64_count, g_dbg_b5e_count, g_dbg_b88_count); }
      report_z80_sync();
@@ -2434,7 +2486,7 @@ index 0054723..f55774a 100644
      /* YM2612 timer/status state. Audio register writes are rendered later by
       * the cycle-stamped mixer, but the emulated CPUs must observe timer flags
 diff --git a/runner/video/genesis_machine.c b/runner/video/genesis_machine.c
-index 9718e2f..fa57824 100644
+index 9718e2f..f7237b2 100644
 --- a/runner/video/genesis_machine.c
 +++ b/runner/video/genesis_machine.c
 @@ -15,9 +15,19 @@
@@ -2543,7 +2595,7 @@ index 9718e2f..fa57824 100644
  #define MASTER_PER_LINE 3420u
  #define M68K_PER_LINE   488u
  #define Z80_PER_LINE    228u
-@@ -443,12 +474,24 @@ static uint64_t s_z80_progress = 0;
+@@ -443,12 +474,32 @@ static uint64_t s_z80_progress = 0;
  /* [Z80-SYNC] always-on counters (see machine_z80_sync_to). */
  static uint64_t s_z80_sync_calls, s_z80_sync_runs, s_z80_sync_cycles,
                  s_z80_sync_halted, s_z80_sync_halted_cycles, s_z80_sync_capped;
@@ -2560,8 +2612,16 @@ index 9718e2f..fa57824 100644
  static int z80_ready(GenesisMachine *m)
  {
 -    if (!m->bus.z80_reset_off || m->bus.z80_busreq) return 0;   /* Z80 halted */
-+    if (z80_no_bus_halt < 0)
++    if (z80_no_bus_halt < 0) {
++#ifdef GENESIS_ENGINE_ONLY
++        /* Public double-click engine build: the guest-driven boot handshake
++         * needs this without any env setup; GENESIS_Z80_NO_BUS_HALT=0 bisects. */
++        const char *e = getenv("GENESIS_Z80_NO_BUS_HALT");
++        z80_no_bus_halt = e ? *e != '0' : 1;
++#else
 +        z80_no_bus_halt = getenv("GENESIS_Z80_NO_BUS_HALT") != NULL;
++#endif
++    }
 +    /* Boogerman test knob: let the polling-driven Z80 run even while the 68K
 +     * holds busreq (models the Z80 finishing internal-RAM work during brief
 +     * arbitration). Default off (correct halt-on-busreq). */
@@ -2569,7 +2629,7 @@ index 9718e2f..fa57824 100644
      /* The 68K pulsed the Z80 reset line while halted — restart the core at
       * $0000 now that it's released, so it runs the freshly-uploaded driver
       * from its entry point (not from a stale, pre-upload PC). */
-@@ -464,6 +507,49 @@ static int z80_ready(GenesisMachine *m)
+@@ -464,6 +515,49 @@ static int z80_ready(GenesisMachine *m)
      return 1;
  }
  
@@ -2619,7 +2679,7 @@ index 9718e2f..fa57824 100644
  /* Execute Z80 instructions from line-relative cycle `done` until it reaches
   * `target`; returns the cycle reached (>= target: the last instruction may
   * overshoot). Each instruction's chip writes stamp at its start cycle. */
-@@ -484,6 +570,7 @@ static uint32_t z80_run_span(GenesisMachine *m, uint32_t done, uint32_t target)
+@@ -484,6 +578,7 @@ static uint32_t z80_run_span(GenesisMachine *m, uint32_t done, uint32_t target)
          done+=z80_recomp_step_one();
  #else
          unsigned long c0 = m->z80.cyc;
@@ -2627,7 +2687,7 @@ index 9718e2f..fa57824 100644
          z80_step(&m->z80);     /* one instruction, then interrupt processing */
          done += (uint32_t)(m->z80.cyc - c0);
  #endif
-@@ -523,6 +610,59 @@ static uint32_t z80_run_span(GenesisMachine *m, uint32_t done, uint32_t target)
+@@ -523,6 +618,59 @@ static uint32_t z80_run_span(GenesisMachine *m, uint32_t done, uint32_t target)
   * cannot see. Only a multi-frame handler (Sonic 1's SEGA PCM V-int) can reach
   * that; it is counted, and glue.c's bounded no-progress fallback covers a
   * poll that waits on a capped Z80. */
@@ -2687,7 +2747,7 @@ index 9718e2f..fa57824 100644
  void machine_z80_sync_to(uint32_t master_now)
  {
      GenesisMachine *m = &g_machine;
-@@ -531,22 +671,53 @@ void machine_z80_sync_to(uint32_t master_now)
+@@ -531,22 +679,53 @@ void machine_z80_sync_to(uint32_t master_now)
       * The next assertion still ahead of the Z80's line is this frame's when
       * that point has not been reached yet, else the next frame's. */
      const uint32_t irq_at = ((uint32_t)gvdp_screen_height(&m->vdp) + 1u) * MASTER_PER_LINE;
@@ -2747,7 +2807,7 @@ index 9718e2f..fa57824 100644
          return;
      }
      if (clamped) s_z80_sync_capped++;   /* a running Z80 stopped short of the 68K */
-@@ -554,19 +725,33 @@ void machine_z80_sync_to(uint32_t master_now)
+@@ -554,19 +733,33 @@ void machine_z80_sync_to(uint32_t master_now)
      m->z80_cycle_debt = done - s_z80_line_target;
      s_z80_sync_runs++;
      s_z80_sync_cycles += done - have;
@@ -2782,7 +2842,7 @@ index 9718e2f..fa57824 100644
      if (!z80_ready(m)) return;
      int pend_before =
  #ifdef GENESIS_Z80_RECOMP
-@@ -641,9 +826,44 @@ void machine_run_frame_ex(GenesisScanlineSink sink, void *user,
+@@ -641,9 +834,44 @@ void machine_run_frame_ex(GenesisScanlineSink sink, void *user,
          s_line_base = (uint32_t)line * MASTER_PER_LINE;
          s_z80_off   = 0;   /* 68K writes during the chunk below land at the line start */
          s_z80_line_target = 0;   /* Z80 sits at line-relative z80_cycle_debt */
@@ -2830,7 +2890,7 @@ index 9718e2f..fa57824 100644
  
          /* If a prior V-int was latched while the 68K had IRQs masked (e.g. a
           * move #$2700,sr screen transition), deliver it now that the chunk above
-@@ -652,9 +872,19 @@ void machine_run_frame_ex(GenesisScanlineSink sink, void *user,
+@@ -652,9 +880,19 @@ void machine_run_frame_ex(GenesisScanlineSink sink, void *user,
          glue_own_vint_service_latched(&m->vdp);
          glue_own_hint_service_latched(&m->vdp);
  
@@ -2853,7 +2913,7 @@ index 9718e2f..fa57824 100644
  
          /* Deliver interrupts to the 68K (and the Z80 at vblank). */
          if (irq & GVDP_IRQ_VBLANK) {
-@@ -679,11 +909,14 @@ void machine_run_frame_ex(GenesisScanlineSink sink, void *user,
+@@ -679,11 +917,14 @@ void machine_run_frame_ex(GenesisScanlineSink sink, void *user,
  #endif
              }
  #endif
