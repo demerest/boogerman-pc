@@ -3454,6 +3454,47 @@ verifiable much sooner.
     * Carried diff regenerated (reverse_debug.c s134 watch block); submodule
       local 4682c25 (never pushed); gitlink stays 9907e77f40.
     * => Next: item 2 public-safe package (engine-only + GUI launcher).
+  - **Session 135 (2026-11-29): item 2 first step — PUBLIC-SAFE ENGINE-ONLY
+    INTERPRETER BUILD (BoogermanEngine) implemented + VERIFIED Win + Linux:
+    full US route 8 markers EXACT, EU f2024 anchor EXACT, 60 fps paced.**
+    * DESIGN: no generated C and no ROM at configure/build time. New target
+      BoogermanEngine = shared runner + engine/boogerman_engine_adapter.c,
+      which supplies the profile link surface: g_game_spec (CRC 0 = accept
+      US+EU dumps; US sound seed conditional on !g_genesis_pal), g_game_layout
+      (M3 addresses, US/EU identical), empty g_game_insn_costs (nominal
+      clean-room timing), call_by_address/recomp_call_addr interpreter stubs,
+      and the 7 dispatch-TU link symbols (table size/addr, hook site,
+      g_split_sp_popped, tail-frame get/set/walk). GENESIS_ENGINE_ONLY compile
+      gate in glue.c genesis_force_interp() makes the Tier-3 interpreter the
+      only backend; runtime ROM load + cart-header region detection already
+      existed in the runner. Binary 600 KB Linux vs 2 MB profiles (no ROM-
+      derived code) — public-safe by construction.
+    * ENGINE EDITS (carried diff): force-interp handler bodies now report
+      HALT loudly (interp_handler_run; previously a declined handler stalled
+      the 0516 phase protocol silently); env-gated GENESIS_DBG_PC /
+      GENESIS_DBG_YIELD probes (inert default).
+    * VERIFIED: US title render; EU [OBJ-TL] f=2024 pc=005158 EXACT (Win
+      s135e + Linux); full US route 13001f, 8 markers EXACT at identical
+      frames (Win s135r + Linux s135lr); profile regressions EXACT post-edit
+      (US f100 1194159/61816/81/11, EU f2024). Engine US f100 census:
+      v0288=81 v0286=11 chunk_yields=61816 EXACT, insns=1194153 (−6 vs hybrid:
+      nominal interp spin accounting; state-exact). PERF: --measure-runtime
+      600 → 60.007 fps paced, cpu_fps 548.6 (≈11% of frame budget) — full-speed
+      PC playability with large headroom.
+    * DEBUG STORY (pitfalls): (1) capture-mode runs EXIT at capture_to+1 and
+      --exit-at-frame is inert outside capture mode — an early --capture-to
+      truncated the route before markers 5-8 and a paced regression run ate
+      the 600 s tool cap. (2) The post-mode-3 "stall" was the INTRO CUTSCENE
+      (legitimate content, sparse tapped-RAM writes) — sparse OBJ-TL ≠ stall;
+      check the screen. Exec-coverage-out diff between two frames isolated
+      the post-commit PC set; DBG_PC/DBG_YIELD probes + coverage proved the
+      load/cutscene code runs and the fiber parks normally.
+    * Linux: build-linux.sh builds BoogermanEngine; parity via capture turbo,
+      /tmp logs, bounded OBJ-TL lists (s134 rules).
+    * Carried diff regenerated; submodule local 8655c48 (never pushed);
+      gitlink stays 9907e77f40. No release repackage (profiles unchanged;
+      engine binary not yet packaged — launcher + packaging remain).
+    * => Next: item 2 remainder = GUI launcher + public packaging.
   Next experiments (anticipated, in order):
   1. CLOSED s134: USER Deck + PC re-test confirms the EU audio interruptions
      are gone (v0.1.2 = s133 region-aware wall-frame drain). EU visual/
@@ -3471,11 +3512,14 @@ verifiable much sooner.
      future fidelity: exact V-int movem-range model; EU envelope cosim (s124
      pipeline needs an EU commit anchor).
   2. Public-safe playable package (s131 plan): engine-only interpreter
-     build (s130) + GUI launcher — ROM inclusion/validation, controller
-     mapping, settings via the in-engine SDL runtime UI (Deck-friendly);
-     decouple RECOMP_LAUNCHER or shim recomp_launcher.h; audit upstream
-     recomp-ui as alternative. Enables public releases (engine + launcher
-     only, user ROM local). ≈ several + 2-3 sessions.
+     build DONE s135 (BoogermanEngine; Win+Linux frame-exact route, EU
+     anchor, 60 fps; public-safe by construction). REMAINING: GUI launcher
+     — ROM inclusion/validation, controller mapping, settings via the
+     in-engine SDL runtime UI (Deck-friendly); decouple RECOMP_LAUNCHER or
+     shim recomp_launcher.h; audit upstream recomp-ui as alternative — plus
+     public release packaging (engine + launcher only, user ROM local;
+     engine-only build needs no ROM at build time, so a fresh public clone
+     builds it directly). ≈ 2-3 sessions.
   3. M4/M6 polish: widescreen injection, 60 fps presentation, internal-res
      redraws — each behind a fidelity guarantee (options off ⇒ byte-identical
      output).

@@ -415,7 +415,7 @@ index 2503230..4ef0ae4 100644
          handle_frame_info(id);
      } else if (strcmp(cmd, "frame_range") == 0) {
 diff --git a/runner/glue.c b/runner/glue.c
-index 4eee55c..7120f76 100644
+index 4eee55c..c2d33f1 100644
 --- a/runner/glue.c
 +++ b/runner/glue.c
 @@ -214,6 +214,7 @@ static uint32_t g_rdb_current_func = 0;
@@ -476,7 +476,43 @@ index 4eee55c..7120f76 100644
          return;
  
      char reason[128];
-@@ -746,6 +772,11 @@ static uint32_t s_irq_cycle_debt = 0;
+@@ -530,13 +556,35 @@ static int  latched_vint_unmasked(void); /* fwd: that V-int may now be taken */
+ int genesis_force_interp(void) {
+     static int v = -1;
+     if (v < 0) {
++#ifdef GENESIS_ENGINE_ONLY
++        /* Public-safe engine build links no ROM-derived C: the interpreter
++         * is the only backend, regardless of environment. */
++        v = 1;
++#else
+         const char *e = getenv("GENESIS_FORCE_INTERP");
+         v = (e && *e && *e != '0') ? 1 : 0;
++#endif
+         if (v) fprintf(stderr, "[FORCE_INTERP] enabled — m68k_interp drives the game\n");
+     }
+     return v;
+ }
+ 
++/* Interrupt-handler bodies must honor the interpreter's halt-loudly contract:
++ * a silently declined handler leaves the guest waiting on state it never
++ * writes (s135 engine-only route stall). Report each offending PC once. */
++static void interp_handler_run(uint32_t entry) {
++    M68kiStatus st = m68k_interp_run_handler(entry);
++    if (st != M68KI_OK) {
++        static uint32_t s_last_bad_pc;
++        if (g_m68ki_bad_pc != s_last_bad_pc) {
++            s_last_bad_pc = g_m68ki_bad_pc;
++            fprintf(stderr,
++                    "[FORCE_INTERP] handler HALT st=%d entry=$%06X at PC=$%06X op=$%04X\n",
++                    (int)st, entry, g_m68ki_bad_pc, g_m68ki_bad_op);
++        }
++    }
++}
++
+ /* WaitForVBla entry PC (env GENESIS_COSIM_WAITVBL_PC, hex). The recompiler
+  * pattern-detects the vblank spin (move/tst.b/bne self/rts) and replaces the
+  * whole function with `SR=0x2300; glue_yield_for_vblank(); <return>`. For
+@@ -746,6 +794,11 @@ static uint32_t s_irq_cycle_debt = 0;
   * raster debt. A second level-6 interrupt cannot be accepted while the real
   * 68000 would still be inside the previous level-6 handler. */
  static int s_irq_cycle_debt_level = 0;
@@ -488,7 +524,7 @@ index 4eee55c..7120f76 100644
  /* g_audio_cycle_counter value at the last budget drain (see
   * check_cycle_budget — the budget drains by real elapsed 68K cycles). */
  #if SONIC_REVERSE_DEBUG
-@@ -783,6 +814,8 @@ void glue_run_game_chunk(uint32_t cycles)
+@@ -783,6 +836,8 @@ void glue_run_game_chunk(uint32_t cycles)
       * not advance — matching hardware, where the handler occupies the CPU
       * for those scanlines. */
      if (s_irq_cycle_debt) {
@@ -497,7 +533,7 @@ index 4eee55c..7120f76 100644
          if (s_irq_cycle_debt >= cycles) {
              s_irq_cycle_debt -= (uint32_t)cycles;
              if (s_irq_cycle_debt == 0)
-@@ -828,9 +861,15 @@ void glue_run_game_chunk(uint32_t cycles)
+@@ -828,9 +883,15 @@ void glue_run_game_chunk(uint32_t cycles)
   * queue-read where hardware places it after (the S3 giant-ring entry-sound
   * kill). */
  uint64_t g_chunk_yield_count = 0;
@@ -514,7 +550,7 @@ index 4eee55c..7120f76 100644
          uint32_t now = g_audio_cycle_counter;
          if (s_main_cpu_divisor > 1 && !s_irq_in_progress && now > s_budget_cyc_seen) {
              uint32_t elapsed = now - s_budget_cyc_seen;
-@@ -889,9 +928,40 @@ void glue_sr_written(void)
+@@ -889,9 +950,40 @@ void glue_sr_written(void)
   * is picked up as raster debt by the own-backend handler paths (V-int DMA). */
  void glue_charge_68k_stall(uint32_t cycles)
  {
@@ -556,7 +592,7 @@ index 4eee55c..7120f76 100644
  }
  
  /* Called from Clown68000_Interrupt during Iterate when VBlank/HBlank fires. */
-@@ -984,6 +1054,7 @@ static void own_deliver_vint(GVDP *vdp)
+@@ -984,15 +1076,152 @@ static void own_deliver_vint(GVDP *vdp)
      uint8_t vbla_routine_at_entry =
          glue_peek8(g_game_layout.vint_routine_addr & 0xFFFFFF);
  #endif
@@ -564,7 +600,10 @@ index 4eee55c..7120f76 100644
      if (genesis_force_interp()) {
          /* Interpret the V-int handler body from the level-6 autovector; delivery
           * (A7/stack save-restore, stamp rebase, cycle charging) is identical. */
-@@ -993,6 +1064,142 @@ static void own_deliver_vint(GVDP *vdp)
+-        m68k_interp_run_handler(m68k_read32(0x78) & 0xFFFFFFu);
++        interp_handler_run(m68k_read32(0x78) & 0xFFFFFFu);
+     } else
+     if (g_game_spec.call_vblank) g_game_spec.call_vblank();
      s_irq_cycle_debt += g_audio_cycle_counter - cyc_before;
      if (s_irq_cycle_debt)
          s_irq_cycle_debt_level = 6;
@@ -707,7 +746,16 @@ index 4eee55c..7120f76 100644
  #ifdef GEN_DEV_TRACE
      /* [IRQ-DEBT] a V-int handler owing more than one full frame of raster
       * debt freezes the main loop for multiple wall frames (and with it the
-@@ -1102,6 +1309,14 @@ void glue_own_interrupt(int level, GVDP *vdp)
+@@ -1065,7 +1294,7 @@ static void own_run_handler_interleaved(int level, GVDP *vdp)
+     uint8_t saved_vb = vdp->in_vblank; vdp->in_vblank = 1;
+     g_rte_pending = 0; g_rte_pending_ptr = &s_rte_dummy; g_rte_pending = 0;
+     if (genesis_force_interp()) {
+-        m68k_interp_run_handler(m68k_read32(level == 6 ? 0x78 : 0x70) & 0xFFFFFFu);
++        interp_handler_run(m68k_read32(level == 6 ? 0x78 : 0x70) & 0xFFFFFFu);
+     } else
+     if (level == 6) { if (g_game_spec.call_vblank) g_game_spec.call_vblank(); }
+     else            { if (g_game_spec.call_hblank) g_game_spec.call_hblank(); }
+@@ -1102,6 +1331,14 @@ void glue_own_interrupt(int level, GVDP *vdp)
      int imask = (g_cpu.SR >> 8) & 7;
  
      if (level == 6) {
@@ -722,7 +770,16 @@ index 4eee55c..7120f76 100644
          /* Fire V_Int once per wall frame, exactly like hardware — NOT only when
           * the game has parked at WaitForVBlank. If the 68K currently has IRQs
           * masked, latch it and deliver when the mask drops instead of losing it.
-@@ -1189,6 +1404,7 @@ int glue_own_vint_service_latched(GVDP *vdp)
+@@ -1165,7 +1402,7 @@ void glue_own_interrupt(int level, GVDP *vdp)
+         uint32_t cyc_before = g_audio_cycle_counter;
+         if (genesis_force_interp()) {
+             /* Interpret the H-int handler body from the level-4 autovector. */
+-            m68k_interp_run_handler(m68k_read32(0x70) & 0xFFFFFFu);
++            interp_handler_run(m68k_read32(0x70) & 0xFFFFFFu);
+         } else
+         if (g_game_spec.call_hblank) g_game_spec.call_hblank();
+         s_irq_cycle_debt += g_audio_cycle_counter - cyc_before;
+@@ -1189,6 +1426,7 @@ int glue_own_vint_service_latched(GVDP *vdp)
  {
      if (!s_own_vint_latched || !s_game_running) return 0;
      if(s_native_pc_scope && s_native_instruction_open)return 0;
@@ -730,7 +787,24 @@ index 4eee55c..7120f76 100644
      /* Deliver as soon as the mask drops; do NOT hold behind outstanding raster
       * debt (that indefinitely-deferred S1's SEGA-screen V-int — see
       * glue_own_interrupt). Debt is still charged/drained for cycle stamping. */
-@@ -1414,6 +1630,9 @@ void glue_service_vblank(void)
+@@ -1275,6 +1513,16 @@ extern uint32_t m68k_read32(uint32_t);
+  * yield to main loop for one frame. */
+ void glue_yield_for_vblank(void)
+ {
++    /* s135 dev trace: env-gated yield-site probe (inert default). */
++    {
++        static uint64_t s_ydbg_hits;
++        static int s_ydbg_on = -1;
++        if (s_ydbg_on < 0) s_ydbg_on = getenv("GENESIS_DBG_YIELD") ? 1 : 0;
++        if (s_ydbg_on && ((++s_ydbg_hits & 0x3FFu) == 0))
++            fprintf(stderr, "[DBG-YIELD] hits=%llu pc=%06X w516=%04X\n",
++                    (unsigned long long)s_ydbg_hits, g_cpu.PC & 0xFFFFFFu,
++                    (unsigned)m68k_read16(0xFF0516));
++    }
+     if (s_in_vblank_service || s_irq_in_progress)
+         return;   /* inside a handler (atomic or interleaved) — don't re-park */
+     s_watchdog_counter = 0;
+@@ -1414,6 +1662,9 @@ void glue_service_vblank(void)
      /* Handlers now fire from glue_check_vblank (contextual recompiler)
       * at the exact cycle count. No handler here — just bookkeeping. */
  
@@ -740,7 +814,7 @@ index 4eee55c..7120f76 100644
  
      glue_reset_frame_sync();
  
-@@ -1710,6 +1929,7 @@ void glue_restart_game_fiber(uint32_t resume_pc)
+@@ -1710,6 +1961,7 @@ void glue_restart_game_fiber(uint32_t resume_pc)
      s_chunk_cycles = 0;
      s_irq_cycle_debt = 0;
      s_irq_cycle_debt_level = 0;
@@ -748,7 +822,7 @@ index 4eee55c..7120f76 100644
      s_watchdog_counter = 0;
      s_vblank_fired_this_frame = 0;
      s_vblank_executed_this_frame = 0;
-@@ -1842,16 +2062,40 @@ static inline void spin_check(uint32_t byte_addr, int is_write)
+@@ -1842,16 +2094,40 @@ static inline void spin_check(uint32_t byte_addr, int is_write)
   * machine_z80_sync_to. Z80 domain = Z80 address space $A00000-$A0FFFF (RAM,
   * YM2612, bank register), BUSREQ $A11100 and RESET $A11200. One choke point
   * for all six 68K accessors, so no access shape can bypass it. */
@@ -797,7 +871,7 @@ index 4eee55c..7120f76 100644
  }
  
  /* Bounded no-progress fallback for Z80 RAM polls the scheduler cannot
-@@ -1916,6 +2160,75 @@ static int z80_no_progress_bound(uint32_t addr)
+@@ -1916,6 +2192,75 @@ static int z80_no_progress_bound(uint32_t addr)
      return 0;
  }
  
@@ -873,7 +947,7 @@ index 4eee55c..7120f76 100644
  uint16_t m68k_read16(uint32_t byte_addr)
  {
      byte_addr &= 0xFFFFFFu;
-@@ -2045,17 +2358,101 @@ uint32_t m68k_read32(uint32_t byte_addr)
+@@ -2045,17 +2390,101 @@ uint32_t m68k_read32(uint32_t byte_addr)
      return ((uint32_t)hi << 16) | (uint32_t)lo;
  }
  
@@ -975,7 +1049,7 @@ index 4eee55c..7120f76 100644
      HYBRID_BUMP_CYCLES();
      if (g_mem_write_trace_fn) {
          g_mem_write_trace_fn(byte_addr,      (uint8_t)(val >> 8), g_audio_cycle_counter);
-@@ -2069,8 +2466,10 @@ void m68k_write8(uint32_t byte_addr, uint8_t val)
+@@ -2069,8 +2498,10 @@ void m68k_write8(uint32_t byte_addr, uint8_t val)
      byte_addr &= 0xFFFFFFu;
      watchdog_check(byte_addr, 1, val);
      bus_ring_push(byte_addr, 3);
@@ -986,7 +1060,7 @@ index 4eee55c..7120f76 100644
      if (s_io_log_enabled && byte_addr >= 0xA10000u && byte_addr <= 0xA1001Fu) {
          if (s_io_log_count < 200) {
              fprintf(stderr, "[IO-W] $%06X <= 0x%02X (vblk=%d frame=%"PRIu64")\n",
-@@ -2089,12 +2488,15 @@ void m68k_write32(uint32_t byte_addr, uint32_t val)
+@@ -2089,12 +2520,15 @@ void m68k_write32(uint32_t byte_addr, uint32_t val)
      byte_addr &= 0xFFFFFFu;
      watchdog_check(byte_addr, 1, (uint32_t)(val >> 16));
      bus_ring_push(byte_addr, 5);
@@ -1002,7 +1076,7 @@ index 4eee55c..7120f76 100644
      /* Bump once for the whole 32-bit op — both halves at same cycle.
       * Critical for VDP control port: the VDP latches a 32-bit command
       * from two consecutive 16-bit writes. If VDP sync runs between
-@@ -2164,6 +2566,14 @@ uint32_t glue_peek32(uint32_t addr)
+@@ -2164,6 +2598,14 @@ uint32_t glue_peek32(uint32_t addr)
             (uint32_t)gbus_peek16(&g_machine.bus, (addr + 2u) & 0xFFFFFFu);
  }
  
@@ -1017,7 +1091,7 @@ index 4eee55c..7120f76 100644
  static int host_is_z80_ram(uint32_t addr)
  {
      return addr >= 0xA00000u && addr < 0xA10000u && (addr & 0xFFFFu) < 0x2000u;
-@@ -2524,6 +2934,20 @@ void genesis_log_dispatch_miss(uint32_t addr)
+@@ -2524,6 +2966,20 @@ void genesis_log_dispatch_miss(uint32_t addr)
      log_true_miss(addr);
  }
  
@@ -1038,7 +1112,7 @@ index 4eee55c..7120f76 100644
  /* NOTE: call_by_address() is implemented by sonic_dispatch.c (generated).
   * Do not define it here; it would conflict with the generated implementation. */
  
-@@ -2913,3 +3337,29 @@ int glue_rb_fiber_stack_range(uintptr_t *lo, uintptr_t *top)
+@@ -2913,3 +3369,29 @@ int glue_rb_fiber_stack_range(uintptr_t *lo, uintptr_t *top)
  {
      return s_game_fiber ? fiber_stack_range(s_game_fiber, lo, top) : -1;
  }
@@ -1263,7 +1337,7 @@ index b1dc3fe..7f0f4d5 100644
 +/* Cancel auto-play and release all scripted holds (human takeover). */
 +void    input_script_abort(void);
 diff --git a/runner/m68k_interp.c b/runner/m68k_interp.c
-index 1290d52..92e0bae 100644
+index 1290d52..5144d08 100644
 --- a/runner/m68k_interp.c
 +++ b/runner/m68k_interp.c
 @@ -14,10 +14,12 @@
@@ -1462,15 +1536,33 @@ index 1290d52..92e0bae 100644
      g_native_insn_count++;
      g_cycle_accumulator   += (uint32_t)cyc;
      g_audio_cycle_counter += (uint32_t)cyc;
-@@ -1326,6 +1462,7 @@ static void interp_account_cycles(const M68KInstr *ins) {
+@@ -1326,6 +1462,25 @@ static void interp_account_cycles(const M68KInstr *ins) {
  /* Execute one instruction at g_cpu.PC; advance g_cpu.PC. */
  M68kiStatus m68k_interp_step(void) {
      uint32_t pc = g_cpu.PC & 0xFFFFFFu;
 +    rdb_watch_note(pc);
++    /* s135 dev trace: env-gated value probe at one PC (inert default). */
++    {
++        static uint32_t s_dbg_pc = 0xFFFFFFFFu;
++        static int s_dbg_init;
++        static uint64_t s_dbg_hits;
++        if (!s_dbg_init) {
++            s_dbg_init = 1;
++            const char *e = getenv("GENESIS_DBG_PC");
++            if (e && *e) s_dbg_pc = (uint32_t)strtoul(e, 0, 16) & 0xFFFFFFu;
++        }
++        if (pc == s_dbg_pc && ((++s_dbg_hits & 0x3FFu) == 0)) {
++            fprintf(stderr,
++                    "[DBG-PC] pc=%06X hits=%llu SR=%04X w516=%04X w5D4=%02X a7=%06X\n",
++                    pc, (unsigned long long)s_dbg_hits, (unsigned)g_cpu.SR,
++                    (unsigned)m68k_read16(0xFF0516), (unsigned)m68k_read8(0xFF05D4),
++                    g_cpu.A[7] & 0xFFFFFFu);
++        }
++    }
      if (!pc_fetchable(pc)) { g_m68ki_bad_pc = pc; return M68KI_HALT_BADADDR; }
      if (interp_game_hook(pc)) { g_cpu.PC = pop32_rts() & 0xFFFFFFu; return M68KI_OK; }
  
-@@ -1343,6 +1480,12 @@ M68kiStatus m68k_interp_step(void) {
+@@ -1343,6 +1498,12 @@ M68kiStatus m68k_interp_step(void) {
          return M68KI_HALT_UNIMPL;
      }
      g_cpu.PC = next & 0xFFFFFFu;
@@ -1483,7 +1575,7 @@ index 1290d52..92e0bae 100644
      /* Mirror the generated code's per-instruction cycle accounting + VBlank
       * servicing so a floor run keeps the 68K clock advancing and lets the VBla
       * handler fire / the game fiber yield between interpreted instructions,
-@@ -1481,7 +1624,12 @@ M68kiStatus m68k_interp_run_handler(uint32_t entry_pc) {
+@@ -1481,7 +1642,12 @@ M68kiStatus m68k_interp_run_handler(uint32_t entry_pc) {
      int trap_depth = 0;   /* TRAPs taken inside the handler, not yet RTE'd */
      for (;;) {
          uint32_t pc = g_cpu.PC & 0xFFFFFFu;
@@ -1497,7 +1589,7 @@ index 1290d52..92e0bae 100644
          if (interp_game_hook(pc)) {
              /* Implicit RTS; at depth 0 it ends the handler body like RTE. */
              if (depth == 0) return M68KI_OK;
-@@ -1491,9 +1639,6 @@ M68kiStatus m68k_interp_run_handler(uint32_t entry_pc) {
+@@ -1491,9 +1657,6 @@ M68kiStatus m68k_interp_run_handler(uint32_t entry_pc) {
          }
  
          M68KInstr ins;
