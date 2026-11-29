@@ -1,0 +1,2 @@
+# Shell scripts run under WSL/Linux bash from the Windows checkout: keep LF.
+*.sh text eol=lf
