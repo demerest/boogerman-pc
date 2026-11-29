@@ -49,23 +49,27 @@ const GameSpec g_game_spec = {
     .on_post_reset = engine_post_reset,
 };
 
-/* Same values as the generated per-profile layouts (US and EU identical). */
+/* Same values as the generated per-profile layouts (US and EU identical).
+ * s138: M3 map (s69/s126) + [widescreen] stage-1 gate. game_mode is the LOW
+ * byte of the mode word FF0244 (peek8 semantics); FF0516 stays vint_routine.
+ * No ws_extra_ram_addr / redraw_flag_addr: guest code is unmodified in this
+ * build, widening is present-time only (actors cull at 320 until stage 2). */
 const GameRamLayout g_game_layout = {
-    .game_mode_addr     = 0x00FF0516u,
+    .game_mode_addr     = 0x00FF0245u,
     .vint_runcount_addr = 0x00FF0288u,
     .vint_routine_addr  = 0x00FF0516u,
-    .plc_pending_addr   = 0x00000000u,
+    .plc_pending_addr   = 0x00FF0254u,
     .initial_ssp        = 0x00FF0200u,
     .vbla_stack         = 0x00FF0200u,
     .intr_stack         = 0x00FF0200u,
-    .player_object_addr = 0x00000000u,
-    .level_modes        = { 0 },
-    .level_mode_count   = 0,
-    .ws_capable         = 0,
+    .player_object_addr = 0x00FF1A0Eu,
+    .level_modes        = { 0x10, 0x24 },
+    .level_mode_count   = 2,
+    .ws_capable         = 1,
     .ws_extra_ram_addr  = 0x00000000u,
-    .ws_max_extra_cells = 0,
-    .ws_eligible_modes  = { 0 },
-    .ws_eligible_mode_count = 0,
+    .ws_max_extra_cells = 8,
+    .ws_eligible_modes  = { 0x10, 0x24 },
+    .ws_eligible_mode_count = 2,
     .ws_level_started_addr  = 0x00000000u,
     .ws_two_player_addr     = 0x00000000u,
     .ws_redraw_flag_addr    = 0x00000000u,

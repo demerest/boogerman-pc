@@ -13,15 +13,29 @@
 output_prefix = "boogerman_us"
 
 [ram_layout]
-game_mode      = 0x00FF0516 # word mode index (0/4/8/10/12…); selects VBlank routine
+# s138: M3 map (s69/s126) replaces the pre-M3 placeholders. game_mode is the
+# LOW byte of the mode word FF0244 (peek8 semantics): 0 boot, 1 load/intro,
+# 3 lab crawl, 10 field, 24 sewers, 34+ attract demos. FF0516 stays the
+# V-int dispatch index (vint_routine).
+game_mode      = 0x00FF0245
 vint_runcount  = 0x00FF0288 # word +1 per VBlank ($004E14 addq.w #1,$FF0288)
 vint_routine   = 0x00FF0516 # word: VBlank dispatch index (long ptr table at ROM $4E22; the C literal 20002 is decimal)
-plc_pending    = 0x000000   # TODO: RE — pattern-load cue count (if any)
+plc_pending    = 0x00FF0254 # s126: staged mode; 0252 consumed, 0256 pre-mirror
 initial_ssp    = 0x00FF0200 # from reset vector $0 (reset code re-sets SP here)
 vbla_stack     = 0x00FF0200 # VBlank MOVEM uses the current SP (no switch seen)
 intr_stack     = 0x00FF0200
-player_object  = 0x000000   # TODO: RE — object table base
-level_modes    = []         # TODO: RE — gameplay mode values
+player_object  = 0x00FF1A0E # s126: logic chain head (= player, type 14)
+level_modes    = [0x10, 0x24] # s126: field gameplay modes (swamps 10, sewers 24)
+
+# s138 M6 stage 1: host-side 16:9 presentation. The runner gate renders extra
+# centered columns only in eligible gameplay modes; other screens pillarbox
+# the authentic view. No extra_ram_addr / redraw_flag_addr / [[widescreen_site]]
+# yet: guest code is unmodified, so actors still cull at the authentic 320
+# edge and BG planes wrap-sample the margins (stage 2 = injection sites).
+[widescreen]
+capable          = true
+max_extra_cells  = 8             # 64px/side -> 448px canvas
+eligible_modes   = [0x10, 0x24]  # EXACT mode-byte match (FF0245)
 
 [functions]
 # $010001 is an odd-address auto-discovery artifact (data mid-instruction);

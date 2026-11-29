@@ -18,8 +18,11 @@ interpreter runs your own cartridge dump at runtime.
    PlayStation / Switch Pro). In CONTROLS, press A on a row and then the
    new key or pad button to rebind it.
 4. Settings: window scale, fullscreen, integer scale, linear filter,
-   volume, audio rate, rewind. Saves and settings.ini live next to the
-   executable.
+   widescreen 16:9, volume, audio rate, rewind. Saves and settings.ini
+   live next to the executable. Widescreen renders extra background on
+   each side during levels (16:9 canvas; menus stay centered 4:3 with
+   black bars). Actors and HUD keep their original positions - a wider
+   view, not a remaster. Off = authentic 4:3, pixel-identical.
 5. Steam Deck: add BoogermanEngine as a non-Steam game, or run
    gamescope -f -- ./BoogermanEngine. The launcher is fully gamepad
    navigable (d-pad/left stick move, A select, B back, Start play).

@@ -64,10 +64,10 @@ Sessions section; the ordered open plan lives in Next Work.
 - **M6 — enhancements (optional, IN PROGRESS s138).** Widescreen
   injection, 60 fps presentation with unchanged simulation,
   internal-res redraws — each behind a fidelity guarantee (options
-  off ⇒ byte-identical output). Stage 1 s138: host-side 16:9 canvas +
-  mode-gated margins + launcher toggle. Stage 2: guest-side
-  [[widescreen_site]] widening, high-refresh presentation adapter,
-  HD redraws.
+  off ⇒ byte-identical output). Stage 1 DONE s138: host-side 16:9 canvas +
+  mode-gated margins + launcher toggle (off byte-identical, hash-proven;
+  on guest-exact). Stage 2: guest-side [[widescreen_site]] widening,
+  high-refresh presentation adapter, HD redraws.
 - **M7 — launcher extensions (planned, user request 2026-11-30).**
   Saves management, cheats, level select, local/online co-op mod.
   Feasibility notes in Next Work item 3.
@@ -3605,6 +3605,48 @@ Sessions section; the ordered open plan lives in Next Work.
     Private v0.1.2 remains current for the ROM-derived hybrid profiles.
   * => Next: item 3 M4/M6 polish.
 
+- **Session 138 (2026-11-30): ROADMAP restructure (Milestones / Sessions /
+  Next Work) + M6 stage-1 widescreen — off byte-identical, on guest-exact.**
+  * ROADMAP: three sections; checkmarks to actual state (M0–M5 ✓, M6 in
+    progress, M7 new); sessions s3–s137 lifted verbatim from under the M2
+    bullet; Next Work refreshed. M7 = launcher extensions per user request
+    (2026-11-30): Saves Management, Cheats, Level Select, Local/Online Co-op
+    Mod (feasibility notes in Next Work item 3).
+  * M6 stage 1 (host-side, present-time only): the upstream widescreen gate
+    wired to Boogerman — [widescreen] capable / max_extra_cells=8 /
+    eligible_modes=[0x10,0x24] in both profiles; engine adapter g_game_layout
+    refreshed to the M3 map (game_mode=FF0245 = LOW byte of the FF0244 mode
+    word; player_object FF1A0E; plc_pending FF0254; level_modes 10/24).
+    Launcher Settings gains WIDESCREEN 16:9 (persists via app_config_save;
+    settings.ini arms the gate even without the env). Headless:
+    GENESIS_WIDESCREEN=1.
+  * Gate semantics: extra 64px/side ONLY in eligible gameplay modes; fixed
+    448px 16:9 canvas, other screens pillarbox the authentic view; no RAM
+    poke / no [[widescreen_site]] ⇒ guest code unmodified. Stage-1 limits:
+    actors cull at the authentic 320 edge, HUD keeps guest positions, BG
+    planes wrap-sample the margins (the in-VRAM plane window covers them
+    in-level).
+  * VERIFIED Win: engine f100 census OFF and ON 1194153/61816/81/11 EXACT;
+    EU f2024 pc=005158 OFF/ON EXACT; hybrid US 1194159/61816/81/11 + hybrid
+    EU f2024 EXACT (bat env: US lockstep=boot, EU lockstep=1); full
+    13001-frame US route OFF and ON all 8 markers EXACT + DONE 13001;
+    **f13000 framebuffer SHA-256 BYTE-IDENTICAL pre-s138 v0.2.0 engine vs
+    s138 engine (OFF)**; launcher UI autotest persists scale 4 / fullscreen
+    1 / widescreen 1 / freq 32000 / skip 1. Visual: field + sewers margins
+    show coherent adjacent BG; lab cutscene pillarboxed. Linux (WSL gcc):
+    same matrix EXACT — UI persistence, census off/on, EU f2024 off/on,
+    full route off/on 8 markers + DONE 13001.
+  * PITFALLS: a UI test leaving widescreen=1 in settings.ini silently arms
+    later "OFF" parity runs (rm settings.ini between); PS 5.1 EAP=Stop
+    aborts on native stderr; ROM-select RESETS the menu cursor to 0; audio
+    default 48000 (two lefts → 32000); capture PNGs named by capture INDEX;
+    hybrid EU needs LOCKSTEP=1; CYC-STATS v0286 wraps to the next log line.
+  * Tooling: tools/s138-win-test{,-b,-c,-d,-e}.ps1 + s138-linux-test.sh.
+    No submodule edits (the gate is upstream present-time API); gitlinks
+    stay 9907e77f40 / 6f705f2.
+  * => Next: M6 stage 2 (injection sites / presentation adapter / HD
+    redraws), then M7.
+
 ## Next Work
 
 Anticipated, in order. Closed items kept as one-line history.
@@ -3613,13 +3655,14 @@ Closed: s134 EU audio interruptions gone (user PC+Deck re-test of
 v0.1.2); s137 public-safe package PUBLISHED as v0.2.0 (user-approved;
 private v0.1.2 stays current for the ROM-derived hybrid profiles).
 
-1. M6 stage 1 (s138, active): widescreen presentation — [widescreen]
-   config in both profiles + engine adapter (with the M3 ram_layout
-   refresh), launcher Settings toggle, fidelity proof: options off ⇒
-   byte-identical 4:3; on ⇒ guest census/route/EU anchor EXACT (present-
-   time only). Known stage-1 limit: actors cull at the authentic 320
-   edge (guest logic), BG planes wrap-sample the margins.
-2. M6 stage 2: guest-side widening — RE Boogerman object-cull /
+1. CLOSED s138: M6 stage 1 widescreen presentation — [widescreen] config
+   in both profiles + engine adapter (M3 ram_layout refresh), launcher
+   Settings toggle. Fidelity proven: off ⇒ f13000 framebuffer SHA-256
+   byte-identical to the pre-s138 v0.2.0 engine; on ⇒ census/route/EU
+   anchor EXACT (present-time only). Known stage-1 limit: actors cull at
+   the authentic 320 edge (guest logic), HUD keeps guest positions, BG
+   planes wrap-sample the margins.
+2. M6 stage 2 (active): guest-side widening — RE Boogerman object-cull /
    tile-load bounds into [[widescreen_site]] injections (hybrid) and a
    runtime-patch equivalent for the engine build; 60 fps / high-refresh
    presentation (upstream video.presentation_rate needs a clean-room
