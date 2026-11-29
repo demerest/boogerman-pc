@@ -2802,14 +2802,52 @@ verifiable much sooner.
     * METHOD: e1–e6 + u1; web w–w4; per-iteration full X-chain diff; raw
       store-stream pass-count census; runtime-evidence TOMLs; seed trial +
       revert + rebuild + baseline/anchor re-verify.
+  - **Session 117 (2026-11-29): single-policy interp fallback (nominal model
+    for untabled PCs) adopted, regression-free; REFUTES s116 PRM-undercharge
+    seed; brake gap re-localized to a resume-vs-pad per-tick phase slip;
+    lockstep/Z80 knob matrix exonerated. US anchor 1193853 + route held.**
+    * ENGINE: interp_account_cycles now falls back to m68k_68000_nominal_cycles
+      (the SAME clean-room model codegen stamps with) for PCs absent from the
+      stamped table, replacing the legacy PRM port that keyed non-MOVE operand
+      costs off dst_ea (decoder leaves it 0=Dn) and undercharged ~27% of insns.
+      PRM port retained behind GENESIS_INTERP_EXACT_COSTS=off. m68k_timing.c
+      added to the runner via native/CMakeLists.txt (s111 game_cycles precedent).
+    * REGRESSION-FREE: US f100 insns 1193853 (u2) held; US replay-best route
+      frame-identical alive (u3: attract 1820 / Start 2353 / level-init 2829 /
+      flush 10409 / mode24 10439 / exit 12706+12737). EU iter0016–001A window
+      byte-identical to s116e3.
+    * REFUTATION: the nominal fallback did NOT close the iter0018 brake gap ⇒
+      s116's "attract interp costs not exact (PRM undercharge)" is NOT the seed.
+      The attract critical path (spins 000786/0007C2, title 005960, demo commit
+      005AC0, physics 2752) is ALREADY in the stamped table (emitted); the
+      untabled interp PCs are not on the brake critical path.
+    * RE-LOCALIZATION: per-frame ledger from demo start — web accels +0x20/iter
+      (0500→0600) then ONE −0x180 brake @2085 (iter0018 pass2); native runs the
+      RIGHT-held accel+clamp (07A0→0620→0600) every iter, never brakes @0018.
+      Disasm: 8BD8/8C04=ADDI #01A0 (RIGHT accel), 33EA/3410=SUB D0 (decel/clamp);
+      brake = path with pad RIGHT RELEASED (both ADDIs skipped, −0180). Demo pad
+      stream advances per V-int; web's iter0018 physics pass slips one V-int and
+      reads the release entry, native's stays on the increment frame (hold).
+      ⇒ resume-vs-pad per-tick phase slip (s113 class): static-nominal-vs-
+      clown68000 dynamic-cost race at the V-int delivery point. Native's later
+      brake @2351 aligns web's 2nd brake @2368 (boot offset) ⇒ only the early
+      0018 release is skipped (one-tick slip, not a stream-index offset).
+    * KNOB MATRIX exonerated: lockstep boot-only(2)/off(0)/Z80-sync-off (e3/e4/e5)
+      all leave the 1/3-frame iteration bunching + missing 0018 brake unchanged.
+    * => Next s118: clown68000-identical costs (re-stamp table from vendored
+      clown68000 or runtime dynamic interp costs) to align the V-int delivery
+      point; codegen alias/in-function dispatch for 014AF0+014CC2.
+    * METHOD: e1–e5 + u2/u3; web w4 ledger; s70 disasm 33A0/8BC0/92E0; knob
+      matrix; US route marker re-verify; submodule commit 8f2a3f1 (local).
   Next experiments (anticipated, in order):
-  1. EU demo-tail misplay (s117): close the iter-0018 missed-brake per-tick
-     gap — extend exact cycle costs to the attract/demo PCs (2752/26FE/3410/
-     931C/4970/45F0/8C04/274C) or boot-safe uniform interp costs during
-     attract only; re-census iter 0018 brake + tail/early-exit. Separately,
-     codegen in-function dispatch for coroutine-resume interior labels
-     (014AF0+014CC2 together) to retire the f3652 excursion without boot
-     regression; US route + anchors after any engine edit.
+  1. EU demo-tail phase slip (s118): make native charge clown68000-identical
+     per-insn costs (re-stamp the cycles table from the vendored clown68000
+     model, or runtime dynamic costs for interp) so the V-int delivery point
+     matches web and the iter0018 physics resume reads the pad release;
+     re-census brake + tail/early-exit. Separately, codegen alias/in-function
+     dispatch for coroutine-resume interior labels (014AF0+014CC2 together;
+     function_aliases/entry-ownership already present) to retire the f3652
+     excursion without boot regression; US route + anchors after any engine edit.
   2. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
      service tick/acks (2B6 pad history wrap), 054C/0524/0548, Z80 iff1/$0038
      handler; retire the s59/s60/s61/s62 emulations; audio fidelity.

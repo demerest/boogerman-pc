@@ -1572,3 +1572,39 @@ silently filters taps above 0x2212 — set HI≥550A to tap the 54FC span.
   trial), e6 (2100f revert check), u1; web w2/w3/w4. NEXT s117: exact costs on
   attract PCs / boot-safe uniform interp to close iter-0018 brake gap;
   codegen in-function switch for 014AF0+014CC2; then M3 sound/Z80.
+  — COMPLETED by s117 (below): nominal-model fallback adopted (regression-free)
+  but it does NOT close the gap ⇒ PRM-undercharge seed REFUTED; re-localized to
+  a resume-vs-pad phase slip.
+
+## s117: single-policy interp fallback adopted; PRM-undercharge seed REFUTED;
+brake = demo pad RIGHT-release sampled one V-int late on web (phase slip);
+lockstep/Z80 exonerated (2026-11-29)
+- **ENGINE**: interp_account_cycles fallback for untabled PCs now =
+  m68k_68000_nominal_cycles (same clean-room model codegen stamps with), not the
+  legacy PRM port (which keyed non-MOVE operand EA off dst_ea=0=Dn, undercharging
+  ~27%). PRM port kept behind GENESIS_INTERP_EXACT_COSTS=off. m68k_timing.c added
+  to runner (native/CMakeLists.txt). Submodule commit 8f2a3f1 (local, never push).
+- **REGRESSION-FREE**: US f100 insns 1193853 (u2); US replay-best route
+  frame-identical (u3: 1820/2353/2829/10409/10439/12706/12737). EU iter0016–001A
+  window byte-identical to s116e3 ⇒ fallback behavior-neutral on attract path.
+- **REFUTATION**: attract critical path (spins 000786/0007C2, 005960, 005AC0,
+  2752) is ALREADY stamped/emitted; untabled interp PCs not on brake path ⇒
+  s116 "PRM undercharge" is not the seed.
+- **VELOCITY SEMANTICS** (s70 d1/d2/d3): 8BD8/8C04 = ADDI #01A0,(54)=FF1A44
+  (RIGHT-held accel, +0x1A0 pre then net +0x20 after −0180); 33EA/3410 =
+  SUB.W D0,(54) (D0=0180 decel/clamp step); 931C = ADDI #0280 (alt accel).
+  Brake (0600→0480) = path with pad RIGHT RELEASED (both ADDIs skipped, −0180).
+- **PAD FEED** (see s100 @005A92): demo stream FFFE00[02B6], word0→02B8→0502,
+  word1→02B4 (next schedule time), advanced when 0286 crosses 02B4. Web's
+  iter0018 physics pass slips one V-int (2085) and samples the release entry;
+  native's pass stays on the increment frame (2071, hold) ⇒ never brakes @0018.
+  Native's later brake @2351 ≈ web 2nd brake @2368 (boot offset) ⇒ one-tick slip,
+  not a stream-index offset. Resume-vs-pad per-tick phase slip (s113 class):
+  static-nominal-vs-clown68000 dynamic-cost race at the V-int delivery point.
+- **KNOB MATRIX**: lockstep 2/0, Z80-sync-off (e3/e4/e5) all leave bunching +
+  missing 0018 brake unchanged ⇒ pacing knobs exonerated.
+- **RUNS**: e1 (2400f X-chain), e2 (CYC-PC histogram), e3/e4/e5 (knob matrix),
+  u2 (f100 anchor), u3 (13000f route); web w4 ledger; disasm s117d1/d2/d3.
+  NEXT s118: clown68000-identical costs (re-stamp table / runtime dynamic interp)
+  to align V-int delivery; codegen alias/in-function dispatch 014AF0+014CC2;
+  then M3 sound/Z80.

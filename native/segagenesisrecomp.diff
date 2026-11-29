@@ -1001,18 +1001,19 @@ index b1dc3fe..7f0f4d5 100644
 +/* Cancel auto-play and release all scripted holds (human takeover). */
 +void    input_script_abort(void);
 diff --git a/runner/m68k_interp.c b/runner/m68k_interp.c
-index 1290d52..457f457 100644
+index 1290d52..146d22d 100644
 --- a/runner/m68k_interp.c
 +++ b/runner/m68k_interp.c
-@@ -14,6 +14,7 @@
+@@ -14,6 +14,8 @@
   */
  #include "m68k_interp.h"
  #include "m68k_decoder.h"   /* recompiler/src — added to the runner include path */
++#include "m68k_timing.h"    /* s117: clean-room nominal model for untabled PCs  */
 +#include "reverse_debug.h"  /* s53 CALLT watch trace */
  #include "rom_parser.h"     /* GenesisRom, rom_read* (decoder's fetch source)    */
  #ifdef GENESIS_COSIM
  #include "game_cycles.h"    /* game_insn_cost — clown-measured baked costs        */
-@@ -660,7 +661,42 @@ long m68k_interp_cov_dump(FILE *f) {
+@@ -660,7 +662,42 @@ long m68k_interp_cov_dump(FILE *f) {
      return n;
  }
  
@@ -1055,7 +1056,7 @@ index 1290d52..457f457 100644
      cov_mark(ins->addr);   /* every interpreted instruction, all entry paths */
      ExtR er; er_init(&er, ins);
      uint32_t fall = ins->addr + ins->byte_length;
-@@ -691,6 +727,39 @@ static M68kiStatus exec_one(const M68KInstr *ins, uint32_t *next_pc) {
+@@ -691,6 +728,39 @@ static M68kiStatus exec_one(const M68KInstr *ins, uint32_t *next_pc) {
          flags_logic(g_cpu.D[ins->reg], M68K_SIZE_L);
          return M68KI_OK;
  
@@ -1095,7 +1096,18 @@ index 1290d52..457f457 100644
      case MN_LEA:
          g_cpu.A[ins->reg] = addr_ea(ins, ins->src_ea, &er);
          return M68KI_OK;
-@@ -1294,6 +1363,42 @@ static int interp_estimate_cycles(const M68KInstr *instr) {
+@@ -1178,7 +1248,9 @@ static int interp_ea_read_cost(int ea, M68KSize sz) {
+ }
+ static int interp_ea_write_cost(int ea, M68KSize sz) { return interp_ea_read_cost(ea, sz); }
+ 
+-/* Verbatim port of code_generator.c estimate_cycles_prm(). */
++/* Legacy PRM port, kept only for GENESIS_INTERP_EXACT_COSTS=off (s117).
++ * Superseded by m68k_68000_nominal_cycles: this port keyed non-MOVE operand
++ * costs off dst_ea, which the decoder populates only for MOVE. */
+ static int interp_estimate_cycles(const M68KInstr *instr) {
+     M68KSize sz      = instr->size;
+     int      is_long = (sz == M68K_SIZE_L);
+@@ -1294,6 +1366,42 @@ static int interp_estimate_cycles(const M68KInstr *instr) {
      }
  }
  
@@ -1138,7 +1150,7 @@ index 1290d52..457f457 100644
  /* The emit_cycle_accounting() tail, executed after one interpreted instruction. */
  static void interp_account_cycles(const M68KInstr *ins) {
      int cyc = -1;
-@@ -1301,12 +1406,29 @@ static void interp_account_cycles(const M68KInstr *ins) {
+@@ -1301,12 +1409,40 @@ static void interp_account_cycles(const M68KInstr *ins) {
      /* Charge the SAME clown-measured cost the recompiled code was stamped with,
       * so g_audio_cycle_counter converges with the recomp instead of drifting on
       * a PRM estimate. Falls back to the estimate for addresses not in the table
@@ -1146,6 +1158,7 @@ index 1290d52..457f457 100644
 -     * shipping floor is a validated pacing change (see game_cycles.h). */
 +     * (RAM-resident code). */
      cyc = game_insn_cost(ins->addr);
++    if (cyc < 0) cyc = (int)m68k_68000_nominal_cycles(ins);
 +#else
 +    /* s111: the attract/intro path is interp-executed and the PRM port
 +     * undercharges TST (xxx).L phase-wait spins (4 vs stamped 16), compressing
@@ -1162,7 +1175,17 @@ index 1290d52..457f457 100644
 +        const char *e = getenv("GENESIS_INTERP_EXACT_COSTS");
 +        s_exact_costs = (e && (!strcmp(e, "0") || !strcmp(e, "off"))) ? 0 : 1;
 +    }
-+    if (s_exact_costs) cyc = game_insn_cost(ins->addr);
++    if (s_exact_costs) {
++        cyc = game_insn_cost(ins->addr);
++        /* s117: interp-only PCs (attract/boot service, RAM helpers) are absent
++         * from the stamped table; charge the SAME clean-room nominal model the
++         * recompiler stamps with. The legacy PRM port below keyed non-MOVE
++         * operand costs off dst_ea (decoder leaves it 0 = Dn) and undercharged
++         * them (TST (xxx).W 4 vs 16), desyncing the attract per-tick phase —
++         * the missed demo brake @iter0018 (s116). EXACT_COSTS=off keeps the
++         * legacy port. */
++        if (cyc < 0) cyc = (int)m68k_68000_nominal_cycles(ins);
++    }
  #endif
      if (cyc < 0) cyc = interp_estimate_cycles(ins);
      if (cyc < 0) cyc = 4;                          /* never stall the clock */
@@ -1170,7 +1193,7 @@ index 1290d52..457f457 100644
      g_native_insn_count++;
      g_cycle_accumulator   += (uint32_t)cyc;
      g_audio_cycle_counter += (uint32_t)cyc;
-@@ -1326,6 +1448,7 @@ static void interp_account_cycles(const M68KInstr *ins) {
+@@ -1326,6 +1462,7 @@ static void interp_account_cycles(const M68KInstr *ins) {
  /* Execute one instruction at g_cpu.PC; advance g_cpu.PC. */
  M68kiStatus m68k_interp_step(void) {
      uint32_t pc = g_cpu.PC & 0xFFFFFFu;
@@ -1178,7 +1201,7 @@ index 1290d52..457f457 100644
      if (!pc_fetchable(pc)) { g_m68ki_bad_pc = pc; return M68KI_HALT_BADADDR; }
      if (interp_game_hook(pc)) { g_cpu.PC = pop32_rts() & 0xFFFFFFu; return M68KI_OK; }
  
-@@ -1343,6 +1466,12 @@ M68kiStatus m68k_interp_step(void) {
+@@ -1343,6 +1480,12 @@ M68kiStatus m68k_interp_step(void) {
          return M68KI_HALT_UNIMPL;
      }
      g_cpu.PC = next & 0xFFFFFFu;
@@ -1191,7 +1214,7 @@ index 1290d52..457f457 100644
      /* Mirror the generated code's per-instruction cycle accounting + VBlank
       * servicing so a floor run keeps the 68K clock advancing and lets the VBla
       * handler fire / the game fiber yield between interpreted instructions,
-@@ -1481,7 +1610,12 @@ M68kiStatus m68k_interp_run_handler(uint32_t entry_pc) {
+@@ -1481,7 +1624,12 @@ M68kiStatus m68k_interp_run_handler(uint32_t entry_pc) {
      int trap_depth = 0;   /* TRAPs taken inside the handler, not yet RTE'd */
      for (;;) {
          uint32_t pc = g_cpu.PC & 0xFFFFFFu;
@@ -1205,7 +1228,7 @@ index 1290d52..457f457 100644
          if (interp_game_hook(pc)) {
              /* Implicit RTS; at depth 0 it ends the handler body like RTE. */
              if (depth == 0) return M68KI_OK;
-@@ -1491,9 +1625,6 @@ M68kiStatus m68k_interp_run_handler(uint32_t entry_pc) {
+@@ -1491,9 +1639,6 @@ M68kiStatus m68k_interp_run_handler(uint32_t entry_pc) {
          }
  
          M68KInstr ins;

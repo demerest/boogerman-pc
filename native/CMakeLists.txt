@@ -19,6 +19,9 @@ genesisrecomp_runner_sources(RUNNER TRACE ON REVERSE_DEBUG ON)
 # s111: game_insn_cost lookup for the shipping interp exact-cost knob
 # (GENESIS_INTERP_EXACT_COSTS); the per-game table TU comes with GEN_<prof>.
 list(APPEND RUNNER "${RUNNER_ROOT}/game_cycles.c")
+# s117: the clean-room nominal timing model the recompiler stamps with, for
+# interp PCs absent from the stamped table (attract/boot service, RAM helpers).
+list(APPEND RUNNER "${RECOMP_ROOT}/external/m68k-recomp-core/common/m68k_timing.c")
 
 # Two owned-dump profiles: EU (PAL) and US (NTSC). ROMs stay outside the
 # checkout; paths are relative to each profile's game dir.
@@ -35,6 +38,7 @@ foreach(PROF eu us)
         "${GEN_${PROF}_CYCLES}" "${_game}/spec.c")
     add_dependencies(BoogermanRecomp_${PROF} ${GEN_${PROF}_TARGET})
     target_include_directories(BoogermanRecomp_${PROF} PRIVATE
+        "${RECOMP_ROOT}/external/m68k-recomp-core/common"
         "${GEN_${PROF}_DIR}" "${RUNNER_ROOT}" "${RUNNER_ROOT}/include"
         "${RUNNER_ROOT}/video" "${RUNNER_ROOT}/external/ymfm/src"
         "${RUNNER_ROOT}/external/superzazu" "${RUNNER_ROOT}/external/clowncommon"
