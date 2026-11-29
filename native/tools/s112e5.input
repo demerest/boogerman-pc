@@ -1,0 +1,3 @@
+# s112: EU attract probe, active-rate wait + raster debt + V-int latch-on-freeze.
+WAIT 2700
+DUMP_VDP S:\home\dev\boogerman-pc\native\captures-us\s112e5\vdp.txt

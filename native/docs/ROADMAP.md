@@ -2614,12 +2614,49 @@ verifiable much sooner.
     * => Next: s112 = make the raster/main-loop schedule absorb in-service V-int
       DMA freeze debt so native slips like the oracle (closes EU demo lead +
       stall + CRAM/render); re-verify US route + boot anchors after.
+  - **Session 112 (2026-11-29): raster DMA-freeze debt absorption REWORK built +
+    measured — closes ~4/13 EU lead iters, NOT the slip structure; breaks US
+    route + boot anchors when on ⇒ NO adoption (all knobs default OFF).**
+    * MECHANISM RE-READ: in-service handler cycles (incl. DMA freeze) ALREADY
+      land in s_irq_cycle_debt (own_deliver_vint counter delta) and are paid at
+      488/scanline. The unabsorbed path is MAIN-LOOP freeze: the chunk budget
+      charges at most one scanline yield and drops the remainder at the next
+      chunk's budget reset (fixed per-line grid).
+    * KNOBS (glue.c / genesis_vdp.c, default OFF): GENESIS_RASTER_DMA_DEBT pays
+      main-loop freeze as raster debt (s_irq_cycle_debt + s_main_dma_debt subset,
+      budget baseline re-synced) and LATCHES crossing V-ints until the freeze
+      drains (hardware cannot take IRQs mid-transfer); GENESIS_VDP_WAIT_ACTIVE
+      charges post-boot DATA-port writes at the raster-gated per-word rate via
+      new gvdp_data_write_charge (= dma_freeze_charge: ~27 cyc/word active,
+      ~2.4 blanked — NOT the boot W=6). Probes GENESIS_DMA_DEBT_TRACE /
+      GENESIS_VDP_WAIT_TRACE print charge site (svc/ilv/blanked) and volume.
+    * CHARGE-SITE CENSUS (s112e2/e4): attract cutscene uploads are MAIN-LOOP
+      single-word DATA-port writes (svc=0, blanked=0), 18423 in f2000-2099 —
+      NOT 68K→VDP DMA, NOT copy/fill. They land ~150f EARLIER than web's slip
+      windows (2154+) because native runs ahead ⇒ the s111 frame-matched "no
+      charges in window" reading was a phase-mismatch artifact; s111's
+      "in-service" wording corrected to main-loop data writes.
+    * EFFECT (s112e4/e5 vs web s111w): lead +13 → +9 (0286 383 vs 374; 0288 961
+      vs 958); census STILL paired 43 gap1 / 294 gap2 / 44 gap3 vs web 359 gap2 +
+      14 uncompensated; stall persists (X pin 02D9 @2799). Native uploads are
+      SPREAD (~0.7 write/line) so freeze debt never spans a vblank ⇒ the V-int
+      latch barely fires (e5 vs e4 −1846 insns, identical census).
+    * ADOPTION REFUTED: knobs ON change boot anchors (US f100 insns 1206312 vs
+      1303668; EU 1700822 vs 1796132) and BREAK the US route (s112ur: attract /
+      Start / level-init / flush / exit ALL missing, fallback_hits 109) ⇒ keep
+      default OFF; US default route remains s111ur-identical.
+    * => Next s113: phase-match native upload bursts to web slip windows by 0286
+      iteration index (not wall frame); the residual slip structure tracks
+      demo-playback phase (s100 per-tick fidelity gap), not raster pacing alone.
+    * METHOD: e1/e2/e4/e5/e6 + u1/ur; charge-site + wait traces; slip census;
+      boot-insn anchors; route markers.
   Next experiments (anticipated, in order):
-  1. EU fidelity (s112): make the fixed per-line raster absorb in-service V-int
-     DMA freeze debt (s111 root: web slips 14x during cutscene uploads, native
-     ~0 net ⇒ +13 iter lead, demo stall, CRAM/render black). Scheduler rework
-     (M3 scale); then re-verify US route + boot anchors; then the 0286 span
-     residual (boot-only 79-80 vs web 83) via M3 sound/Z80 RE.
+  1. EU fidelity (s113): phase-match the cutscene upload bursts (native f2000s
+     vs web slip windows 2154+) by 0286 iteration index, and close the demo
+     per-tick playback fidelity gap (s100) that shifts/spreads native uploads;
+     the s112 raster-debt knobs stay default-off measured tools. Then re-verify
+     US route + boot anchors; then the 0286 span residual (boot-only 79-80 vs
+     web 83) via M3 sound/Z80 RE.
   2. M3 sound/Z80 RE to retire assists: A65 status source block (143C copy), 284
      service tick/acks (2B6 pad history wrap), 054C/0524/0548, Z80 iff1/$0038
      handler; retire the s59/s60/s61/s62 emulations; audio fidelity.

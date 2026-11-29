@@ -1382,3 +1382,33 @@ silently filters taps above 0x2212 — set HI≥550A to tap the 54FC span.
 - **RUNS**: e0/e1/e2/e3/e3b/e4 + web s111w; slip census; US u2/ur.
   NEXT s112: raster absorbs in-service V-int DMA freeze debt; re-verify US
   route + boot anchors; then 0286 span residual via M3.
+  — COMPLETED by s112 (below); the "in-service DMA" wording is corrected there.
+
+## s112: raster DMA-freeze debt absorption rework — main-loop DATA-write uploads located; ~4/13 lead closed, slip structure NOT closed; knobs break US route ⇒ default OFF (2026-11-29)
+
+- **MECHANISM**: in-service handler cycles (incl. DMA freeze) already land in
+  `s_irq_cycle_debt` (own_deliver_vint counter delta) and are paid at
+  488/scanline. The unabsorbed path is MAIN-LOOP freeze: the chunk budget
+  charges at most one scanline yield, remainder dropped at next chunk reset.
+- **UPLOAD PATH LOCATED (charge-site trace)**: attract cutscene uploads are
+  MAIN-LOOP single-word VDP DATA-port writes (svc=0, blanked=0), 18423 in
+  f2000-2099 — NOT 68K→VDP DMA and NOT copy/fill (corrects s111's "in-service
+  DMA" / "uploads use DMA" readings). They land ~150f EARLIER than web's slip
+  windows (2154+) because native runs ahead ⇒ frame-matched absence was a
+  phase-mismatch artifact.
+- **KNOBS (default OFF)**: `GENESIS_RASTER_DMA_DEBT` (main-loop freeze →
+  raster debt + `s_main_dma_debt`; crossing V-ints latched until drain);
+  `GENESIS_VDP_WAIT_ACTIVE` (post-boot data writes at raster-gated per-word
+  rate, new `gvdp_data_write_charge` = ~27 cyc/word active / ~2.4 blanked);
+  probes `GENESIS_DMA_DEBT_TRACE` / `GENESIS_VDP_WAIT_TRACE`.
+- **EFFECT**: lead +13 → +9 (0286 383 vs web 374); census still paired
+  43/294/44 vs web 359 gap2 + 14 uncompensated; stall persists (X pin 02D9).
+  Native uploads SPREAD (~0.7 write/line) ⇒ freeze never spans a vblank ⇒
+  V-int latch barely fires. Residual slip structure tracks demo-playback
+  phase (s100 per-tick gap), not raster pacing alone ⇒ s113 phase-match by
+  0286 iteration index.
+- **ADOPTION REFUTED**: knobs ON change boot anchors (US f100 1206312 vs
+  1303668; EU 1700822 vs 1796132) and BREAK US route (s112ur all markers
+  missing, fallback_hits 109). US default route remains s111ur-identical.
+- **RUNS**: e1/e2/e4/e5/e6 + u1/ur; charge-site + wait traces; slip census.
+  NEXT s113: phase-matched upload-burst comparison + demo per-tick fidelity.

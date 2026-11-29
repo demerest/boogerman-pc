@@ -1,0 +1,4 @@
+# s112: EU attract probe under GENESIS_RASTER_DMA_DEBT=1 (main-loop DMA freeze
+# paid as full raster debt) — DUMP_VDP at 2700 (CRAM palette check).
+WAIT 2700
+DUMP_VDP S:\home\dev\boogerman-pc\native\captures-us\s112e1\vdp.txt

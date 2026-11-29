@@ -1,0 +1,3 @@
+# s112: EU attract probe, knob on + charge-site trace + wide OBJ-TL addrs.
+WAIT 2700
+DUMP_VDP S:\home\dev\boogerman-pc\native\captures-us\s112e2\vdp.txt
