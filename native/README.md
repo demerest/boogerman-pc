@@ -161,6 +161,19 @@ Audited against the engine runner (`input_map.c`, `gamepad.c`,
   embeds ROM-derived compiled game code: **local personal use only — never
   commit, upload or redistribute it.**
 
+## Releases (s130)
+
+Prebuilt packages are published as release assets of the **private** repo
+`demerest/boogerman-pc-releases` (v0.1.0 = s129 builds): sign in as demerest
+on any device and download from its Releases page. Private by decision: the
+binaries embed ROM-derived compiled game code, so public redistribution is
+off the table (the bloodborne_pc precedent distributes an engine that loads
+the dump at runtime; ours bakes the translated code in). Assets can be
+re-uploaded to a public repo later if the decision changes; prior public
+exposure cannot be undone. A public-safe "engine-only" variant (runtime
+interpreter build, dump required at play time) is the possible future path
+to public releases.
+
 ## License
 
 Framework + reference: **PolyForm Noncommercial 1.0.0**. Our adapter/config:

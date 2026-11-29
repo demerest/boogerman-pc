@@ -3272,13 +3272,41 @@ verifiable much sooner.
     * No engine/CMake change; gitlinks stay 9907e77f40.
     * => Next: user copies tarball + ROMs to Deck and reports; fallback =
       on-device build-linux.sh; then M4/M6 polish (item 2).
+  - **Session 130 (2026-11-29): releases hosted PRIVATE (user decision);
+    bloodborne_pc precedent analyzed; interpreter build = public-safe path.**
+    * USER QUESTION: publish releases via GitHub for per-device downloads?
+      Precedent check (Supermedo/bloodborne_pc): their binaries are an
+      engine that loads/patches the user's dump at RUNTIME (launcher
+      "Check the game files", per-dump-version patches) ⇒ they publish
+      their own code; our static-recomp exes BAKE the translated game code
+      ⇒ a public release would redistribute Interplay-derived code. Not
+      the same case.
+    * DECISION (user): private releases repo. demerest/boogerman-pc-releases
+      (PRIVATE verified) v0.1.0 = s129 builds: boogerman-pc-win64.zip
+      (2.45 MB) + boogerman-pc-linux64.tar.gz (2.0 MB); no ROMs; gh
+      release create/view verified. Move later = re-upload assets or flip
+      visibility (public exposure irreversible once done).
+    * FOLLOW-UP (user): move to "their model"? YES in principle: an
+      engine-only build running the clean-room Tier-3 interpreter over the
+      ROM at runtime (no generated C / cost table linked; nominal timing)
+      contains no game code ⇒ public-safe. Effort: build variant ~1
+      session; bulk = re-validate fidelity (anchors were hybrid-measured)
+      + close interp coverage gaps across all game paths (force-interp
+      history s113/s114) ≈ several sessions; perf plausible (web oracle
+      runs a C interp at full speed). Deferred; private hosting solves
+      convenience now.
+    * README Releases section; no engine change; gitlinks stay 9907e77f40.
+    * => Next: user Deck test of tarball; optional interpreter-build public
+      path; M4/M6 polish (item 2).
   Next experiments (anticipated, in order):
   1. M5 continued: Linux VERIFIED s128 (WSL) incl. full-route parity;
      s129 Deck PREBUILT tarball packaged (symbol floor GLIBC_2.34 below
-     SteamOS). Remaining: USER Deck test of the tarball (copy + ROMs,
-     ./Play-US.sh / non-Steam game); fallback on-device build-linux.sh.
-     Controller/save states + Windows zip done s128. M3 closed s126;
-     audio closed s124/s125.
+     SteamOS); s130 releases hosted PRIVATE (demerest/boogerman-pc-releases
+     v0.1.0, both packages). Remaining: USER Deck test (download from the
+     private releases page + ROMs, ./Play-US.sh / non-Steam game); fallback
+     on-device build-linux.sh. Optional public-safe interpreter build
+     deferred. Controller/save states + Windows zip done s128. M3 closed
+     s126; audio closed s124/s125.
   2. M4/M6 polish: widescreen injection, 60 fps presentation, internal-res
      redraws — each behind a fidelity guarantee (options off ⇒ byte-identical
      output).
