@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>audio trace</title></head>
+<body>
+<div id="out">waiting</div>
+<script src="../vendor/gpgx/gpgx.web.js"></script>
+<script src="../vendor/gpgx/gpgx.wasm.js"></script>
+<script>
+  /* s124: per-frame audio envelope trace for native fidelity cosim
+   * (measurement only). ?frames=4000[&rom=us][&anchor=244] */
+  document.write('<script src="../rom/' +
+    (new URLSearchParams(location.search).get('rom') === 'us' ? 'boogerman_us.gen.js' : 'boogerman.gen.js') +
+    '"><\/script>');
+</script>
+<script src="../js/util.js"></script>
+<script src="../js/hooks.js"></script>
+<script src="../js/patches.js"></script>
+<script src="../js/shaders.js"></script>
+<script src="../js/audio.js"></script>
+<script src="../js/input.js"></script>
+<script src="../js/video.js"></script>
+<script src="../js/cheats.js"></script>
+<script src="../js/states.js"></script>
+<script src="../js/mods.js"></script>
+<script src="../js/core.js"></script>
+<script>
+(async function () {
+  try {
+    const q = new URLSearchParams(location.search);
+    const anchor = parseInt(q.get('anchor') || '244', 16);
+    let cur = { n: 0, sq: 0, pk: 0 };
+    BP.hooks.onAudio(a => {
+      for (let i = 0; i < a.frames * 2; i++) {
+        const v = a.samples[i];
+        cur.sq += v * v;
+        const av = v < 0 ? -v : v;
+        if (av > cur.pk) cur.pk = av;
+      }
+      cur.n += a.frames;
+    });
+    await BP.core.init({ silent: true });
+    BP.core.loadGame(BP.util.b64ToBytes(window.BP_ROM_B64), 'boogerman.gen');
+    const target = parseInt(q.get('frames') || '4000', 10);
+    const lines = [];
+    let n = 0;
+    function step() {
+      BP.core.run();
+      const r = BP.core.ram();
+      const gw = a => (r[(a + 1) & 0xFFFF] << 8) | r[a & 0xFFFF];
+      const rms = cur.n ? Math.round(Math.sqrt(cur.sq / (cur.n * 2))) : 0;
+      lines.push(n + ' ' + cur.n + ' ' + rms + ' ' + cur.pk + ' ' +
+        anchor.toString(16) + '=' + gw(anchor).toString(16).padStart(4, '0'));
+      cur = { n: 0, sq: 0, pk: 0 };
+      if (++n >= target) {
+        const b64 = BP.util.bytesToB64(new TextEncoder().encode(lines.join('\n')));
+        document.getElementById('out').textContent =
+          'AUDIODUMP ' + b64 + ' LINES ' + lines.length;
+        document.title = 'AUDIODUMP DONE';
+        return;
+      }
+      setTimeout(step, 0);
+    }
+    setTimeout(step, 0);
+  } catch (e) {
+    document.getElementById('out').textContent = 'ERR ' + e.message;
+  }
+})();
+</script>
+</body>
+</html>

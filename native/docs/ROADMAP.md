@@ -3077,11 +3077,49 @@ verifiable much sooner.
     * => Next: M3 audio fidelity + RAM map (items 1–2 below).
     * METHOD: --snd-dump-frame + z80_ram_dump + SND/MBOX/Z80-INSN rings;
       full-store-stream Compare-Object; pc-gated + frame-lower-bounded markers.
+  - **Session 124 (2026-11-29): M3 audio fidelity pipeline live; FM idle DC
+    root-caused (ymfm ladder bias) and AC-coupled out; boot-aligned envelope
+    cosim corr 0.948, SFX onsets frame-identical.**
+    * PIPELINE: native [AUD-TL] f/n/rms/peak per video frame at the same
+      pre-volume tap as the WAV (audio.c, env GENESIS_AUDIO_FRAME_TRACE; s69
+      -AudioTrace + -Wav; turbo flush runs only while WAV active). Web:
+      web/test/audio-trace.html subscribes BP.hooks.onAudio (44.1kHz stereo
+      batches) + per-frame 0244 anchor; s124-web.ps1 decodes AUDIODUMP;
+      s124-cmp.ps1 = normalized per-frame envelope cosim (per-side 90th-pct
+      scale; different PSG/FM cores + mix scaling ⇒ compare structure/timing,
+      not absolute gain), -BootAlign for absolute-frame alignment.
+    * FINDING 1 (DC): native idled at L=R=+380 constant (WAV peek: LPF settling
+      ramp 55→380); web idles at 0. Bisect --psg-vol-div 64 (s124b) unchanged ⇒
+      FM side. Root cause: ymfm dac_discontinuity(0)=+4 per silent channel ×6 ⇒
+      ~+380 after gain 195/256 + LPF (DC gain 1). Real console output is
+      AC-coupled; FIX = one-pole ~15 Hz DC block after the FM LPF in
+      ym2612_ymfm.cpp (state carried in save/rb/cosim-hash). PSG exonerated
+      (clean-room SN76489 bipolar, idle 0).
+    * FINDING 2 (alignment): commit-aligned cosim misleading — the Δ5
+      boot-phase 0244 marker offset (native 1820 / web 1825) smears onsets
+      (corr 0.485). Boot-aligned (absolute frames; boot lockstep) corr=0.948,
+      meanAbsDiff=0.060, silenceMismatch=0; SFX onsets 2092/2107/2128 identical
+      both sides. Web-only onset @1949 = native attack ramp 1-2f slower
+      (event present, normalized amplitude matches) ⇒ attack-timing polish
+      residual, not a missing event.
+    * REGRESSION: f100 anchor insns=1194159 chunk_yields=61816 v0288=81
+      v0286=11 exact (s124u1); EU commit @005158 f2024 exact, 0 true-miss
+      (s124e); US replay-best route all 8 markers identical
+      1820/2353/2829/2859/10409/10439/12707/12737 (s124f); s124a boot markers
+      unchanged (attract 1820, 0 true-miss).
+    * RUNS: s124a (US 4000f WAV+AUD-TL, pre/post fix), s124b (div-64 bisect),
+      s124w (web US 4000f), s124u1/e/f. WAV 59,712,000 B = 4000×3732×4 exact.
+    * => Next: spectral comparison + attack-timing polish; TITLE_ASSIST dead
+      code deletion (items 1 below).
+    * METHOD: WAV sample peek (DC vs square); psg-vol-div bisect; ymfm
+      ymfm_opn.h dac_discontinuity read; boot-vs-commit alignment A/B.
   Next experiments (anticipated, in order):
-  1. M3 audio fidelity: capture WAV (--capture-wav) vs web audio dumps
-     (qualitative then spectral); Z80/YM2612/PSG timing polish. BOOT_ASSIST
-     retired s123; TITLE_ASSIST (s59–s62) already OFF since s68 — delete the
-     dead emulation code once a no-assist full-route regression is green.
+  1. M3 audio fidelity continued: spectral comparison (native WAV vs web
+     44.1kHz batches) + SFX attack-timing polish (native attack 1-2f slower,
+     s124). Envelope cosim pipeline live: s124-cmp -BootAlign corr 0.948,
+     silenceMismatch 0. BOOT_ASSIST retired s123; TITLE_ASSIST (s59–s62) OFF
+     since s68 — delete the dead emulation code (no-assist full-route
+     regression green s123f/s124f).
   2. M3 RAM map: identify `player_object`/`level_modes` from gameplay-phase RAM diffs.
   3. M4 polish; M5 Linux/Steam Deck build (gcc/ninja/SDL2, gamescope), controller map.
 - **M3 — RE pass.** Establish `[ram_layout]`: game_mode, vint_runcount,

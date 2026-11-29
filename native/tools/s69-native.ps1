@@ -15,6 +15,9 @@ param(
     [switch]$NoBusHalt,
     [switch]$NoBootAssist,
     [switch]$BootAssist,
+    [switch]$Wav,
+    [switch]$AudioTrace,
+    [int]$PsgVolDiv = 0,
     [switch]$EuAttractAssist,
     [string]$ExecCov = '',
     [string]$Rom = 'US'
@@ -29,6 +32,10 @@ $ErrorActionPreference = 'Stop'
 # to assisted (s123c/d/e/f). -BootAssist re-enables the stimuli for bisect;
 # -NoBootAssist kept as an inert no-op (default already off).
 if ($BootAssist) { $env:GENESIS_BOOT_ASSIST='1' } else { Remove-Item Env:GENESIS_BOOT_ASSIST -ErrorAction SilentlyContinue }
+# s124: M3 audio fidelity — -Wav adds --capture-wav (bit-exact pre-volume mix
+# tap); -AudioTrace enables per-frame [AUD-TL] rms/peak. In turbo the flush only
+# runs while a WAV is active, so -AudioTrace needs -Wav.
+if ($AudioTrace) { $env:GENESIS_AUDIO_FRAME_TRACE='1' } else { Remove-Item Env:GENESIS_AUDIO_FRAME_TRACE -ErrorAction SilentlyContinue }
 # s110: engine parses GENESIS_LOCKSTEP by value (1/boot/0); unset = region
 # default (US boot-only, PAL full). -Lockstep forces a mode; -NoLockstep = 0.
 if ($Lockstep) { $env:GENESIS_LOCKSTEP=$Lockstep }
@@ -48,5 +55,7 @@ $out="$root\native\captures-us\$Tag"
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $a='"'+$rom+'" --exit-at-frame '+$Frames+' --input-script "'+$root+'\native\tools\'+$InputScript+'" --capture-out "'+$out+'" --capture-from '+$CaptureFrom+' --capture-to '+$Frames+' --capture-every '+$Every
 if ($ExecCov) { $a += ' --exec-coverage-out "'+$out+'\'+$ExecCov+'"' }
+if ($Wav) { $a += ' --capture-wav "'+$out+'\audio.wav"' }
+if ($PsgVolDiv -gt 0) { $a += ' --psg-vol-div '+$PsgVolDiv }
 $p=Start-Process -FilePath $exe -ArgumentList $a -Wait -PassThru -NoNewWindow -RedirectStandardError "$out\err.log" -RedirectStandardOutput "$out\out.log"
 "exit=$($p.ExitCode)"
