@@ -3155,12 +3155,46 @@ verifiable much sooner.
     * METHOD: RAWSPAN b64 windows; PS WAV mono resample + Chrome FFT band
       vectors; FM-KO stamp vs ramp first-rise frame; deletion verified by
       no-assist regression chain.
+  - **Session 126 (2026-11-29): M3 RAM map COMPLETE — player_object /
+    level_modes / plc_pending pinned from gameplay-phase RAM diffs; config and
+    object tables byte-identical to the web oracle.**
+    * METHOD: replay-best + 10 drift-free DUMP_RAM snapshots
+      (s126-route.input; frames 1821/2051/2830/6034/6834/10292/10673/11503/
+      12640/12982); marker census exact (0258 0@2829/1@10409/2@12707) ⇒ script
+      DUMP_RAM consumes no guest frames (corrects s82's drift note, which was
+      about cmd-server/screenshot probes). Static disasm s126d1–d9;
+      s126-map.ps1; oracle = existing web bins s78w2 (US field) / s99w1 (EU
+      attract), no new web run.
+    * player_object: logic chain head FF1A0E (= player, type 14); next =
+      (0)&7FFF (active stride 0x58; bit15 = sub-layer scheduled); terminus
+      FF220E; full ctx field map in RAM_MAP s126. Render slot ctx+0xC into
+      FF0AAA stride 0xE (player = FFFF sentinel, own sprite uploader);
+      hit-target table FF225A = WORDS of ctx offsets (+FF1A00 at 003756).
+    * level_modes: 0244 → 006EFE[mode*2] = config index N → 09CBC4[N*4] =
+      compressed cfg ROM ptr → 0013E8 → FF0A50. Cfg +08/+0A spawn X/Y, +12
+      next-attract mode, +15 header flags, +44/+46 exit-return spawn, +48
+      flush next-mode (008832; level-1 1024→24 sewers, sewers 0010→10
+      level-1). Two decompress passes per load (load config at commit, field
+      config ~6086).
+    * plc_pending = FF0254 staged mode; commit tail 005076→0252 consumed,
+      005088→0256 pre-mirror snapshot, 005096 re-mirror.
+    * ORACLE: level-1 field config diffs=0 vs web-US; US cutscene config
+      diffs=0 vs web-EU (region-shared); FF225A + FF0AAA render table diffs=0;
+      player ctx diffs = 4 phase words only (frac / resume-lo / countdown /
+      chunk counter).
+    * PITFALL: PS `-shl` keeps the left operand type ([byte] -shl 8 = 0) —
+      first analysis pass lost all high bytes; cast [int] before shifting.
+    * RUNS: s126n, s126d1–d9. No engine change; gitlinks stay 9907e77f40.
+    * => Next: M5 platforms (item 1 below). M3 closed.
   Next experiments (anticipated, in order):
-  1. M3 RAM map: identify `player_object`/`level_modes` from gameplay-phase RAM diffs.
-     Audio fidelity closed s124/s125: boot-aligned envelope corr 0.948 /
-     silenceMismatch 0; spectral bandCorr 0.967–0.996; accepted residuals =
-     hardware FM LPF absent in web oracle + ymfm-vs-GPGX attack-curve slope.
-  2. M4 polish; M5 Linux/Steam Deck build (gcc/ninja/SDL2, gamescope), controller map.
+  1. M5 Linux/Steam Deck build (gcc/ninja/SDL2, gamescope), controller map,
+     save states; Windows release build. M3 RAM map closed s126
+     (player_object/level_modes/plc_pending pinned; config+object tables
+     oracle-identical); audio closed s124/s125 (accepted residuals = hardware
+     FM LPF absent in web oracle + ymfm-vs-GPGX attack-curve slope).
+  2. M4/M6 polish: widescreen injection, 60 fps presentation, internal-res
+     redraws — each behind a fidelity guarantee (options off ⇒ byte-identical
+     output).
 - **M3 — RE pass.** Establish `[ram_layout]`: game_mode, vint_runcount,
   vint_routine, stacks, object table (use web port's Dev RAM watch + framework
   reverse-debug/trace to find them). Resolve the 6 indirect dispatch sites

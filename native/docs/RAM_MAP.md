@@ -1819,3 +1819,87 @@ the mature scheduler; no-assist US/EU boot + US route frame-identical (2026-11-2
   9907e77f40. TITLE_ASSIST (s59–s62) already OFF since s68.
 - **RUNS**: s123a (windowed no-assist trace), c/d US A/B, e EU, f route, u1 anchor.
   NEXT: M3 audio fidelity + RAM map.
+
+## s126: M3 RAM map COMPLETE — player_object / level_modes / plc_pending pinned
+(2026-11-29, US). SUPERSEDES the `player_object`/`plc_pending`/`level_modes` TODO
+rows in the M2/M3 tables above.
+- **METHOD**: replay-best route + 10 drift-free DUMP_RAM snapshots
+  (tools/s126-route.input; frames 1821/2051/2830/6034/6834/10292/10673/11503/
+  12640/12982). Marker census exact (0258 = 0@2829 / 1@10409 / 2@12707) ⇒ the
+  script DUMP_RAM op consumes NO guest frames (corrects the s82 drift note,
+  which applied to cmd-server/screenshot probes). Static disasm s126d1–d9;
+  tools/s126-map.ps1 extraction + diffs; oracle = EXISTING web bins s78w2
+  (US field, active player) / s99w1 (EU attract) — no new web run needed.
+
+### player_object — logic object chain at $FF1A0E
+| Field | Address | Shape | Evidence |
+|---|---|---|---|
+| chain head = PLAYER | $FF1A0E | ctx; type (46)=0014 in field/sewers | 0027FE/00285A/004312 `MOVEA.L #FF1A0E` |
+| chain link / active flag | (0,A4) | next = (0)&7FFF (active stride 0x58); bit15 = sub-layer-scheduled (BMI gates 002804/004970); free slots chain via varied deltas | 002844–002854 / 004370–004380 `ANDI #7FFF`+`ADDA`; `CMPA #FF220E` terminus |
+| priority | +2 | word; ≥3 physics (00280C), ≥4 sub-layer | s104 |
+| unwind resume | +4 (long FF1A12/14) | main-layer drivers 31B2/39EC | s104/s119 |
+| flags2 (jump bit1) | +8 (FF1A16) | | s82 |
+| hit-target index | +A (FF1A18) | word index into FF225A | 00374A/003752 |
+| render slot | +C (FF1A1A) | word index into FF0AAA (stride 0xE); **player = FFFF sentinel** (own sprite uploader, not in the table) | 00350A `MULU #0xE` |
+| load-vs-demo select | +10 (FF1A1E) | | s92/s93 |
+| world X / Y | +22/+24 (FF1A24/26) | words | 00279C/0027D8 |
+| frac / dX / dY | +26/+28/+30 | | s102/s116 |
+| coll Y top/bot | +32/+34 (FF1A2E/30) | | 00434E–00435E |
+| coll X left/right | +36/+38 (FF1A32/34) | | 004336–00434A |
+| type | +46 (FF1A54) | 14 player / 2E demo ctrl / 28 transition | 00432E |
+| X/Y impulse | +50/+52 (FF1A40/42) | | s102 |
+| X/Y velocity | +54/+56 (FF1A44/46) | clamps +58/+60 | s102/s117 |
+| row base / width | +64/+66 (FF1A4E/50) | | 002822/002830 |
+| sched resume | +72 (long FF1A56/58) | sub-layer 004970 | s93/s103 |
+| countdown | +76 (FF1A5A) | | s103 |
+| chunk ptr / counter | +78/+84 (FF1A5C/62) | | s93 |
+
+- **Render table** $FF0AAA stride 0xE: +0 Xscreen (← ctx+22), +2 Yscreen
+  (← ctx+24), +A bit15 deactivate (003548); indexed by ctx+0xC (00350A–3548).
+- **Hit-target table** $FF225A = **WORD** table of full ctx offsets
+  (1A0E/1A66/1ABE/1B16…); 003752 `MOVEA.W (0,A0,D2.W),A0` + 003756
+  `ADDA.L #00FF0000`; player check `CMPI #1A0E` (003766).
+- **Oracle**: at spawn-idle, player ctx byte-identical web-US (s78w2) except 4
+  phase-dependent coroutine words (1A28 frac, 1A58 resume-lo, 1A5A countdown,
+  1A62 chunk counter); FF225A and FF0AAA..B40 diffs=0.
+
+### level_modes — mode → config → next-mode chain
+- **Dispatch** (00515A): D0 = 0244*2 → word **006EFE[D0] = config INDEX N** →
+  0013C6/0013AC: long **09CBC4[N*4]** (&00FFFFFF) = compressed config ROM ptr →
+  0013E8 decompress → **FF0A50**. Table valid for even modes 00..36 (≥38 garbage).
+  Key entries: 00→idx0/cfg00042C; 02→9/005E22; 10→41/01F6D6; 14→52/02D8F6;
+  24→8C/05D8BE; 34→B2/06C1C2; 36→B4/06C982.
+- **Config block FF0A50** (word offsets): **+08/+0A = spawn X/Y** (sewers
+  0098/0128 = ctx at spawn; level-1 0080/00E0); **+12 (0A62) = next-mode** for
+  the attract/demo-end chain 005AD6/005ADE (high byte flags; level-1 1114→14,
+  sewers 0010, cutscene 0035); **+15 (0A65) = header flags byte** (bit0 VRAM
+  init 005AE2, bit1 02BA init 0055C6); **+44/+46 (0A94/96) = exit-return spawn
+  pair** (level-1 1378/0078 = second toilet; sewers 0098/0128); **+48 (0A98) =
+  FLUSH next-mode** read by 008832 `MOVE.W (FF0A98),(FF0244)` (level-1 1024 →
+  `ANDI #FF` @00508E → 24 sewers; sewers 0010 → 10 level-1); +4A..4F =
+  per-level scroll/limit words (level-1 0F98/00E8/0F38).
+- **Two decompress passes per load**: commit tail 005062→00515A writes the LOAD
+  config (mode-1: next=0010 hdr=00); field entry (~6086) second dispatch writes
+  the FIELD config (next=1114 hdr=01). snap-field (6034) caught pre-pass,
+  snap-walk (6834) post-pass.
+- **Oracle**: level-1 field config byte-identical web-US (config@walk diffs=0);
+  US cutscene config byte-identical web-EU (config@title diffs=0) ⇒ config data
+  region-shared. Level-transition diffs (preflush→sewers, preexit→back) = 22
+  words, all in the per-level config fields above.
+
+### plc_pending
+- **$FF0254 = staged/pending mode word** (staging writes 0254=1 at commit+30,
+  s61). Commit tail: 005076 `MOVE.W (0254),(0252)` consumes it; 005080–005088
+  (0244)→**0256** pre-mirror snapshot; 00508E `ANDI #00FF,(0244)`; 005096
+  (0244)→0254 re-mirror. Snapshots: 0252 = previous mode (mode3 snap pend=34;
+  field pend=01; walk pend=03; sewers pend=10; back pend=24).
+- $FF0252 = last consumed pending copy; $FF0256 = pre-ANDI mode snapshot.
+
+### Tooling / pitfalls
+- tools/s126-route.input (replay-best + 10 DUMP_RAM), tools/s126-map.ps1 (ROM
+  chain + config/chain/hit-table extraction + web diffs).
+- **PS 5.1 `-shl` keeps the LEFT operand type**: `[byte] -shl 8` wraps to 0 —
+  cast `[int]` before shifting. First s126-map pass lost every high byte
+  (flushsrc read 0024 instead of 1024); raw byte rows were the tell.
+- RUNS: s126n (13000f route + 10 snaps + 9-addr OBJ-TL), s126d1–d9 disasm.
+  No engine change; gitlinks stay 9907e77f40/6f705f2.

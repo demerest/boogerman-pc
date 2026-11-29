@@ -1,0 +1,334 @@
+# s126: replay-best route + drift-free DUMP_RAM snapshots at phase markers.
+# DUMP_RAM executes in the same frame it is reached (no guest step) — the
+# OBJ-TL marker census (244/258/...) must stay 1820/2353/2829/2859/10409/
+# 10439/12707/12737 or the snapshots are phase-invalid.
+WAIT_RAM16 0xFF0244 0x0034
+DUMP_RAM S:\home\dev\boogerman-pc\native\captures-us\s126n\snap-attract.bin
+WAIT_RAM16 0xFF1506 0x0160
+DUMP_RAM S:\home\dev\boogerman-pc\native\captures-us\s126n\snap-title.bin
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+DUMP_RAM S:\home\dev\boogerman-pc\native\captures-us\s126n\snap-mode3.bin
+WAIT_RAM16 0xFF0244 0x0010
+DUMP_RAM S:\home\dev\boogerman-pc\native\captures-us\s126n\snap-field.bin
+WAIT 800
+DUMP_RAM S:\home\dev\boogerman-pc\native\captures-us\s126n\snap-walk.bin
+HOLD RIGHT
+WAIT_RAM16_GE 0xFF0698 0x0480
+PRESS A 6
+WAIT_RAM16_GE 0xFF0698 0x04A0
+PRESS A 6
+WAIT_RAM16_GE 0xFF0698 0x04C8
+PRESS A 6
+WAIT_RAM16_GE 0xFF0698 0x04E0
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 70
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 24
+RELEASE
+WAIT 10
+HOLD RIGHT
+WAIT 25
+RELEASE
+WAIT 4
+PRESS A 6
+WAIT 6
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 60
+WAIT 90
+HOLD RIGHT
+WAIT 60
+WAIT 60
+RELEASE
+WAIT 6
+PRESS A 6
+WAIT 20
+PRESS A 6
+WAIT 20
+HOLD RIGHT
+WAIT 100
+HOLD RIGHT
+WAIT 100
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 60
+HOLD RIGHT
+WAIT 100
+WAIT 60
+RELEASE
+WAIT 6
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+HOLD RIGHT
+WAIT 40
+RELEASE
+WAIT 60
+WAIT 40
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+HOLD RIGHT
+WAIT 50
+RELEASE
+WAIT 60
+RELEASE
+WAIT 6
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+HOLD RIGHT
+WAIT 30
+RELEASE
+WAIT 60
+# --- STOP ALIVE BEFORE THE BRIDGE WALK (cam-locked, evaluated while cam still rising) ---
+HOLD RIGHT
+WAIT_RAM16_GE 0xFF0698 0x0C00
+RELEASE
+WAIT 10
+# --- flick-kill the red walker from range ---
+PRESS A 6
+WAIT 14
+PRESS A 6
+WAIT 14
+PRESS A 6
+WAIT 14
+PRESS A 6
+WAIT 14
+PRESS A 6
+WAIT 20
+# --- inch right, flick again ---
+HOLD RIGHT
+WAIT 30
+RELEASE
+WAIT 10
+PRESS A 6
+WAIT 14
+PRESS A 6
+WAIT 20
+HOLD RIGHT
+WAIT 40
+RELEASE
+WAIT 10
+HOLD RIGHT
+WAIT 40
+RELEASE
+WAIT 10
+# --- boost-stomp the crested walkers on the grass (s85: crested IS stomp-able) ---
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+HOLD RIGHT
+WAIT 40
+RELEASE
+WAIT 60
+WAIT 40
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+HOLD RIGHT
+WAIT 40
+RELEASE
+WAIT 60
+# --- walk into trunk-wall 2 (cam freezes 0E87) ---
+HOLD RIGHT
+WAIT 60
+RELEASE
+WAIT 10
+# --- wall-2: settle 60, vertical boost + W12, land right ---
+WAIT 60
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 20
+HOLD RIGHT
+WAIT 12
+RELEASE
+WAIT 60
+# --- approach wall-3 left face (X=100B) ---
+HOLD RIGHT
+WAIT 60
+RELEASE
+WAIT 10
+# --- boost1 from w2 with AIR-FLICKS over the trap during descent (lunge whiffs) ---
+WAIT 60
+HOLD RIGHT
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 34
+PRESS A 6
+WAIT 6
+PRESS A 6
+WAIT 6
+RELEASE
+WAIT 60
+# --- cross trunk-4: settle 60, vertical boost + W12 ---
+WAIT 60
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 20
+HOLD RIGHT
+WAIT 12
+RELEASE
+WAIT 60
+# --- flick + push to the ledge foot ---
+PRESS A 6
+WAIT 14
+PRESS A 6
+WAIT 20
+HOLD RIGHT
+WAIT 60
+RELEASE
+WAIT 10
+# --- ledge climb: unpress LEFT W6, settle 60, boost drift-from-jump+10 W40 ---
+HOLD LEFT
+WAIT 6
+RELEASE
+WAIT 60
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 4
+HOLD RIGHT
+WAIT 40
+RELEASE
+WAIT 60
+# --- hop left of FIRST toilet: unpress RIGHT W6, boost drift-LEFT W24 ---
+HOLD RIGHT
+WAIT 6
+RELEASE
+WAIT 60
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 4
+HOLD LEFT
+WAIT 24
+RELEASE
+WAIT 60
+# --- short drift-RIGHT W14 onto the FIRST toilet TOP ---
+WAIT 60
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 4
+HOLD RIGHT
+WAIT 14
+RELEASE
+WAIT 60
+DUMP_RAM S:\home\dev\boogerman-pc\native\captures-us\s126n\snap-preflush.bin
+# --- s96: user-recorded crossing, rebased +3482 (flush @~10411, exit @~12707) ---
+10330 DOWN
+10355 -
+10360 DOWN
+10366 -
+10673 RIGHT
+DUMP_RAM S:\home\dev\boogerman-pc\native\captures-us\s126n\snap-sewers.bin
+10705 -
+10723 RIGHT
+10736 -
+10780 RIGHT
+10787 -
+10831 RIGHT
+10874 -
+10895 B
+10926 -
+10953 B
+10970 RIGHT+B
+10983 RIGHT
+10987 -
+11011 B
+11018 -
+11036 RIGHT
+11045 -
+11105 A
+11115 -
+11149 B
+11166 -
+11196 B
+11208 RIGHT+B
+11214 RIGHT
+11224 -
+11237 A
+11246 -
+11315 RIGHT
+11345 -
+11374 RIGHT
+11381 RIGHT+B
+11394 RIGHT
+11429 -
+11503 A
+DUMP_RAM S:\home\dev\boogerman-pc\native\captures-us\s126n\snap-sewers2.bin
+11511 -
+11572 RIGHT
+11586 -
+11607 RIGHT+B
+11621 RIGHT
+11636 -
+11664 RIGHT
+11677 -
+11704 RIGHT
+11708 RIGHT+B
+11727 RIGHT
+11749 -
+11763 RIGHT
+11780 -
+11849 A
+11857 -
+11912 RIGHT
+11916 RIGHT+B
+11928 RIGHT
+11977 -
+12020 LEFT
+12040 -
+12046 RIGHT
+12058 RIGHT+A
+12060 A
+12068 -
+12117 RIGHT
+12126 RIGHT+B
+12138 RIGHT
+12168 -
+12204 RIGHT
+12215 RIGHT+B
+12230 RIGHT
+12258 -
+12287 RIGHT
+12321 -
+12360 RIGHT
+12384 -
+12397 LEFT
+12409 -
+12419 A
+12428 -
+12446 A
+12455 -
+12459 A
+12466 -
+12495 A
+12503 -
+12551 B
+12562 RIGHT
+12577 -
+12602 LEFT
+12610 -
+12628 DOWN
+12640 -
+DUMP_RAM S:\home\dev\boogerman-pc\native\captures-us\s126n\snap-preexit.bin
+12982 RIGHT
+DUMP_RAM S:\home\dev\boogerman-pc\native\captures-us\s126n\snap-back.bin
+13005 -
+RELEASE
+WAIT 300
