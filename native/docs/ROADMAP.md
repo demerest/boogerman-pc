@@ -3113,15 +3113,54 @@ verifiable much sooner.
       code deletion (items 1 below).
     * METHOD: WAV sample peek (DC vs square); psg-vol-div bisect; ymfm
       ymfm_opn.h dac_discontinuity read; boot-vs-commit alignment A/B.
+  - **Session 125 (2026-11-29): TITLE_ASSIST dead code DELETED; spectral cosim
+    live (bandCorr 0.967–0.996, peaks ±2 Hz); attack residual localized to the
+    FM core envelope curve — onset frame identical both sides.**
+    * DELETION: glue.c TITLE-ASSIST block (s50–s62, ~180 lines: 284/A65/2BA/
+      25A/5D4/5D6 holds, pad feed, pressed-edge force) removed;
+      GENESIS_TITLE_ASSIST no longer parsed; s69 -TitleAssist removed
+      (historical session scripts' knobs inert). BOOT_ASSIST (opt-in bisect)
+      is now the only env-gated boot accommodation. md_pre kept (boot-timeline
+      probe still uses it).
+    * PIPELINE: web/test/audio-trace.html ?raw=lo-hi,lo-hi accumulates raw
+      stereo Int16 batches of those frames and dumps RAWSPAN b64 windows;
+      s125-web.ps1 decodes to raw-web-<lo>-<hi>.bin; s125-spec.ps1 mono-mixes
+      and linear-resamples the native WAV to 44.1kHz, then headless Chrome
+      FFT (32768, Hann) compares 1/3-octave band-energy dB vectors + spectral
+      centroid + top peaks (no Node/Python on this machine).
+    * FINDING 1 (spectral): title-music win 1500-1530 bandCorr 0.967; SFX
+      attack win 1940-1990 0.996; SFX cluster 2090-2150 0.995. Peak freqs
+      match within 1-2 Hz (110/39/71/149/118; 234/141/188/94; 175/106/141).
+      Residual: native -6..-9 dB above 4 kHz (music centroid 169 vs 241 Hz) =
+      native keeps the hardware FM output LPF (clownmdemu coeffs 9484/46568)
+      while web GPGX emits unfiltered chip output ⇒ native is hardware-
+      faithful, the oracle lacks the filter. KEEP the native filter.
+    * FINDING 2 (attack): env GENESIS_FM_KEYON_TRACE ([FM-KO] reg-0x28 trace,
+      frame = audio.c g_audio_wall_frame + 1, flush is post-step) shows
+      key-on @1947; ramp table: BOTH sides first audible f=1948 (n=31/w=89)
+      ⇒ onset timing identical. The s124 "1-2f slower attack" is the attack-
+      curve SLOPE (web rms 500@1949 vs native 143; normalized 0.15 crossing
+      1949 vs 1950/51) = ymfm vs GPGX OPN envelope-core difference, NOT
+      pipeline latency. Accepted core-inherent residual; no engine change.
+    * REGRESSION: f100 anchor insns=1194159 chunk_yields=61816 v0288=81
+      v0286=11 exact (s125u1); EU commit @005158 f2024, 0 true-miss (s125e);
+      US replay-best route all 8 markers identical
+      1820/2353/2829/2859/10409/10439/12707/12737 (s125f); s125a attract
+      1820 + 0 true-miss post-deletion.
+    * RUNS: s125a (US 4000f WAV+AUD-TL+FM-KO), s125w (web 4000f + 3 RAWSPAN
+      windows), s125spec (analysis.html + band/peak/ramp report), s125u1/e/f.
+    * => Next: M3 RAM map (item 1 below); audio fidelity residuals documented
+      (oracle FM-LPF gap + ymfm/GPGX attack curve), envelope+spectral cosim
+      pipelines live for future M4 audio checks.
+    * METHOD: RAWSPAN b64 windows; PS WAV mono resample + Chrome FFT band
+      vectors; FM-KO stamp vs ramp first-rise frame; deletion verified by
+      no-assist regression chain.
   Next experiments (anticipated, in order):
-  1. M3 audio fidelity continued: spectral comparison (native WAV vs web
-     44.1kHz batches) + SFX attack-timing polish (native attack 1-2f slower,
-     s124). Envelope cosim pipeline live: s124-cmp -BootAlign corr 0.948,
-     silenceMismatch 0. BOOT_ASSIST retired s123; TITLE_ASSIST (s59–s62) OFF
-     since s68 — delete the dead emulation code (no-assist full-route
-     regression green s123f/s124f).
-  2. M3 RAM map: identify `player_object`/`level_modes` from gameplay-phase RAM diffs.
-  3. M4 polish; M5 Linux/Steam Deck build (gcc/ninja/SDL2, gamescope), controller map.
+  1. M3 RAM map: identify `player_object`/`level_modes` from gameplay-phase RAM diffs.
+     Audio fidelity closed s124/s125: boot-aligned envelope corr 0.948 /
+     silenceMismatch 0; spectral bandCorr 0.967–0.996; accepted residuals =
+     hardware FM LPF absent in web oracle + ymfm-vs-GPGX attack-curve slope.
+  2. M4 polish; M5 Linux/Steam Deck build (gcc/ninja/SDL2, gamescope), controller map.
 - **M3 — RE pass.** Establish `[ram_layout]`: game_mode, vint_runcount,
   vint_routine, stacks, object table (use web port's Dev RAM watch + framework
   reverse-debug/trace to find them). Resolve the 6 indirect dispatch sites

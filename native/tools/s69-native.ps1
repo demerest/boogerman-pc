@@ -1,5 +1,5 @@
-﻿# s69: native gameplay probe, CLEAN config by default (TITLE_ASSIST OFF — s68
-# proved it causes the title/level hybrid). -TitleAssist re-enables for repro.
+﻿# s69: native gameplay probe, CLEAN config by default. s125: TITLE_ASSIST
+# (s50–s62) deleted from the engine — the guest service completes natively.
 param(
     [string]$Tag = 's69a',
     [string]$InputScript = 's69-pause-start.input',
@@ -7,7 +7,6 @@ param(
     [int]$CaptureFrom = 2600,
     [int]$Every = 200,
     [string]$Addrs = '516,244,254,1506,6d0,632,698,69a,222,224,24c,276,284,a65',
-    [switch]$TitleAssist,
     [switch]$NoSplashAssist,
     [switch]$NoLockstep,
     [string]$Lockstep = '',
@@ -44,7 +43,6 @@ else { Remove-Item Env:GENESIS_LOCKSTEP -ErrorAction SilentlyContinue }
 if ($NoZ80Sync) { Remove-Item Env:GENESIS_Z80_FULL_SYNC -ErrorAction SilentlyContinue } else { $env:GENESIS_Z80_FULL_SYNC='1' }
 if ($NoBusHalt) { Remove-Item Env:GENESIS_Z80_NO_BUS_HALT -ErrorAction SilentlyContinue } else { $env:GENESIS_Z80_NO_BUS_HALT='1' }
 $env:GENESIS_WATCHDOG_INSN='400000000'; $env:GENESIS_WATCHDOG_BUS='100000000'
-if ($TitleAssist) { $env:GENESIS_TITLE_ASSIST='1' } else { Remove-Item Env:GENESIS_TITLE_ASSIST -ErrorAction SilentlyContinue }
 if ($NoSplashAssist) { Remove-Item Env:GENESIS_SPLASH_ASSIST -ErrorAction SilentlyContinue } else { $env:GENESIS_SPLASH_ASSIST='1' }
 if ($EuAttractAssist) { $env:GENESIS_EU_ATTRACT_ASSIST='1' } else { Remove-Item Env:GENESIS_EU_ATTRACT_ASSIST -ErrorAction SilentlyContinue }
 $env:GENESIS_OBJ_TL='1'; $env:GENESIS_OBJ_TL_ADDRS=$Addrs

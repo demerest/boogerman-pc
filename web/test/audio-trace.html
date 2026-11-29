@@ -29,6 +29,12 @@
     const q = new URLSearchParams(location.search);
     const anchor = parseInt(q.get('anchor') || '244', 16);
     let cur = { n: 0, sq: 0, pk: 0 };
+    /* s125: ?raw=lo-hi,lo-hi accumulates the raw stereo Int16 batches of
+     * those frame windows (44.1kHz) for spectral cosim vs the native WAV. */
+    const rawWins = (q.get('raw') || '').split(',').filter(Boolean)
+      .map(s => s.split('-').map(Number));
+    const rawAcc = rawWins.map(() => []);
+    let rawRate = 0;
     BP.hooks.onAudio(a => {
       for (let i = 0; i < a.frames * 2; i++) {
         const v = a.samples[i];
@@ -37,6 +43,13 @@
         if (av > cur.pk) cur.pk = av;
       }
       cur.n += a.frames;
+      rawRate = a.rate;
+      for (let w = 0; w < rawWins.length; w++) {
+        if (n >= rawWins[w][0] && n < rawWins[w][1]) {
+          const acc = rawAcc[w];
+          for (let i = 0; i < a.frames * 2; i++) acc.push(a.samples[i]);
+        }
+      }
     });
     await BP.core.init({ silent: true });
     BP.core.loadGame(BP.util.b64ToBytes(window.BP_ROM_B64), 'boogerman.gen');
@@ -53,8 +66,14 @@
       cur = { n: 0, sq: 0, pk: 0 };
       if (++n >= target) {
         const b64 = BP.util.bytesToB64(new TextEncoder().encode(lines.join('\n')));
+        let extra = '';
+        for (let w = 0; w < rawWins.length; w++) {
+          const i16 = Int16Array.from(rawAcc[w]);
+          extra += ' RAWSPAN ' + rawWins[w][0] + ' ' + rawWins[w][1] + ' ' + rawRate +
+            ' ' + BP.util.bytesToB64(new Uint8Array(i16.buffer));
+        }
         document.getElementById('out').textContent =
-          'AUDIODUMP ' + b64 + ' LINES ' + lines.length;
+          'AUDIODUMP ' + b64 + ' LINES ' + lines.length + extra;
         document.title = 'AUDIODUMP DONE';
         return;
       }
