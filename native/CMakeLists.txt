@@ -33,7 +33,19 @@ list(APPEND RUNNER "${RUNNER_ROOT}/game_cycles.c")
 list(APPEND RUNNER "${RECOMP_ROOT}/external/m68k-recomp-core/common/m68k_timing.c")
 
 # Two owned-dump profiles: EU (PAL) and US (NTSC). ROMs stay outside the
-# checkout; paths are relative to each profile's game dir.
+# checkout; paths are relative to each profile's game dir. s137: profiles are
+# opt-in — a fresh public clone has no dumps, so default OFF there and the
+# public-safe BoogermanEngine target below still configures and builds.
+if(EXISTS "${CMAKE_SOURCE_DIR}/../Boogerman (U) [!].gen" AND
+   EXISTS "${CMAKE_SOURCE_DIR}/../Boogerman (E) [!].gen")
+    set(_profiles_default ON)
+else()
+    set(_profiles_default OFF)
+endif()
+option(BOOGERMAN_BUILD_PROFILES
+    "Build the ROM-derived recomp profiles (requires owned dumps at repo root)"
+    ${_profiles_default})
+if(BOOGERMAN_BUILD_PROFILES)
 foreach(PROF eu us)
     if(PROF STREQUAL "eu")
         set(_rom "../../../Boogerman (E) [!].gen")
@@ -71,6 +83,7 @@ foreach(PROF eu us)
         endif()
     endif()
 endforeach()
+endif()
 
 # s135 (ROADMAP Next item 2): public-safe engine-only build. No generated C
 # and no ROM at configure/build time — the clean-room interpreter runs the

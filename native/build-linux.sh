@@ -10,9 +10,13 @@ for t in gcc g++ ninja cmake git; do
 done
 pkg-config --exists sdl2 || { echo "missing SDL2 (apt: libsdl2-dev)"; exit 1; }
 
-for rom in "../Boogerman (U) [!].gen" "../Boogerman (E) [!].gen"; do
-    [ -f "$rom" ] || { echo "missing $rom - place the owned dump at the repo root"; exit 1; }
-done
+# s137: owned dumps enable the ROM-derived profiles; without them CMake
+# defaults BOOGERMAN_BUILD_PROFILES=OFF and builds the public-safe engine.
+if [ -f "../Boogerman (U) [!].gen" ] && [ -f "../Boogerman (E) [!].gen" ]; then
+    echo "owned dumps found - building recomp profiles + engine"
+else
+    echo "no owned dumps at repo root - engine-only public build (profiles off)"
+fi
 
 # Fresh clones initialize submodules here. A shared checkout (Windows via
 # /mnt/s) already has them plus the engine patches; resetting it to the base
@@ -41,6 +45,10 @@ cmake -S . -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build-linux --parallel "$(nproc)"
 
 echo
-echo "Built: build-linux/BoogermanRecomp_us build-linux/BoogermanRecomp_eu"
-echo "Deck fullscreen: gamescope -f -- ./build-linux/BoogermanRecomp_us"
-echo "Headless smoke:  SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy ./build-linux/BoogermanRecomp_us"
+if [ -f build-linux/BoogermanRecomp_us ]; then
+    echo "Built: build-linux/BoogermanRecomp_us build-linux/BoogermanRecomp_eu"
+    echo "Deck fullscreen: gamescope -f -- ./build-linux/BoogermanRecomp_us"
+fi
+echo "Built: build-linux/BoogermanEngine (public-safe; pick your own ROM in the launcher)"
+echo "Deck fullscreen: gamescope -f -- ./build-linux/BoogermanEngine"
+echo "Headless smoke:  SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy ./build-linux/BoogermanEngine"

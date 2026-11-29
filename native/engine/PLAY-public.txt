@@ -1,0 +1,28 @@
+Boogerman Engine - public-safe native player (PC + Steam Deck)
+==============================================================
+
+YOUR ROM IS NOT INCLUDED. This build contains no game code: a clean-room
+interpreter runs your own cartridge dump at runtime.
+
+1. Run BoogermanEngine.exe (Windows) or ./BoogermanEngine (Linux/Deck).
+   The launcher opens. CHOOSE ROM -> browse to your owned dump:
+     Boogerman (U) [!].gen   (US/NTSC)
+     Boogerman (E) [!].gen   (EU/PAL)
+   Raw 3MB .gen/.bin/.md images are accepted; the region is detected from
+   the cartridge header. Interleaved .smd must be converted to raw first.
+   Select the file, then PLAY.
+2. Settings -> "Skip launcher next time" boots straight into the last ROM
+   on the next start (double-click play).
+3. Controls: keyboard arrows = d-pad, Z = A (flick), X = B (jump),
+   C = C (burp), Enter = Start. Gamepads are plug-and-play (Xbox /
+   PlayStation / Switch Pro). In CONTROLS, press A on a row and then the
+   new key or pad button to rebind it.
+4. Settings: window scale, fullscreen, integer scale, linear filter,
+   volume, audio rate, rewind. Saves and settings.ini live next to the
+   executable.
+5. Steam Deck: add BoogermanEngine as a non-Steam game, or run
+   gamescope -f -- ./BoogermanEngine. The launcher is fully gamepad
+   navigable (d-pad/left stick move, A select, B back, Start play).
+
+License: framework + adapter PolyForm Noncommercial 1.0.0. Your dump stays
+your property - never redistribute it or upload it anywhere.
