@@ -6,12 +6,17 @@ param(
     [string]$Script = '3@2450:40',
     [string]$Tag = 's69w1',
     [int]$Budget = 60000,
-    [string]$Wr = ''
+    [string]$Wr = '',
+    [string]$Rom = 'US',
+    [string]$Stop = ''
 )
 $ErrorActionPreference = 'Stop'
 $chrome = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
-$url = "file:///S:/home/dev/boogerman-pc/web/test/ram-dump.html?rom=us&frames=${Frames}&script=${Script}"
+# s132: -Rom EU uses the harness default (EU dump); US keeps ?rom=us.
+$romq = if ($Rom -eq 'US') { 'rom=us&' } else { '' }
+$url = "file:///S:/home/dev/boogerman-pc/web/test/ram-dump.html?${romq}frames=${Frames}&script=${Script}"
 if ($Wr) { $url += "&wr=$Wr" }
+if ($Stop) { $url += "&stop=$Stop" }
 $tmp = "$env:TEMP\chrome-s69-$Tag"
 $out = "S:\home\dev\boogerman-pc\native\captures-us\$Tag-dom.html"
 $argline = "--headless=new --disable-gpu --no-first-run --user-data-dir=`"$tmp`" --virtual-time-budget=$Budget --timeout=300000 --dump-dom `"$url`""

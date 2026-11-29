@@ -3327,15 +3327,54 @@ verifiable much sooner.
       (engine + launcher public; user's ROM stays local).
     * No code change this session; gitlinks stay 9907e77f40.
     * => Next: item 2 public-safe package; user Deck test (item 1).
+  - **Session 132 (2026-11-29): USER Deck test — US perfect; EU black-screen
+    root-caused to s51 V-int stub seeds 8 bytes early; corrected (EU now
+    renders attract). US/EU anchors + full US route re-verified Win+Linux.**
+    * USER Deck report (logs build/Release/logs/steamdeck): US plays
+      perfectly; EU opens BLACK with audio + periodic interruptions, and the
+      same on PC via BoogermanRecomp-EU.bat. So EU interactive was broken
+      while headless RAM markers still matched (markers never exercised VDP).
+    * DIAGNOSIS: VDP event ring (cmd vdp_events) showed EU issued ZERO
+      68K->VDP DMA / CRAM writes (CRAM all zero, reg1 DMA-off) while US
+      re-DMA'd palette (code 35 src FF23A2) + sprites every vblank. EU
+      work-RAM matched web except the V-int register-save frame ⇒ the
+      per-vblank service never ran. interior_label_misses.toml: 004E3E/40/
+      52/64 were dispatch targets INSIDE func_004DF0 ⇒ silent no-op.
+    * ROOT CAUSE: profiles/eu/game.toml s51 extra seeds were 0x4E36/38/4A/
+      5C/66 — exactly 8 bytes BEFORE the real long-pointer-table entries
+      (ROM $4E22 + mode*4 = 4E3E/40/52/64/6E/6022/6054). Wrong seeds left the
+      real stubs as interior labels of the handler ⇒ per-vblank palette/
+      sprite DMA upload chain (4E40→4B4C/1606→4E74/80→4FD8) never ran ⇒ black.
+    * FIX: corrected EU extra seeds to the real entries (+6022/6054); regen
+      EU C (383 fns, stubs + BSR closure emitted natively). EU now renders the
+      attract scene (palette/sprites/platforms); f2024 commit marker exact.
+      Added s132 INSN_TL watch PCs (region-check 33A..6C8 + art-load BDE/1816/
+      1FE8/203C) to reverse_debug.c (env-gated, inert default) for bisect.
+    * RESIDUAL (next): EU background-plane art (boot-intro decompress
+      001FE8/00203C via main-loop 000782→000AD2→0017DA) still not uploaded ⇒
+      background black vs web's lit pipes; a second, deeper art-load gap.
+      Also re-check EU audio interruptions after the service fix.
+    * REGRESSION: US f100 census EXACT (1194159/61816/81/11) Win+Linux; full
+      US route 8 markers EXACT (1820/2353/2829/2859/10409/10439/12707/12737);
+      EU f2024 @005158 EXACT Win+Linux. web ram-dump/ram-shot harness gained
+      ?stop=<hex 0288> phase-match + correct LE-word reads (ramRead16 does
+      NOT swap; prior s132 diffs were endianness-confounded, now corrected).
+    * Carried diff regenerated (reverse_debug.c); submodule local 972b211
+      (never pushed); gitlink stays 9907e77f40. Releases repackage pending.
+    * => Next: EU background art-load + audio re-check; then item 2 package.
   Next experiments (anticipated, in order):
-  1. M5 continued: Linux VERIFIED s128 (WSL) incl. full-route parity;
-     s129 Deck PREBUILT tarball packaged (symbol floor GLIBC_2.34 below
-     SteamOS); s130 releases hosted PRIVATE (demerest/boogerman-pc-releases
-     v0.1.0, both packages). Remaining: USER Deck test (download from the
-     private releases page + ROMs, ./Play-US.sh / non-Steam game); fallback
-     on-device build-linux.sh. Optional public-safe interpreter build
-     deferred. Controller/save states + Windows zip done s128. M3 closed
-     s126; audio closed s124/s125.
+  1. M5 continued: USER Deck test DONE s132 — US perfect; EU black-screen
+     root-caused + seed fix landed (EU renders attract; background art-load
+     residual remains, see s132). Linux VERIFIED s128/s132 (WSL) incl.
+     full-route parity; s129 Deck PREBUILT tarball; s130 releases PRIVATE
+     (demerest/boogerman-pc-releases v0.1.0). Repackage v0.1.1 with the EU
+     fix for Deck re-test. Fallback on-device build-linux.sh. M3 closed
+     s126; audio closed s124/s125 (EU audio re-check open).
+  1b. EU fidelity residual (s132): background-plane art upload (boot-intro
+     decompress 001FE8/00203C) not run natively ⇒ black background vs web;
+     trace with the s132 INSN_TL PCs + phase-matched web ram-shot VID map;
+     likely another missed function entry / interior label in the art-load
+     chain (000AD2/0017DA/001816). Re-verify EU audio interruptions.
   2. Public-safe playable package (s131 plan): engine-only interpreter
      build (s130) + GUI launcher — ROM inclusion/validation, controller
      mapping, settings via the in-engine SDL runtime UI (Deck-friendly);

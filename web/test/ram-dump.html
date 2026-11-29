@@ -28,6 +28,11 @@
     await BP.core.init({ silent: true });
     BP.core.loadGame(BP.util.b64ToBytes(window.BP_ROM_B64), 'boogerman.gen');
     const target = parseInt(new URLSearchParams(location.search).get('frames') || '180', 10);
+    /* s132: ?stop=<hex 0288 value> halts at a V-int-counter phase match instead
+       of a run() count. ram() is little-endian per word (guest byte g at g^1),
+       so read the guest word explicitly — core.ramRead16 does NOT swap. */
+    const stop = parseInt(new URLSearchParams(location.search).get('stop') || '0', 16);
+    const gw = a => { const r = BP.core.ram(); return (r[(a + 1) & 0xFFFF] << 8) | r[a & 0xFFFF]; };
     /* s67: optional press timeline "lrId@frame:hold,..." (LR.START=3, LR.RIGHT=7). */
     const presses = (new URLSearchParams(location.search).get('script') || '')
       .split(',').filter(Boolean).map(s => {
@@ -46,7 +51,7 @@
       /* ram() buffer is little-endian per word: guest byte g lives at g^1. */
       for (const w of writes) if (n === w.st) BP.core.ramWrite8(w.a ^ 1, w.v);
       BP.core.run();
-      if (++n >= target) {
+      if (++n >= target || (stop && gw(0x288) >= stop)) {
         const ram = BP.core.ram();
         let regs = '';
         const rd = BP.core.romdev;
@@ -58,8 +63,8 @@
         }
         document.getElementById('out').textContent =
           'RAMDUMP ' + BP.util.bytesToB64(ram) +
-          ' COUNTER ' + BP.core.ramRead16(0x288).toString(16) +
-          ' MARKER ' + BP.core.ramRead16(0x200).toString(16) +
+          ' COUNTER ' + gw(0x288).toString(16) +
+          ' MARKER ' + gw(0x200).toString(16) +
           ' REGS ' + regs;
         document.title = 'RAMDUMP DONE';
         return;

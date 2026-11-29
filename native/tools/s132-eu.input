@@ -1,0 +1,9 @@
+# s132: EU black-screen probe. No pad input; VDP register/CRAM dumps at the
+# title-commit window (f2024 marker) and late attract, plus a late screenshot.
+WAIT 2100
+DUMP_VDP S:\home\dev\boogerman-pc\native\captures-us\s132e\vdp2100.txt
+DUMP_RAM S:\home\dev\boogerman-pc\native\captures-us\s132e\ram2100.bin
+WAIT 499
+DUMP_VDP S:\home\dev\boogerman-pc\native\captures-us\s132e\vdp2599.txt
+SCREENSHOT S:\home\dev\boogerman-pc\native\captures-us\s132e\shot2599.png
+EXIT

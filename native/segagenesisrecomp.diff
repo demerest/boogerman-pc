@@ -1771,7 +1771,7 @@ index 3e146ce..2306f92 100644
  
  /* ---- sections ---------------------------------------------------------------- */
 diff --git a/runner/reverse_debug.c b/runner/reverse_debug.c
-index ccb0f9c..4bf4fb1 100644
+index ccb0f9c..b45cf2c 100644
 --- a/runner/reverse_debug.c
 +++ b/runner/reverse_debug.c
 @@ -20,6 +20,7 @@
@@ -1818,7 +1818,7 @@ index ccb0f9c..4bf4fb1 100644
  static struct {
      int      step_mode;
      /* For STEP_OVER: snapshot of the 68K call-stack depth at the moment
-@@ -386,6 +416,111 @@ static void rdb_insn_refresh_pending(void)
+@@ -386,6 +416,115 @@ static void rdb_insn_refresh_pending(void)
      g_rdb_insn_pending = s_tier4.step_insn || s_tier4.break_count > 0;
  }
  
@@ -1873,6 +1873,10 @@ index ccb0f9c..4bf4fb1 100644
 +    case 0x002752u: case 0x00931Cu: case 0x003410u: case 0x0026FEu:
 +    case 0x005980u: case 0x00598Au: case 0x005996u: case 0x0059A0u:
 +    case 0x0059A2u: case 0x0059AAu: case 0x0059D2u:
++    /* s132: EU boot region-check + art-load chain (black-screen bisect). */
++    case 0x00033Au: case 0x000340u: case 0x00034Au: case 0x000350u:
++    case 0x00035Eu: case 0x000360u: case 0x00036Au: case 0x0006C8u:
++    case 0x000BDEu: case 0x001816u: case 0x001FE8u: case 0x00203Cu:
 +        break;
 +    default:
 +        return;

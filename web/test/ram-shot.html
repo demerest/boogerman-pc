@@ -29,6 +29,9 @@
     await BP.core.init({ silent: true });
     BP.core.loadGame(BP.util.b64ToBytes(window.BP_ROM_B64), 'boogerman.gen');
     const target = parseInt(new URLSearchParams(location.search).get('frames') || '180', 10);
+    /* s132: ?stop=<hex true 0288> phase-match halt (ram() is LE per word). */
+    const stop = parseInt(new URLSearchParams(location.search).get('stop') || '0', 16);
+    const gw = a => { const r = BP.core.ram(); return (r[(a + 1) & 0xFFFF] << 8) | r[a & 0xFFFF]; };
     /* s57: optional press timeline "lrId@frame:hold,..." (LR.START=3, LR.B=0). */
     const presses = (new URLSearchParams(location.search).get('script') || '')
       .split(',').filter(Boolean).map(s => {
@@ -81,7 +84,7 @@
         gates.push(n + '[' + rb(0x5D4).toString(16) + ' ' + rb(0xA65).toString(16) + ' ' +
           sw(BP.core.ramRead16(0x2BA)).toString(16) + ' ' + sw(BP.core.ramRead16(0x284)).toString(16) + ' ' +
           sw(BP.core.ramRead16(0x25E)).toString(16) + ' ' + sw(BP.core.ramRead16(0x246)).toString(16) + ']');
-      if (++n >= target) {
+      if (++n >= target || (stop && gw(0x288) >= stop)) {
         const lv = BP.core.lastVideo;
         const U8 = BP.core.heapU8();
         const c = document.getElementById('shot');

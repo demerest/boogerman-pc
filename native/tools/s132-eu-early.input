@@ -1,0 +1,5 @@
+# s132: early-boot phase match for the native-vs-web EU diff.
+WAIT_RAM16 0xFF0288 0x0100
+DUMP_RAM S:\home\dev\boogerman-pc\native\captures-us\s132e\ramEarly.bin
+DUMP_VDP S:\home\dev\boogerman-pc\native\captures-us\s132e\vdpEarly.txt
+EXIT

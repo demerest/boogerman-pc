@@ -174,6 +174,14 @@ exposure cannot be undone. A public-safe "engine-only" variant (runtime
 interpreter build, dump required at play time) is the possible future path
 to public releases.
 
+s132: user Deck test found US perfect but EU black-screened (audio only).
+Root cause: the s51 EU V-int service-stub discovery seeds were 8 bytes early,
+leaving the per-vblank palette/sprite DMA as interior-label no-ops. Corrected
+seeds (`profiles/eu/game.toml`) restore the service; EU now renders the
+attract mode. A background-plane art-load residual remains
+(`docs/ROADMAP.md` s132). US anchors + full route re-verified exact on
+Windows and Linux.
+
 ## License
 
 Framework + reference: **PolyForm Noncommercial 1.0.0**. Our adapter/config:
