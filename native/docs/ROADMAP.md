@@ -3256,12 +3256,28 @@ verifiable much sooner.
       prototype fix; gitlink stays 9907e77f40.
     * => Next: Deck on-device build (user hardware) + optional Linux route
       replay; M4/M6 polish (item 2).
+  - **Session 129 (2026-11-29): Deck PREBUILT path — WSL binaries' symbol
+    floor verified below SteamOS; Deck-ready tarball packaged.**
+    * QUESTION (user): test prebuilt on Steam Deck instead of building on
+      device? YES: readelf -V floor GLIBC_2.34 / GLIBCXX_3.4 / CXXABI_1.3.9
+      (at/below the 2.35 release floor); ldd deps (SDL2/X11/Wayland/Pulse/
+      ...) all shipped by SteamOS; SDL2 ABI stable (newest used API
+      SDL_GetTicks64 >= 2.0.18).
+    * OWNED: native/package-release-linux.sh → build/package/
+      boogerman-pc-linux64.tar.gz (exes + Play-US/EU.sh mirroring the bat
+      env (US boot / EU full lockstep) + PLAY.txt with Deck Game-Mode /
+      gamescope / exFAT-exec-bit notes; tar entries exclusion-verified).
+      LOCAL artifact only (ROM-derived) — never commit/publish.
+    * README Linux section: prebuilt Deck test instructions.
+    * No engine/CMake change; gitlinks stay 9907e77f40.
+    * => Next: user copies tarball + ROMs to Deck and reports; fallback =
+      on-device build-linux.sh; then M4/M6 polish (item 2).
   Next experiments (anticipated, in order):
-  1. M5 continued: Linux VERIFIED s128 (WSL), incl. full-route replay
-     parity (8 US markers exact). Remaining: Steam Deck on-device build
-     (user copies repo + owned ROMs; build-linux.sh recipe proven;
-     gamescope -f). Controller map + save states audited/documented s128;
-     Windows release packaging done s128 (local zip). M3 closed s126;
+  1. M5 continued: Linux VERIFIED s128 (WSL) incl. full-route parity;
+     s129 Deck PREBUILT tarball packaged (symbol floor GLIBC_2.34 below
+     SteamOS). Remaining: USER Deck test of the tarball (copy + ROMs,
+     ./Play-US.sh / non-Steam game); fallback on-device build-linux.sh.
+     Controller/save states + Windows zip done s128. M3 closed s126;
      audio closed s124/s125.
   2. M4/M6 polish: widescreen injection, 60 fps presentation, internal-res
      redraws — each behind a fidelity guarantee (options off ⇒ byte-identical

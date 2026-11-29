@@ -127,6 +127,15 @@ game without them. Headless parity runs use
 WSL2 Ubuntu (gcc 15): US f100 census and EU f2024 commit marker byte-identical
 to the Windows build.
 
+Prebuilt Deck test (s129): `bash ./package-release-linux.sh` (in WSL) stages
+`build/package/boogerman-pc-linux64.tar.gz` — both binaries, Play-US/EU.sh,
+PLAY.txt. The WSL binaries' symbol floor is GLIBC_2.34 / GLIBCXX_3.4 /
+CXXABI_1.3.9 (`readelf -V`), below SteamOS's libraries, and SteamOS ships the
+needed SDL2/X11/Wayland/Pulse — so the tarball runs on the Deck without an
+on-device build. Copy it plus your owned ROMs to the Deck (home or microSD),
+extract, `./Play-US.sh`; in Game Mode add the script as a non-Steam game.
+Local artifact only — never publish.
+
 ## Controls, save states, release packaging (s128)
 
 Audited against the engine runner (`input_map.c`, `gamepad.c`,
