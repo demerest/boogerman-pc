@@ -60,7 +60,8 @@ Sessions section; the ordered open plan lives in Next Work.
 - **M5 ✓** Platforms & public package — Linux/Steam Deck verified
   s128–s134 (WSL gcc, GLIBC_2.34 floor, gamescope); GUI launcher +
   engine-only public-safe build s135–s137; public releases v0.2.0 (s137)
-  + v0.3.0 (s143, M6 widescreen; user-approved). Save states moved to M7.
+  + v0.3.0 (s143, M6 widescreen) + v0.4.0 (s146, HD redraw + high refresh;
+  user-approved). Save states moved to M7.
 - **M6 — enhancements (optional, IN PROGRESS s138).** Widescreen
   injection, 60 fps presentation with unchanged simulation,
   internal-res redraws — each behind a fidelity guarantee (options
@@ -3980,6 +3981,35 @@ Sessions section; the ordered open plan lives in Next Work.
     No submodule edits; gitlinks stay 9907e77f40 / 6f705f2; carrier
     reverse-check RC=0.
   * => Next: deferred widescreen polish (2d), then M7.
+- **Session 146 (2026-12-01): public release v0.4.0 (user-approved) —
+  public-safe engine + launcher with HD REDRAW (s145), high-refresh
+  presentation + EXPERIMENTAL widescreen label (s144).**
+  * Rebuilt Win MSVC + WSL gcc from 654dd38; repackaged via
+    package-public.ps1 / package-public-linux.sh (forbidden-artifact gate
+    passed): boogerman-engine-win64.zip (BoogermanEngine.exe + SDL2.dll +
+    PLAY.txt) + boogerman-engine-linux64.tar.gz (BoogermanEngine +
+    PLAY.txt). No ROM / no ROM-derived (Recomp_*) code.
+  * Fresh PUBLIC clone proof (no dumps at clone root) @654dd38 + submodule
+    update --init --recursive (gitlinks 9907e77f40 / 6f705f2) + carried
+    diffs apply clean; configure lists ONLY BoogermanEngine on Win AND
+    Linux (profiles auto-off); both clone builds succeed.
+  * VERIFIED on all four binaries (extracted Win zip, extracted Linux
+    tarball, clone-built Win, clone-built Linux): fresh default census
+    EXACT 1194153/61816/81/11 with no WS/HD receipts; extracted Win HD=2
+    dummy => native fallback EXACT, WS opt-in receipt EXACT, EU f2024
+    EXACT; extracted Win + Linux OFF route 8 markers + RUN_DONE 13001
+    ac12533fd6cbdff4 + f13000 SHA-256 BYTE-IDENTICAL cross-platform
+    (85BE2764…); extracted Win under GL: HD=2 mid-level 640x448 + HD=8
+    title 2560x1792 [HD_VERIFY] mismatches=0; launcher HD row => 2X
+    persists internal_scale=2, 11-row settings shot clean (HD REDRAW: 2X
+    highlighted, WIDESCREEN (EXPERIMENTAL): OFF); extracted Linux HD=2
+    fallback EXACT.
+  * PUBLISHED (user decision, this session): public release v0.4.0 on
+    demerest/boogerman-pc — github.com/demerest/boogerman-pc/releases/tag/
+    v0.4.0. Private v0.1.2 remains current for the ROM-derived hybrids.
+  * Tooling: tools/s146-win-test.ps1, s146-linux-test.sh. No submodule
+    edits; gitlinks stay 9907e77f40 / 6f705f2.
+  * => Next: deferred widescreen polish (2d), then M7.
 
 ## Next Work
 
@@ -3988,7 +4018,8 @@ Anticipated, in order. Closed items kept as one-line history.
 Closed: s134 EU audio interruptions gone (user PC+Deck re-test of
 v0.1.2); s137 public-safe package PUBLISHED as v0.2.0 (user-approved;
 private v0.1.2 stays current for the ROM-derived hybrid profiles);
-s143 public-safe v0.3.0 PUBLISHED (M6 widescreen; user-approved).
+s143 public-safe v0.3.0 PUBLISHED (M6 widescreen; user-approved);
+s146 public-safe v0.4.0 PUBLISHED (HD redraw + high refresh; user-approved).
 
 1. CLOSED s138: M6 stage 1 widescreen presentation — [widescreen] config
    in both profiles + engine adapter (M3 ram_layout refresh), launcher
