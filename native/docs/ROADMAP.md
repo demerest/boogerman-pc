@@ -83,7 +83,11 @@ Sessions section; the ordered open plan lives in Next Work.
   kept OPT-IN and relabelled EXPERIMENTAL after user feedback (s144): the
   448x224 canvas is 2:1, not the labelled 16:9, and synthesized margins can
   miscontinue the level when backtracking — both fixes deferred (Next Work
-  2d). Stage 2 remaining: HD redraws + deferred widescreen polish.
+  2d). Stage 2c DONE s145: internal-res HD redraws — launcher HD REDRAW
+  row (OFF/2X/4X/8X) over the framework's raster-job GPU re-raster
+  ([video] internal_scale; native 4:3 presentation only, OpenGL with
+  exact-native fallback; off byte-identical, on guest-exact, HD_VERIFY
+  0 mismatches at 2/4/8x). Stage 2 remaining: deferred widescreen polish.
 - **M7 — launcher extensions (planned, user request 2026-11-30).**
   Saves management, cheats, level select, local/online co-op mod.
   Feasibility notes in Next Work item 3.
@@ -3938,6 +3942,44 @@ Sessions section; the ordered open plan lives in Next Work.
     s144-win-fingerprint.ps1, s144-linux-test.sh. No submodule edits;
     gitlinks stay 9907e77f40 / 6f705f2; engine carrier reverse-check RC=0.
   * => Next: HD redraws (2c) + deferred widescreen polish (2d), then M7.
+- **Session 145 (2026-11-30): M6 stage 2c — internal-res HD redraws exposed
+  (launcher HD REDRAW row); framework raster-job GPU path qualified.**
+  * Discovery: the framework already ships the whole internal-res path —
+    GENESIS_HD_JOBS=1 for all three targets (GenesisRecompRunner.cmake),
+    gvdp_hd_* job capture in the native sinks, genesis_hd_gpu.c OpenGL
+    re-raster of immutable native-density tile/sprite jobs at 1..64x,
+    app_config [video] internal_scale parse/save, GENESIS_INTERNAL_SCALE
+    env, GENESIS_HD_VERIFY_AT (GPU vs CPU job renderer) + GENESIS_HD_CAPTURE
+    png. NO runner/adapter edits needed: the launcher runs before video
+    init (main.c 3040 vs 3339) so the row applies on PLAY the same launch;
+    the HD present gate requires !s_video_frame.owner and
+    bv_renderer_enabled()==s_on, so HD serves native 4:3 and yields to the
+    widescreen canvas automatically.
+  * Implementation (engine only): boogerman_launcher.c SET_HD row
+    (OFF/2X/4X/8X over internal_scale 1/2/4/8; hand-edited values shown as
+    %dX), settings row spacing 26->24 for 11 rows; PLAY-public.txt HD REDRAW
+    paragraph (crisp/even large or non-integer window scaling, most visible
+    with linear filter; needs OpenGL, exact native retained without it;
+    off pixel-identical).
+  * Headless semantics: dummy/software => genesis_hd_gpu_create NULL =>
+    "[HD_GPU] unavailable; native presentation retained" (job capture still
+    runs, guest-inert). GL qualification recipe: real windows driver + NO
+    SDL_RENDER_DRIVER + capture mode (hidden window) => opengl backend;
+    [HD_VERIFY] mismatches=0; log lines may wrap mid-line (read the tail).
+  * VERIFIED Win+Linux: fresh default census EXACT, no HD receipt; HD=2
+    census/route/EU/hybrid anchors EXACT with fallback receipt; route 8
+    markers + RUN_DONE 13001 ac12533fd6cbdff4 + f13000 SHA-256
+    BYTE-IDENTICAL to the s138 baseline cross-platform; HD=2 under GL
+    RUN_DONE @3000 de326582292c05b5 == OFF (guest-inert); GL 2x/4x
+    mid-level (640x448 / 1280x896) + 8x title (2560x1792) all
+    [HD_VERIFY] mismatches=0, captured PNGs crisp exact upscales (viewed);
+    WS+HD => adapter owns rows, no HD backend, census EXACT; launcher
+    persists internal_scale=2 (Win+Linux), settings-only arms; 11-row
+    settings layout screenshot clean.
+  * Tooling: tools/s145-win-test.ps1, s145-win-gl.ps1, s145-linux-test.sh.
+    No submodule edits; gitlinks stay 9907e77f40 / 6f705f2; carrier
+    reverse-check RC=0.
+  * => Next: deferred widescreen polish (2d), then M7.
 
 ## Next Work
 
@@ -3969,8 +4011,12 @@ s143 public-safe v0.3.0 PUBLISHED (M6 widescreen; user-approved).
       runner present loop unchanged; launcher HIGH REFRESH row OFF/120/144/
       DISPLAY). Headless proof needs PACED runs (--exit-at-frame
       --no-launcher): capture mode forces turbo and disables high_refresh.
-   c. Internal-res redraws. Each behind the same fidelity guarantee
-      (off ⇒ byte-identical).
+   c. DONE s145: internal-res redraws — launcher HD REDRAW row
+      OFF/2X/4X/8X over the framework raster-job GPU re-raster
+      (internal_scale, read at video init after the launcher => applies on
+      PLAY); native 4:3 only (widescreen canvas owns its rows); OpenGL with
+      exact-native fallback; off byte-identical, on guest-exact +
+      HD_VERIFY 0 mismatches 2/4/8x (Win GL); Linux headless fallback EXACT.
    d. DEFERRED (user feedback s144, widescreen stays experimental/opt-in
       until fixed): (1) aspect — canvas 448x224 = 2:1 letterboxed in a 16:9
       window; true 16:9 content needs ~400x224 (50 cols) or aspect-correct

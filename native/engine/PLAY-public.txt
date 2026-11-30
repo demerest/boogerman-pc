@@ -18,7 +18,8 @@ interpreter runs your own cartridge dump at runtime.
    PlayStation / Switch Pro). In CONTROLS, press A on a row and then the
    new key or pad button to rebind it.
 4. Settings: window scale, fullscreen, integer scale, linear filter,
-   widescreen (experimental), high refresh, volume, audio rate, rewind.
+   widescreen (experimental), high refresh, HD redraw, volume, audio rate,
+   rewind.
    Saves and settings.ini live next to the executable.
    WIDESCREEN (experimental, OFF by default): renders extra background
    on each side during levels and keeps actors drawn out to the wider
@@ -30,6 +31,12 @@ interpreter runs your own cartridge dump at runtime.
    display rate, blending between original game ticks for smoother
    camera and actor motion on high-refresh screens (one tick of visual
    latency). Game speed, input and audio stay at the original rate.
+   HD REDRAW (OFF by default): re-rasterizes the tile/sprite layers at
+   2x/4x/8x internal resolution on the GPU before window scaling, so
+   large or non-integer window sizes stay crisp and even (most visible
+   with linear filter). Applies to the native 4:3 view; widescreen keeps
+   its own canvas. Needs OpenGL - without it the exact native image is
+   retained. Off = pixel-identical.
 5. Steam Deck: add BoogermanEngine as a non-Steam game, or run
    gamescope -f -- ./BoogermanEngine. The launcher is fully gamepad
    navigable (d-pad/left stick move, A select, B back, Start play).

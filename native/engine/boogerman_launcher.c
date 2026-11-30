@@ -343,7 +343,7 @@ static void draw_ctl(void)
     draw_footer("UP/DOWN MOVE  A REBIND  LEFT/RIGHT CHANGE  B BACK");
 }
 
-enum { SET_SCALE, SET_FS, SET_INT, SET_FILT, SET_WS, SET_PR, SET_VOL, SET_FREQ, SET_SKIP, SET_REW, SET_COUNT };
+enum { SET_SCALE, SET_FS, SET_INT, SET_FILT, SET_WS, SET_PR, SET_HD, SET_VOL, SET_FREQ, SET_SKIP, SET_REW, SET_COUNT };
 
 static void set_row_text(int row, char *out, size_t n)
 {
@@ -360,6 +360,18 @@ static void set_row_text(int row, char *out, size_t n)
         snprintf(out, n, "HIGH REFRESH: %s", pr[app_config_presentation_index(g_app_config.presentation_rate)]);
         break;
     }
+    /* s145 stage 2c: internal-res GPU re-raster of the native VDP jobs.
+     * Video init reads internal_scale after the launcher => applies on PLAY.
+     * Native 4:3 presentation only; the widescreen canvas owns its rows. */
+    case SET_HD: {
+        static const int scales[] = { 1, 2, 4, 8 };
+        static const char *hd[] = { "OFF", "2X", "4X", "8X" };
+        int i = 0;
+        while (i < 4 && scales[i] != g_app_config.internal_scale) i++;
+        if (i < 4) snprintf(out, n, "HD REDRAW: %s", hd[i]);
+        else snprintf(out, n, "HD REDRAW: %dX", g_app_config.internal_scale);
+        break;
+    }
     case SET_VOL:   snprintf(out, n, "VOLUME: %d", g_app_config.volume); break;
     case SET_FREQ:  snprintf(out, n, "AUDIO RATE: %d HZ", g_app_config.audio_freq); break;
     case SET_SKIP:  snprintf(out, n, "SKIP LAUNCHER NEXT TIME: %s", g_app_config.skip_launcher ? "ON" : "OFF"); break;
@@ -373,7 +385,7 @@ static void draw_set(void)
     for (int i = 0; i < SET_COUNT; i++) {
         char text[120];
         set_row_text(i, text, sizeof text);
-        draw_row(64 + i * 26, i == s_set_sel, text);
+        draw_row(64 + i * 24, i == s_set_sel, text);
     }
     draw_footer("LEFT/RIGHT ADJUST  A TOGGLE  B BACK");
 }
@@ -469,6 +481,15 @@ static void set_adjust(int row, int d)
         i = (i + d + 4) % 4;
         g_app_config.presentation_rate = app_config_presentation_rate(i);
         app_config_apply_video(g_game_spec.video);
+        break;
+    }
+    case SET_HD: {
+        static const int scales[] = { 1, 2, 4, 8 };
+        int i = 0;
+        while (i < 4 && scales[i] != g_app_config.internal_scale) i++;
+        if (i >= 4) i = 0;
+        i = (i + d + 4) % 4;
+        g_app_config.internal_scale = scales[i];
         break;
     }
     case SET_VOL:
