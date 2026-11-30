@@ -85,12 +85,48 @@ player_object  = 0x00FF1A0E # s126: logic chain head (= player, type 14)
 level_modes    = [0x10, 0x24] # s126: field gameplay modes (swamps 10, sewers 24)
 
 # s138 M6 stage 1: host-side 16:9 presentation (same gate as US; mode values
-# region-shared). No extra_ram_addr / redraw_flag_addr / [[widescreen_site]]
-# yet: guest code unmodified, actors cull at the authentic 320 edge (stage 2).
+# region-shared). No extra_ram_addr / redraw_flag_addr pokes: guest RAM stays
+# unmodified; widening lives in the injection sites below.
 [widescreen]
 capable          = true
 max_extra_cells  = 8             # 64px/side -> 448px canvas
 eligible_modes   = [0x10, 0x24]  # EXACT mode-byte match (FF0245)
+
+# s139 M6 stage 2: actor draw-cull widening — the render/cull routine sits at
+# the SAME eight PCs in the EU dump as US (see profiles/us/game.toml for the
+# per-site semantics). margin 0 => byte-identical 4:3.
+[[widescreen_site]]
+addr = 0x002A80
+kind = "addreg"
+reg  = 0
+[[widescreen_site]]
+addr = 0x002A96
+kind = "subreg"
+reg  = 0
+[[widescreen_site]]
+addr = 0x002ADC
+kind = "addreg"
+reg  = 0
+[[widescreen_site]]
+addr = 0x002AF2
+kind = "subreg"
+reg  = 0
+[[widescreen_site]]
+addr = 0x002B0C
+kind = "subreg"
+reg  = 0
+[[widescreen_site]]
+addr = 0x002B22
+kind = "addreg"
+reg  = 0
+[[widescreen_site]]
+addr = 0x002B3C
+kind = "addreg"
+reg  = 0
+[[widescreen_site]]
+addr = 0x002B52
+kind = "subreg"
+reg  = 0
 
 [functions]
 # $010001 is an odd-address auto-discovery artifact (data mid-instruction);

@@ -29,13 +29,52 @@ level_modes    = [0x10, 0x24] # s126: field gameplay modes (swamps 10, sewers 24
 
 # s138 M6 stage 1: host-side 16:9 presentation. The runner gate renders extra
 # centered columns only in eligible gameplay modes; other screens pillarbox
-# the authentic view. No extra_ram_addr / redraw_flag_addr / [[widescreen_site]]
-# yet: guest code is unmodified, so actors still cull at the authentic 320
-# edge and BG planes wrap-sample the margins (stage 2 = injection sites).
+# the authentic view. No extra_ram_addr / redraw_flag_addr pokes: guest RAM
+# stays unmodified; widening lives in the injection sites below.
 [widescreen]
 capable          = true
 max_extra_cells  = 8             # 64px/side -> 448px canvas
 eligible_modes   = [0x10, 0x24]  # EXACT mode-byte match (FF0245)
+
+# s139 M6 stage 2: actor draw-cull widening. func_002A2A culls each render
+# slot against the camera window words FF0222 (left) / FF0224 (right) with
+# four size-class paths; D0 is reloaded after every test, so pre-mutating it
+# at the sub.w site is non-leaking. addreg on the left subs moves the left
+# cull margin px further out; subreg on the right subs likewise. Same eight
+# PCs in the EU dump. margin 0 => byte-identical 4:3. Engine-only build runs
+# the identical transform via the adapter's instruction hook.
+[[widescreen_site]]
+addr = 0x002A80  # class0 left:  (x+w)-camL, bmi cull
+kind = "addreg"
+reg  = 0
+[[widescreen_site]]
+addr = 0x002A96  # class0 right: (x-w)-camR, bpl cull
+kind = "subreg"
+reg  = 0
+[[widescreen_site]]
+addr = 0x002ADC  # class3/4 left
+kind = "addreg"
+reg  = 0
+[[widescreen_site]]
+addr = 0x002AF2  # class3/4 right
+kind = "subreg"
+reg  = 0
+[[widescreen_site]]
+addr = 0x002B0C  # class1 right: (x+w)-camR
+kind = "subreg"
+reg  = 0
+[[widescreen_site]]
+addr = 0x002B22  # class1 left
+kind = "addreg"
+reg  = 0
+[[widescreen_site]]
+addr = 0x002B3C  # class2 left:  (x-w)-camL
+kind = "addreg"
+reg  = 0
+[[widescreen_site]]
+addr = 0x002B52  # class2 right
+kind = "subreg"
+reg  = 0
 
 [functions]
 # $010001 is an odd-address auto-discovery artifact (data mid-instruction);

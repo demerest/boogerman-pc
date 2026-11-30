@@ -41,7 +41,7 @@ verifiable much sooner.
 
 ## Milestones
 
-State as of session 138 (2026-11-30). Per-session evidence lives in the
+State as of session 139 (2026-11-30). Per-session evidence lives in the
 Sessions section; the ordered open plan lives in Next Work.
 
 - **M0 ✓** Web reference port (`../web/`) — measurement oracle only
@@ -66,8 +66,10 @@ Sessions section; the ordered open plan lives in Next Work.
   internal-res redraws — each behind a fidelity guarantee (options
   off ⇒ byte-identical output). Stage 1 DONE s138: host-side 16:9 canvas +
   mode-gated margins + launcher toggle (off byte-identical, hash-proven;
-  on guest-exact). Stage 2: guest-side [[widescreen_site]] widening,
-  high-refresh presentation adapter, HD redraws.
+  on guest-exact). Stage 2a DONE s139: actor draw-cull widening (eight
+  addreg/subreg sites, same PCs both regions; engine build via the
+  interpreter instruction hook). Stage 2 remaining: BG tile-load /
+  camera-bound widening, high-refresh presentation adapter, HD redraws.
 - **M7 — launcher extensions (planned, user request 2026-11-30).**
   Saves management, cheats, level select, local/online co-op mod.
   Feasibility notes in Next Work item 3.
@@ -3646,6 +3648,39 @@ Sessions section; the ordered open plan lives in Next Work.
     stay 9907e77f40 / 6f705f2.
   * => Next: M6 stage 2 (injection sites / presentation adapter / HD
     redraws), then M7.
+- **Session 139 (2026-11-30): M6 stage 2a — guest-side actor draw-cull
+  widening via [[widescreen_site]] (hybrid) + interpreter instruction-hook
+  equivalent (engine); off byte-identical, on route-exact, Win+Linux.**
+  * RE: the render-slot cull is func_002A2A (per-slot call from the 002A0E
+    loop over FF0AAA). Camera window words FF0222/FF0224 (X) and
+    FF0226/FF0228 (Y) come from func_003008: camL = max(camX-16, 0),
+    camR = camX-16+352 (FF0698 = scroll camX); four size-class paths
+    dispatch on FF022A. Left cull = bmi after (x±w)-camL; right cull =
+    bpl after (x∓w)-camR. D0 is RELOADED after every test, so
+    pre-mutating D0 at the sub.w site never leaks ⇒ all eight sites are
+    plain addreg/subreg (existing vocabulary, no cull_left needed):
+    left addreg @002A80/002ADC/002B22/002B3C, right subreg
+    @002A96/002AF2/002B0C/002B52 — identical PCs in US and EU.
+  * Engine-only build: the identical transform at runtime through the
+    existing per-PC interpreter hook (g_game_spec.instruction_hook +
+    game_instruction_hook_site in boogerman_engine_adapter.c),
+    margin-gated, word-sized with the upper word preserved exactly like
+    the emitted C. Zero submodule edits; gitlinks stay
+    9907e77f40 / 6f705f2.
+  * VERIFIED Win: engine f100 census OFF/ON 1194153/61816/81/11 EXACT;
+    hybrid US OFF/ON 1194159/61816/81/11 EXACT; EU f2024 pc=005158
+    OFF/ON EXACT (engine + hybrid, bat env); engine OFF route 8 markers
+    + DONE 13001 and f13000 SHA-256 BYTE-IDENTICAL to the s138 baseline
+    (85BE2764…); engine ON and hybrid US ON routes 8 markers EXACT +
+    DONE 13001. Visual: f10400 right-margin walker + carrot and f13000
+    eyeball enemy now drawn (absent pre-s139), no sprite wrap artifacts;
+    extreme-edge BG wrap remains (stage-2 residual). Linux (WSL gcc):
+    same matrix EXACT; OFF route hash equals the Win baseline
+    (cross-platform byte-identical).
+  * Tooling: tools/s139-win-test.ps1, s139-win-test-r.ps1,
+    s139-linux-test.sh.
+  * => Next: M6 stage 2b (BG tile-load / camera left-bound widening,
+    high-refresh presentation adapter, HD redraws), then M7.
 
 ## Next Work
 
@@ -3662,12 +3697,14 @@ private v0.1.2 stays current for the ROM-derived hybrid profiles).
    anchor EXACT (present-time only). Known stage-1 limit: actors cull at
    the authentic 320 edge (guest logic), HUD keeps guest positions, BG
    planes wrap-sample the margins.
-2. M6 stage 2 (active): guest-side widening — RE Boogerman object-cull /
-   tile-load bounds into [[widescreen_site]] injections (hybrid) and a
-   runtime-patch equivalent for the engine build; 60 fps / high-refresh
-   presentation (upstream video.presentation_rate needs a clean-room
-   video adapter; our spec.video = NULL today); internal-res redraws.
-   Each behind the same fidelity guarantee.
+2. M6 stage 2 (active): s139 DONE actor draw-cull widening — eight
+   addreg/subreg [[widescreen_site]] PCs (same in US/EU) + engine
+   instruction-hook equivalent; off byte-identical (hash-proven), on
+   census/route EXACT Win+Linux. Remaining: BG tile-load / camera
+   left-bound widening (margins still wrap-sample at level edges),
+   60 fps / high-refresh presentation (upstream video.presentation_rate
+   needs a clean-room video adapter; our spec.video = NULL today);
+   internal-res redraws. Each behind the same fidelity guarantee.
 3. M7 launcher extensions (user request 2026-11-30), in feasibility
    order:
    a. Saves management — save-state slots UI over the runner's rewind

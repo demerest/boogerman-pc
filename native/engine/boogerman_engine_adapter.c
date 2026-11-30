@@ -16,6 +16,28 @@
 #include "native_call_frame.h"
 #include <stdio.h>
 
+/* s139 M6 stage 2: runtime equivalent of the profiles' [[widescreen_site]]
+ * addreg/subreg cull-window widening (same eight PCs in US and EU). The
+ * interpreter invokes the hook BEFORE the site instruction; pre-adjust D0
+ * exactly like the emitted C (word-sized, upper word preserved) and return 0
+ * so the guest sub.w executes against the widened value. D0 is reloaded by
+ * the guest after every cull test, so the mutation never leaks. margin 0 =>
+ * untouched guest (byte-identical 4:3). */
+static int engine_ws_hook(uint32_t pc) {
+    if (!g_ws_margin) return 0;
+    int16_t delta;
+    switch (pc) {
+    case 0x002A80: case 0x002ADC: case 0x002B22: case 0x002B3C:
+        delta = (int16_t)g_ws_margin; break;   /* left cull subs */
+    case 0x002A96: case 0x002AF2: case 0x002B0C: case 0x002B52:
+        delta = (int16_t)-g_ws_margin; break;  /* right cull subs */
+    default: return 0;
+    }
+    g_cpu.D[0] = (g_cpu.D[0] & 0xFFFF0000u) |
+                 (uint16_t)((int16_t)g_cpu.D[0] + delta);
+    return 0;
+}
+
 static void engine_post_reset(void) {
     /* US boot sound-init handshake seed (mirrors profiles/us/spec.c);
      * the PAL dump needs none. Region comes from the cart header at load. */
@@ -27,6 +49,7 @@ static void engine_post_reset(void) {
 }
 
 const GameSpec g_game_spec = {
+    .instruction_hook = engine_ws_hook,
     .video = NULL,
     .video_default = NULL,
     .logical_players = 1,
@@ -52,8 +75,9 @@ const GameSpec g_game_spec = {
 /* Same values as the generated per-profile layouts (US and EU identical).
  * s138: M3 map (s69/s126) + [widescreen] stage-1 gate. game_mode is the LOW
  * byte of the mode word FF0244 (peek8 semantics); FF0516 stays vint_routine.
- * No ws_extra_ram_addr / redraw_flag_addr: guest code is unmodified in this
- * build, widening is present-time only (actors cull at 320 until stage 2). */
+ * No ws_extra_ram_addr / redraw_flag_addr: guest RAM is unmodified in this
+ * build; s139 widens the actor draw-cull via engine_ws_hook at the same eight
+ * PCs the hybrid profiles inject (BG margins still wrap-sample). */
 const GameRamLayout g_game_layout = {
     .game_mode_addr     = 0x00FF0245u,
     .vint_runcount_addr = 0x00FF0288u,
@@ -98,10 +122,20 @@ void call_by_address(uint32_t addr) { genesis_log_dispatch_miss(addr); }
 void recomp_call_addr(uint32_t addr) { engine_interp(addr); }
 
 /* Runner link surface normally emitted by the generated dispatch/part TUs.
- * No static dispatch table and no audited hook sites exist in this build. */
+ * No static dispatch table exists in this build; the only audited hook sites
+ * are the s139 widescreen cull PCs (gated on the armed margin so the 4:3 hot
+ * path stays a single branch). */
 int game_dispatch_table_size(void) { return 0; }
 uint32_t game_dispatch_table_addr(int i) { (void)i; return 0; }
-int game_instruction_hook_site(uint32_t pc) { (void)pc; return 0; }
+int game_instruction_hook_site(uint32_t pc) {
+    if (!g_ws_margin) return 0;
+    switch (pc) {
+    case 0x002A80: case 0x002A96: case 0x002ADC: case 0x002AF2:
+    case 0x002B0C: case 0x002B22: case 0x002B3C: case 0x002B52:
+        return 1;
+    default: return 0;
+    }
+}
 
 /* Transient split-SP flag (generated part00 defines it for recomp runs);
  * the interpreter never sets it, glue save/restores it around V-int. */
