@@ -59,8 +59,8 @@ Sessions section; the ordered open plan lives in Next Work.
   level 3 (s95); Deck + PC user-verified (s132–s134).
 - **M5 ✓** Platforms & public package — Linux/Steam Deck verified
   s128–s134 (WSL gcc, GLIBC_2.34 floor, gamescope); GUI launcher +
-  engine-only public-safe build s135–s137; public release v0.2.0
-  (user-approved). Save states moved to M7.
+  engine-only public-safe build s135–s137; public releases v0.2.0 (s137)
+  + v0.3.0 (s143, M6 widescreen; user-approved). Save states moved to M7.
 - **M6 — enhancements (optional, IN PROGRESS s138).** Widescreen
   injection, 60 fps presentation with unchanged simulation,
   internal-res redraws — each behind a fidelity guarantee (options
@@ -3867,6 +3867,26 @@ Sessions section; the ordered open plan lives in Next Work.
   * => Next: M6 stage 2e (high-refresh presentation adapter:
     presentation_configure/capture/interpolate; runner infra + upstream
     video.presentation_rate UI exist), then HD redraws, then M7.
+- **Session 143 (2026-11-30): public release v0.3.0 (user-approved) —
+  public-safe engine + launcher with M6 widescreen (s138–s142).**
+  * Repackaged public-safe assets from the s142 builds via
+    package-public.ps1 / package-public-linux.sh (forbidden-artifact gate
+    passed): boogerman-engine-win64.zip (1,087,514 B: BoogermanEngine.exe +
+    SDL2.dll + PLAY.txt) + boogerman-engine-linux64.tar.gz (321,227 B:
+    BoogermanEngine + PLAY.txt). No ROM / no ROM-derived (Recomp_*) code.
+  * Fresh PUBLIC clone proof (no dumps at clone root) @30dadbf + submodule
+    update --init --recursive (gitlinks 9907e77f40 / 6f705f2) + carried diffs
+    apply clean; configure lists ONLY BoogermanEngine (profiles auto-off);
+    Win MSVC + WSL gcc builds succeed incl. the new clean-room
+    engine/boogerman_video.c. Census EXACT 1194153/61816/81/11 on all four:
+    extracted Win zip exe, extracted Linux tarball, clone-built Win,
+    clone-built Linux (ROM loaded at runtime from outside the clone);
+    extracted Win exe widescreen default-on receipt present.
+  * PUBLISHED (user decision, this session): public release v0.3.0 on
+    demerest/boogerman-pc — github.com/demerest/boogerman-pc/releases/tag/
+    v0.3.0. Private v0.1.2 remains current for the ROM-derived hybrids.
+  * Tooling: tools/s143-census.ps1, s143-census-linux.sh.
+  * => Next: M6 stage 2e (high-refresh presentation), then HD redraws, M7.
 
 ## Next Work
 
@@ -3874,7 +3894,8 @@ Anticipated, in order. Closed items kept as one-line history.
 
 Closed: s134 EU audio interruptions gone (user PC+Deck re-test of
 v0.1.2); s137 public-safe package PUBLISHED as v0.2.0 (user-approved;
-private v0.1.2 stays current for the ROM-derived hybrid profiles).
+private v0.1.2 stays current for the ROM-derived hybrid profiles);
+s143 public-safe v0.3.0 PUBLISHED (M6 widescreen; user-approved).
 
 1. CLOSED s138: M6 stage 1 widescreen presentation — [widescreen] config
    in both profiles + engine adapter (M3 ram_layout refresh), launcher
