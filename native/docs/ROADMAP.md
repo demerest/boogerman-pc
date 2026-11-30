@@ -41,7 +41,7 @@ verifiable much sooner.
 
 ## Milestones
 
-State as of session 139 (2026-11-30). Per-session evidence lives in the
+State as of session 140 (2026-11-30). Per-session evidence lives in the
 Sessions section; the ordered open plan lives in Next Work.
 
 - **M0 ✓** Web reference port (`../web/`) — measurement oracle only
@@ -68,8 +68,11 @@ Sessions section; the ordered open plan lives in Next Work.
   mode-gated margins + launcher toggle (off byte-identical, hash-proven;
   on guest-exact). Stage 2a DONE s139: actor draw-cull widening (eight
   addreg/subreg sites, same PCs both regions; engine build via the
-  interpreter instruction hook). Stage 2 remaining: BG tile-load /
-  camera-bound widening, high-refresh presentation adapter, HD redraws.
+  interpreter instruction hook). Stage 2b camera-bound half DONE s140:
+  scroll-camera clamps widened (addimm/subreg + new submem core kind with
+  abs.L support, carried in the diffs; engine hook equivalents). Stage 2
+  remaining: BG tile-load widening (RE'd s140, implementation decision
+  deferred), high-refresh presentation adapter, HD redraws.
 - **M7 — launcher extensions (planned, user request 2026-11-30).**
   Saves management, cheats, level select, local/online co-op mod.
   Feasibility notes in Next Work item 3.
@@ -3681,6 +3684,53 @@ Sessions section; the ordered open plan lives in Next Work.
     s139-linux-test.sh.
   * => Next: M6 stage 2b (BG tile-load / camera left-bound widening,
     high-refresh presentation adapter, HD redraws), then M7.
+- **Session 140 (2026-11-30): M6 stage 2b (camera-bound half) — scroll-camera
+  clamp widening via addimm/subreg + new submem core kind; off byte-identical,
+  on route-exact, Win+Linux. BG tile-load RE'd; implementation deferred.**
+  * RE: the scroll camera FF0698 is clamped to [0, FF06BC] by func_0017A0
+    (left: clamp-branch move.w (camX).l,D1 @0017BE) / func_00175E (right:
+    sub.w (camX),D1 @001788 after D1=Max load @001782); initial seed clamp
+    005472-005488 US (moveq #0 @005478, write @005488) / 005480/005490 EU.
+    The 64px/side margins revealed wrap-sampled plane cells at level edges;
+    stopping the camera margin px inside each bound keeps the 448px window
+    on real level data (Sonic-2 recipe, WIDESCREEN_ISSUES.md). Sites widen
+    clamp VALUES only — camera RAM never written, logic sees authentic
+    bounds.
+  * Sites (both profiles): addimm reg0 @005478 US / 005480 EU; subreg reg1
+    @001788; NEW core kind submem @0017BE (addmem with subtraction; core
+    also gains abs.L source support — FFxxxx work-RAM operands assemble as
+    abs.L, upstream addmem only had abs.W). Carried in
+    m68k-recomp-core-pea-rts.diff (regenerated vs public core base 6f705f2,
+    includes pea-rts) + segagenesisrecomp.diff (vs 9907e77f40, includes the
+    game_config submem parser). Gitlinks stay 9907e77f40 / 6f705f2.
+  * Engine-only equivalents in boogerman_engine_adapter.c: subreg
+    pre-mutation @001788; initial-write floor @005488/005490; the dest-only
+    left-clamp move emulated in-hook (value + N/Z flags + 16-cycle/census
+    charge + PC+=6) because the interpreter's hook-return-1 path is an
+    IMPLICIT RTS (pops A7) — single-insn emulation must return 0.
+  * VERIFIED Win+Linux: OFF f13000 framebuffer SHA-256 BYTE-IDENTICAL to the
+    s138 baseline (85BE2764…); engine f100 census OFF/ON 1194153/61816/81/11
+    and hybrid 1194159/… EXACT; EU f2024 pc=005158 OFF/ON EXACT (engine +
+    hybrid); engine ON and hybrid US ON routes 8 markers EXACT + DONE 13001
+    on both platforms (camera clamps do not leak into game logic). Visual:
+    spawn f6500 camera rests at 64 (player mid-view), margins show
+    empty-plane black instead of wrap garbage.
+  * BG tile-load RE (implementation = s141): BG is a SLIDING tile window,
+    not a static full-level plane — anchor FF06D0 = (camX>>3)&~1 recomputed
+    per frame by func_0016FA (andi @001708); right seam func_0018C2
+    full-refreshes 0x2A=42 columns (addi @0018D0, moveq count @0018E8,
+    uploader func_001A2A); left seam func_0018FC incremental -2 (moveq
+    @001920); vertical anchor func_001936 (FF06D2). Mid-level margins sample
+    outside the maintained window ⇒ stale/wrap cells even with the camera
+    clamped. OPEN DECISION (deferred to next session per user): guest-side
+    count/anchor widening adds DMA cycles per scroll step ⇒ ON frame pacing
+    shifts vs the frame-indexed route markers; alternative is host-side
+    margin synthesis through the clean-room video adapter (spec.video).
+  * Tooling: tools/s140-win-test.ps1, s140-win-test-r.ps1,
+    s140-linux-test.sh. PITFALL: f6200 spawn capture is still fade-in
+    black; use f6500 for the left-edge visual.
+  * => Next: M6 stage 2c (BG tile-load decision + implementation,
+    high-refresh presentation adapter, HD redraws), then M7.
 
 ## Next Work
 
@@ -3697,14 +3747,19 @@ private v0.1.2 stays current for the ROM-derived hybrid profiles).
    anchor EXACT (present-time only). Known stage-1 limit: actors cull at
    the authentic 320 edge (guest logic), HUD keeps guest positions, BG
    planes wrap-sample the margins.
-2. M6 stage 2 (active): s139 DONE actor draw-cull widening — eight
-   addreg/subreg [[widescreen_site]] PCs (same in US/EU) + engine
-   instruction-hook equivalent; off byte-identical (hash-proven), on
-   census/route EXACT Win+Linux. Remaining: BG tile-load / camera
-   left-bound widening (margins still wrap-sample at level edges),
-   60 fps / high-refresh presentation (upstream video.presentation_rate
-   needs a clean-room video adapter; our spec.video = NULL today);
-   internal-res redraws. Each behind the same fidelity guarantee.
+2. M6 stage 2 (active): s139 DONE actor draw-cull widening; s140 DONE
+   camera-bound clamps (addimm/subreg/submem; off hash-identical, on
+   census/route EXACT Win+Linux). Remaining, in order:
+   a. BG tile-load widening — RE'd s140 (anchor FF06D0 func_0016FA
+      @001708; right seam 42-col func_0018C2 @0018D0/0018E8; left seam
+      func_0018FC @001920; uploader func_001A2A). DECISION for next
+      session: guest-side widening adds DMA cycles (ON frame-pacing drift
+      vs frame-indexed markers) vs host-side margin synthesis via the
+      clean-room video adapter (keeps guest untouched).
+   b. 60 fps / high-refresh presentation (upstream video.presentation_rate
+      needs a clean-room video adapter; our spec.video = NULL today).
+   c. Internal-res redraws. Each behind the same fidelity guarantee
+      (off ⇒ byte-identical).
 3. M7 launcher extensions (user request 2026-11-30), in feasibility
    order:
    a. Saves management — save-state slots UI over the runner's rewind

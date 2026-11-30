@@ -1,8 +1,70 @@
 diff --git a/profiles/genesis/code_generator.c b/profiles/genesis/code_generator.c
-index 6366979..78fca1b 100644
+index 6366979..612469e 100644
 --- a/profiles/genesis/code_generator.c
 +++ b/profiles/genesis/code_generator.c
-@@ -1698,6 +1698,23 @@ static uint32_t *build_entry_owners(const GenesisRom *rom,
+@@ -302,12 +302,15 @@ static int ws_emit_addmem_wrap(FILE *f, const WsSite *site, uint32_t addr,
+     int smode = (src_ea >> 3) & 7;
+     int sreg  = src_ea & 7;
+     int is_absw = (smode == 7 && sreg == 0);
+-    if ((smode != 2 && !is_absw) || sz != M68K_SIZE_W) {
+-        fprintf(stderr, "[widescreen] addmem @%06X: only word-size (An) or "
+-                "abs.W sources are supported — site ignored\n", addr);
++    int is_absl = (smode == 7 && sreg == 1);
++    if ((smode != 2 && !is_absw && !is_absl) || sz != M68K_SIZE_W) {
++        fprintf(stderr, "[widescreen] addmem/submem @%06X: only word-size (An), "
++                "abs.W or abs.L sources are supported — site ignored\n", addr);
+         return 0;
+     }
+-    fprintf(f, "  /* [widescreen] addmem: src + (g_ws_margin>>%u)%s%s */\n",
++    int sub = (site->kind == WS_SITE_SUBMEM);
++    fprintf(f, "  /* [widescreen] %s: src %c (g_ws_margin>>%u)%s%s */\n",
++            sub ? "submem" : "addmem", sub ? '-' : '+',
+             site->shift, site->base ? ", capped" : "",
+             site->gate ? ", gated" : "");
+     fprintf(f, "  uint16_t _wsv%06X = (uint16_t)(%s);\n", addr, src_expr);
+@@ -318,20 +321,32 @@ static int ws_emit_addmem_wrap(FILE *f, const WsSite *site, uint32_t addr,
+                 site->gate);
+     else
+         fprintf(f, "  if (g_ws_margin) {\n");
+-    fprintf(f, "    uint32_t _wsc = (uint32_t)_wsv%06X + (uint32_t)(g_ws_margin >> %u);\n",
+-            addr, site->shift);
+-    if (site->base && is_absw) {
+-        /* abs.W source: ext word 1 holds the sign-extended operand address */
+-        uint32_t absaddr = (uint32_t)(int32_t)(int16_t)instr->words[1];
++    fprintf(f, "    uint32_t _wsc = (uint32_t)((int32_t)_wsv%06X %c (int32_t)(g_ws_margin >> %u));\n",
++            addr, sub ? '-' : '+', site->shift);
++    if (site->base && (is_absw || is_absl)) {
++        /* abs.W: ext word 1 sign-extended; abs.L: words 1..2 big-endian */
++        uint32_t absaddr = is_absw
++            ? (uint32_t)(int32_t)(int16_t)instr->words[1]
++            : (((uint32_t)instr->words[1] << 16) | (uint32_t)instr->words[2]);
+         fprintf(f, "    uint16_t _wscap = m68k_read16(0x%08Xu);\n",
+                 absaddr + (uint32_t)site->base);
+-        fprintf(f, "    if (_wsc > (uint32_t)_wscap) _wsc = _wscap;\n");
+-        fprintf(f, "    if (_wsc < (uint32_t)_wsv%06X) _wsc = _wsv%06X;\n", addr, addr);
++        if (sub) {
++            fprintf(f, "    if (_wsc < (uint32_t)_wscap) _wsc = _wscap;\n");
++            fprintf(f, "    if (_wsc > (uint32_t)_wsv%06X) _wsc = _wsv%06X;\n", addr, addr);
++        } else {
++            fprintf(f, "    if (_wsc > (uint32_t)_wscap) _wsc = _wscap;\n");
++            fprintf(f, "    if (_wsc < (uint32_t)_wsv%06X) _wsc = _wsv%06X;\n", addr, addr);
++        }
+     } else if (site->base) {
+         fprintf(f, "    uint16_t _wscap = m68k_read16((uint32_t)(g_cpu.A[%d] + %uu));\n",
+                 sreg, (unsigned)site->base);
+-        fprintf(f, "    if (_wsc > (uint32_t)_wscap) _wsc = _wscap;\n");
+-        fprintf(f, "    if (_wsc < (uint32_t)_wsv%06X) _wsc = _wsv%06X;\n", addr, addr);
++        if (sub) {
++            fprintf(f, "    if (_wsc < (uint32_t)_wscap) _wsc = _wscap;\n");
++            fprintf(f, "    if (_wsc > (uint32_t)_wsv%06X) _wsc = _wsv%06X;\n", addr, addr);
++        } else {
++            fprintf(f, "    if (_wsc > (uint32_t)_wscap) _wsc = _wscap;\n");
++            fprintf(f, "    if (_wsc < (uint32_t)_wsv%06X) _wsc = _wsv%06X;\n", addr, addr);
++        }
+     }
+     fprintf(f, "    _wsv%06X = (uint16_t)_wsc;\n", addr);
+     fprintf(f, "  }\n");
+@@ -1698,6 +1713,23 @@ static uint32_t *build_entry_owners(const GenesisRom *rom,
          addrset_free(&instrs); addrset_free(&labels);
      }
  
@@ -26,7 +88,7 @@ index 6366979..78fca1b 100644
      /* Collapse chains so every alias names the canonical host directly. */
      for (int i = 0; i < n; i++) {
          uint32_t owner = owners[i];
-@@ -1733,6 +1750,8 @@ static uint32_t *build_entry_owners(const GenesisRom *rom,
+@@ -1733,6 +1765,8 @@ static uint32_t *build_entry_owners(const GenesisRom *rom,
                            NULL, 0, NULL, NULL, 0, cfg);
              for (int j = 0; j < n; j++) {
                  if (owners[j] != host || j == h) continue;
@@ -35,7 +97,7 @@ index 6366979..78fca1b 100644
                  if (!addrset_contains(&instrs, all_funcs->addrs[j])) {
                      owners[j] = all_funcs->addrs[j];
                      addrset_insert(hard_boundaries, all_funcs->addrs[j]);
-@@ -1781,6 +1800,29 @@ static uint32_t *build_entry_owners(const GenesisRom *rom,
+@@ -1781,6 +1815,29 @@ static uint32_t *build_entry_owners(const GenesisRom *rom,
      return owners;
  }
  
@@ -65,7 +127,7 @@ index 6366979..78fca1b 100644
  /* =========================================================================
   * Emit one instruction — big switch
   * ========================================================================= */
-@@ -2034,13 +2076,40 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
+@@ -2034,13 +2091,40 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
           * callee with a PROVEN capturing exit (the path-local byte count
           * decides whether that exit ran), or one that explicitly skips
           * stack through ADDQ/SUBQ (SMPS stop-track), may consume the slot. */
@@ -109,7 +171,7 @@ index 6366979..78fca1b 100644
          }
          emit_cycle_accounting(f, "  ", estimate_cycles(instr));
          fprintf(f, "  return;\n");
-@@ -2065,7 +2134,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
+@@ -2065,7 +2149,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
          fprintf(f, "  g_cpu.SR = (uint16_t)m68k_read16(g_cpu.A[7]); g_cpu.A[7] += 2; /* RTE: pop SR */\n");
          fprintf(f, "  g_cpu.PC = m68k_read32(g_cpu.A[7]);            g_cpu.A[7] += 4; /* RTE: pop PC */\n");
          emit_cycle_accounting(f, "  ", estimate_cycles(instr));
@@ -118,7 +180,7 @@ index 6366979..78fca1b 100644
          *skip_until_label = true;
          break;
  
-@@ -2127,7 +2196,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
+@@ -2127,7 +2211,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
              fprintf(f, "    int _saved_split_sp_popped = g_split_sp_popped; g_split_sp_popped = 0;\n");
              fprintf(f, "    recomp_call_func(func_%06X);\n", handler);
              fprintf(f, "    g_split_sp_popped = _saved_split_sp_popped;\n");
@@ -127,7 +189,7 @@ index 6366979..78fca1b 100644
              fprintf(f, "  }\n");
          } else {
              emit_cycle_accounting(f, "  ", estimate_cycles(instr));
-@@ -2155,7 +2224,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
+@@ -2155,7 +2239,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
          fprintf(f, "    g_cpu.SR = (uint16_t)((g_cpu.SR & 0xFF00u) | (_ccrw & 0x00FFu)); }\n");
          fprintf(f, "  g_cpu.PC = m68k_read32(g_cpu.A[7]); g_cpu.A[7] += 4;\n");
          emit_cycle_accounting(f, "  ", estimate_cycles(instr));
@@ -136,7 +198,7 @@ index 6366979..78fca1b 100644
          *skip_until_label = true;
          break;
  
-@@ -2228,7 +2297,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
+@@ -2228,7 +2312,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
                  fprintf(f, "    recomp_call_addr(0x%06Xu);\n", instr->target_addr);
              fprintf(f, "    g_split_sp_popped = _saved_split_sp_popped;\n");
              fprintf(f, "  }\n");
@@ -145,7 +207,7 @@ index 6366979..78fca1b 100644
              emit_cycle_accounting(f, "  ", estimate_cycles(instr));
              fprintf(f, "  return; /* callee captured return addr: no pop, no fall-through */\n");
              *skip_until_label = true;
-@@ -2273,7 +2342,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
+@@ -2273,7 +2357,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
              fprintf(f, "    if (_tail_sp >= _jsr_slot_sp_%06X &&\n", addr);
              fprintf(f, "        ((_tail_sp - _jsr_slot_sp_%06X) %% 4u) == 0) {\n", addr);
              fprintf(f, "      int _tail_k = (int)((_tail_sp - _jsr_slot_sp_%06X) / 4u);\n", addr);
@@ -154,7 +216,7 @@ index 6366979..78fca1b 100644
          } else {
              codegen_diag_record(CGD_TODO_DYNAMIC_JSR_UNSUPPORTED, addr,
                                  instr->words[0], instr->mnemonic,
-@@ -2314,7 +2383,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
+@@ -2314,7 +2398,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
           * Doing our pop here would double-adjust A7 by +4. Skipping the
           * pop keeps A7 in sync with hardware. Consume one skipped return
           * slot; additional skipped slots continue through outer callers. */
@@ -163,7 +225,25 @@ index 6366979..78fca1b 100644
          emit_cycle_accounting(f, "    ", estimate_cycles(instr));
          fprintf(f, "    return; } /* RTE/skip propagation (pre-pop) */\n");
          fprintf(f,
-@@ -4693,6 +4762,11 @@ static void emit_decls_preamble(FILE *f) {
+@@ -2637,7 +2721,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
+          * +(g_ws_margin>>shift), capped at the word `base` bytes after it —
+          * the store half of the camera min-bound clamp (must produce the SAME
+          * capped value the paired cmp addmem compared against). */
+-        const WsSite *_wsam = ws_site_for_kind(addr, WS_SITE_ADDMEM, WS_SITE_ADDMEM);
++        const WsSite *_wsam = ws_site_for_kind(addr, WS_SITE_ADDMEM, WS_SITE_SUBMEM);
+         char wsmv[64];
+         if (_wsam && ws_emit_addmem_wrap(f, _wsam, addr, instr, src_ea, sz,
+                                          src_expr, wsmv, sizeof(wsmv))) {
+@@ -2924,7 +3008,7 @@ static void emit_instr(FILE *f, const GenesisRom *rom,
+          * (camera min-bound clamp). margin 0 => identical. */
+         char wsv[64];
+         const char *csrc = src_expr;
+-        const WsSite *_wsam = ws_site_for_kind(addr, WS_SITE_ADDMEM, WS_SITE_ADDMEM);
++        const WsSite *_wsam = ws_site_for_kind(addr, WS_SITE_ADDMEM, WS_SITE_SUBMEM);
+         if (_wsam && ws_emit_addmem_wrap(f, _wsam, addr, instr, instr->src_ea, sz,
+                                          src_expr, wsv, sizeof(wsv)))
+             csrc = wsv;
+@@ -4693,6 +4777,11 @@ static void emit_decls_preamble(FILE *f) {
      fprintf(f, " * split calls preserve it until the next RTS consumes it. One file-scope\n");
      fprintf(f, " * definition lives in part00; every split TU links against this extern. */\n");
      fprintf(f, "extern int g_split_sp_popped;\n");
@@ -175,7 +255,7 @@ index 6366979..78fca1b 100644
      fprintf(f, "\n");
  }
  
-@@ -4903,7 +4977,8 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
+@@ -4903,7 +4992,8 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
              fprintf(f_parts[k],
                  "/* The one file-scope definition for the extern declared in\n"
                  " * %s_decls.h — every other split TU links against this. */\n"
@@ -185,7 +265,7 @@ index 6366979..78fca1b 100644
          }
      }
  
-@@ -4959,6 +5034,11 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
+@@ -4959,6 +5049,11 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
                            all_funcs.addrs, all_funcs.count, &extern_targets,
                            cfg ? cfg->extra_seeds : NULL,
                            cfg ? cfg->extra_seed_count : 0, cfg);
@@ -197,7 +277,7 @@ index 6366979..78fca1b 100644
              addrset_free(&instrs);
              addrset_free(&labels);
          }
-@@ -5110,6 +5190,9 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
+@@ -5110,6 +5205,9 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
                        all_funcs.addrs, all_funcs.count, NULL,
                        cfg ? cfg->extra_seeds : NULL,
                        cfg ? cfg->extra_seed_count : 0, cfg);
@@ -207,7 +287,7 @@ index 6366979..78fca1b 100644
  
          /* Sort instruction addresses */
          addrset_sort(&instrs);
-@@ -5680,8 +5763,23 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
+@@ -5680,8 +5778,23 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
          "#else\n"
          "        recomp_dispatch_once(addr);\n"
          "#endif\n"
@@ -232,7 +312,7 @@ index 6366979..78fca1b 100644
          "        /* Native pause loops can span many yielded wall frames.\n"
          "         * Bound transfers without frame progress, not their lifetime. */\n"
          "        if (guard_frame != g_frame_count) {\n"
-@@ -5715,6 +5813,7 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
+@@ -5715,6 +5828,7 @@ bool codegen_emit(const GenesisRom *rom, const FunctionList *funcs,
          "    g_recomp_tail_frame = frame.prev;\n"
          "}\n\n"
          "void call_by_address(uint32_t addr) {\n"

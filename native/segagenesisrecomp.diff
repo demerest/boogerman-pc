@@ -6,7 +6,7 @@ index 6f705f2..6b31838 160000
 -Subproject commit 6f705f274f994250a473be4e11a1113e344bca8e
 +Subproject commit 6b3183811c1bdf88076734bae96626b4100dbdf2
 diff --git a/recompiler/src/game_config.c b/recompiler/src/game_config.c
-index 3e97d3b..f93d11f 100644
+index 3e97d3b..50d570a 100644
 --- a/recompiler/src/game_config.c
 +++ b/recompiler/src/game_config.c
 @@ -88,6 +88,16 @@ static void append_extra_seed(GameConfig *cfg, uint32_t addr) {
@@ -62,7 +62,20 @@ index 3e97d3b..f93d11f 100644
          /* code_addrs_file: flat text list (one hex instruction-start addr per
           * line) — the disasm "is this code?" oracle that gates boundary-split
           * promotion. Loaded into cfg->code_addrs (sorted). */
-@@ -577,6 +609,16 @@ bool game_config_is_blacklisted(const GameConfig *cfg, uint32_t addr) {
+@@ -538,10 +570,11 @@ bool game_config_load(GameConfig *cfg, const char *path) {
+                 else if (strcmp(kindstr, "call_widen") == 0) kind = WS_SITE_CALL_WIDEN;
+                 else if (strcmp(kindstr, "cull_window_left") == 0) kind = WS_SITE_CULL_WINDOW_LEFT;
+                 else if (strcmp(kindstr, "addmem") == 0)    kind = WS_SITE_ADDMEM;
++                else if (strcmp(kindstr, "submem") == 0)    kind = WS_SITE_SUBMEM;
+                 else if (strcmp(kindstr, "game_hook") == 0) kind = WS_SITE_GAME_HOOK;
+                 else {
+                     fprintf(stderr, "[GameConfig] [[widescreen_site]] #%d: unknown kind '%s' "
+-                            "(expected mask10|addreg|subreg|cull_left|addimm|subimm|call_widen|cull_window_left|addmem|game_hook) — skipped\n",
++                            "(expected mask10|addreg|subreg|cull_left|addimm|subimm|call_widen|cull_window_left|addmem|submem|game_hook) — skipped\n",
+                             i, kindstr);
+                     continue;
+                 }
+@@ -577,6 +610,16 @@ bool game_config_is_blacklisted(const GameConfig *cfg, uint32_t addr) {
      return false;
  }
  
@@ -80,10 +93,33 @@ index 3e97d3b..f93d11f 100644
      /* No oracle loaded → gating disabled, everything is "code" (prior behavior). */
      if (!cfg || cfg->code_addr_count == 0) return true;
 diff --git a/recompiler/src/game_config.h b/recompiler/src/game_config.h
-index 12b26b0..54c477c 100644
+index 12b26b0..cce5599 100644
 --- a/recompiler/src/game_config.h
 +++ b/recompiler/src/game_config.h
-@@ -268,6 +268,16 @@ typedef struct {
+@@ -102,6 +102,14 @@ typedef struct { uint32_t lo; uint32_t hi; } ProtectedRange;
+  *                    the paired clamp `move` so it stores the value the `cmp`
+  *                    compared. Other src modes/sizes are ignored with a
+  *                    diagnostic. margin 0 => identical.
++ *   WS_SITE_SUBMEM : addmem with subtraction — the memory-read value is widened
++ *                    by -(g_ws_margin>>shift). Built for camera clamp-value
++ *                    loads (Boogerman `move.w (FF0698).l,D1` left clamp, where
++ *                    the stored clamp delta must shrink by the margin). With
++ *                    `base` != 0 the cap inverts: floor at the base word,
++ *                    never above the original. abs.L sources are accepted for
++ *                    addmem and submem (FFxxxx work-RAM operands assemble as
++ *                    abs.L, not abs.W).
+  * `scale` (default 1) multiplies the margin for addreg/subreg — e.g. scale=2 adds
+  * 2*(margin>>shift), used where a single site must widen by both margins (the ring
+  * window's right edge, which also undoes the left edge's -margin).
+@@ -123,6 +131,7 @@ typedef enum {
+     WS_SITE_CULL_WINDOW_LEFT = 7,
+     WS_SITE_ADDMEM = 8,
+     WS_SITE_GAME_HOOK = 9, /* audited game-owned pre-instruction callback */
++    WS_SITE_SUBMEM = 10, /* addmem with subtraction (camera clamp-value loads) */
+ } WsSiteKind;
+ 
+ typedef struct {
+@@ -268,6 +277,16 @@ typedef struct {
       * validates its candidate alias set. The analyzer still reports candidates
       * when disabled; established function boundaries remain unchanged. */
      bool           function_aliases;
@@ -100,7 +136,7 @@ index 12b26b0..54c477c 100644
      /* Widescreen (16:9) injection sites, from [[widescreen_site]] in game.toml.
       * Consumed at codegen time (not emitted to the runtime layout). Empty =>
       * no widescreen injection for this game. */
-@@ -286,6 +296,10 @@ bool game_config_is_protected(const GameConfig *cfg, uint32_t addr);
+@@ -286,6 +305,10 @@ bool game_config_is_protected(const GameConfig *cfg, uint32_t addr);
  /* Returns true if addr is in the blacklist */
  bool game_config_is_blacklisted(const GameConfig *cfg, uint32_t addr);
  

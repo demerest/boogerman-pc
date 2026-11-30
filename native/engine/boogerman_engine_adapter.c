@@ -22,7 +22,14 @@
  * exactly like the emitted C (word-sized, upper word preserved) and return 0
  * so the guest sub.w executes against the widened value. D0 is reloaded by
  * the guest after every cull test, so the mutation never leaks. margin 0 =>
- * untouched guest (byte-identical 4:3). */
+ * untouched guest (byte-identical 4:3).
+ *
+ * s140 M6 stage 2b: camera-bound widening equivalents (addimm @005478/005480,
+ * subreg @001788, submem @0017BE in the hybrids). The interpreter's
+ * hook-return-1 path is an IMPLICIT RTS (pops A7), so single-instruction
+ * emulation must return 0: source-read sites pre-mutate; the dest-only
+ * left-clamp move is emulated in the hook with its 16-cycle/census accounting
+ * charged manually and PC advanced past the 6-byte abs.L move. */
 static int engine_ws_hook(uint32_t pc) {
     if (!g_ws_margin) return 0;
     int16_t delta;
@@ -31,6 +38,32 @@ static int engine_ws_hook(uint32_t pc) {
         delta = (int16_t)g_ws_margin; break;   /* left cull subs */
     case 0x002A96: case 0x002AF2: case 0x002B0C: case 0x002B52:
         delta = (int16_t)-g_ws_margin; break;  /* right cull subs */
+    case 0x001788:
+        /* right camera clamp: sub.w (camX),D1 reads D1=Max; shrink the
+         * clamp delta so the camera stops margin px inside the bound. */
+        g_cpu.D[1] = (g_cpu.D[1] & 0xFFFF0000u) |
+                     (uint16_t)((int16_t)g_cpu.D[1] - (int16_t)g_ws_margin);
+        return 0;
+    case 0x005488: case 0x005490:
+        /* initial camera write (US/EU): floor the seeded camX at margin
+         * (hybrids widen the moveq #0 left-clamp immediate instead). */
+        if ((int16_t)g_cpu.D[0] < (int16_t)g_ws_margin)
+            g_cpu.D[0] = (g_cpu.D[0] & 0xFFFF0000u) | (uint16_t)g_ws_margin;
+        return 0;
+    case 0x0017BE: {
+        /* left camera clamp: move.w (FF0698).l,D1 -> camX-margin. */
+        uint16_t v = (uint16_t)((int16_t)m68k_read16(0x00FF0698) -
+                                (int16_t)g_ws_margin);
+        g_cpu.D[1] = (g_cpu.D[1] & 0xFFFF0000u) | v;
+        g_cpu.SR &= ~0x0Fu;
+        if (!v)      g_cpu.SR |= (1u<<2);
+        if (v >> 15) g_cpu.SR |= (1u<<3);
+        g_native_insn_count++; g_cycle_accumulator += 16;
+        g_audio_cycle_counter += 16;
+        if (g_cycle_accumulator >= g_vblank_threshold) glue_check_vblank();
+        g_cpu.PC = (g_cpu.PC + 6) & 0xFFFFFFu;
+        return 0;
+    }
     default: return 0;
     }
     g_cpu.D[0] = (g_cpu.D[0] & 0xFFFF0000u) |
@@ -77,7 +110,10 @@ const GameSpec g_game_spec = {
  * byte of the mode word FF0244 (peek8 semantics); FF0516 stays vint_routine.
  * No ws_extra_ram_addr / redraw_flag_addr: guest RAM is unmodified in this
  * build; s139 widens the actor draw-cull via engine_ws_hook at the same eight
- * PCs the hybrid profiles inject (BG margins still wrap-sample). */
+ * PCs the hybrid profiles inject; s140 adds the camera-bound clamps (initial
+ * floor, left/right runtime) at the hybrids' addimm/subreg/submem PCs. Level
+ * edges no longer wrap-sample; mid-level BG margin coverage (tile-load
+ * streaming window) is the remaining stage-2 work. */
 const GameRamLayout g_game_layout = {
     .game_mode_addr     = 0x00FF0245u,
     .vint_runcount_addr = 0x00FF0288u,
@@ -123,8 +159,8 @@ void recomp_call_addr(uint32_t addr) { engine_interp(addr); }
 
 /* Runner link surface normally emitted by the generated dispatch/part TUs.
  * No static dispatch table exists in this build; the only audited hook sites
- * are the s139 widescreen cull PCs (gated on the armed margin so the 4:3 hot
- * path stays a single branch). */
+ * are the s139 widescreen cull PCs and the s140 camera-clamp PCs (gated on
+ * the armed margin so the 4:3 hot path stays a single branch). */
 int game_dispatch_table_size(void) { return 0; }
 uint32_t game_dispatch_table_addr(int i) { (void)i; return 0; }
 int game_instruction_hook_site(uint32_t pc) {
@@ -132,6 +168,7 @@ int game_instruction_hook_site(uint32_t pc) {
     switch (pc) {
     case 0x002A80: case 0x002A96: case 0x002ADC: case 0x002AF2:
     case 0x002B0C: case 0x002B22: case 0x002B3C: case 0x002B52:
+    case 0x001788: case 0x0017BE: case 0x005488: case 0x005490:
         return 1;
     default: return 0;
     }

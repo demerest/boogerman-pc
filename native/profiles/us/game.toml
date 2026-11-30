@@ -76,6 +76,26 @@ addr = 0x002B52  # class2 right
 kind = "subreg"
 reg  = 0
 
+# s140 M6 stage 2b: camera-bound widening (Sonic-2 recipe, see
+# segagenesisrecomp/WIDESCREEN_ISSUES.md). The scroll camera FF0698 is clamped
+# to [0, FF06BC] by func_0017A0 (left) / func_00175E (right) and seeded by the
+# level-load clamp at 005472-005488. Widescreen reveals 64px past each clamp,
+# which wrap-samples the BG plane at level edges; stopping the camera margin
+# px inside each bound keeps the whole 448px window on real level data.
+# Camera RAM (FF0698/FF06BC) is never written by the sites — only the clamp
+# VALUES widen, so game logic sees authentic bounds. margin 0 => identical.
+[[widescreen_site]]
+addr = 0x005478  # initial clamp: moveq #0,D0 -> #margin (left bound at load)
+kind = "addimm"
+reg  = 0
+[[widescreen_site]]
+addr = 0x001788  # right clamp: sub.w (camX),D1 with D1=Max -> Max-margin
+kind = "subreg"
+reg  = 1
+[[widescreen_site]]
+addr = 0x0017BE  # left clamp: move.w (camX).l,D1 -> camX-margin (submem)
+kind = "submem"
+
 [functions]
 # $010001 is an odd-address auto-discovery artifact (data mid-instruction);
 # real code at $010000 is reached via JSR from elsewhere.

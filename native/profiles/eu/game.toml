@@ -128,6 +128,21 @@ addr = 0x002B52
 kind = "subreg"
 reg  = 0
 
+# s140 M6 stage 2b: camera-bound widening — same semantics as US (see
+# profiles/us/game.toml); runtime clamp PCs identical, initial-clamp moveq
+# sits at 005480 in the EU dump (US 005478).
+[[widescreen_site]]
+addr = 0x005480
+kind = "addimm"
+reg  = 0
+[[widescreen_site]]
+addr = 0x001788
+kind = "subreg"
+reg  = 1
+[[widescreen_site]]
+addr = 0x0017BE
+kind = "submem"
+
 [functions]
 # $010001 is an odd-address auto-discovery artifact (data mid-instruction);
 # real code at $010000 is reached via JSR from elsewhere.
