@@ -18,12 +18,18 @@ interpreter runs your own cartridge dump at runtime.
    PlayStation / Switch Pro). In CONTROLS, press A on a row and then the
    new key or pad button to rebind it.
 4. Settings: window scale, fullscreen, integer scale, linear filter,
-   widescreen 16:9, volume, audio rate, rewind. Saves and settings.ini
-   live next to the executable. Widescreen renders extra background on
-   each side during levels (16:9 canvas; menus stay centered 4:3 with
-   black bars), and actors stay drawn out to the wider edge instead of
-   popping in at the 4:3 border. HUD keeps its original positions - a
-   wider view, not a remaster. Off = authentic 4:3, pixel-identical.
+   widescreen (experimental), high refresh, volume, audio rate, rewind.
+   Saves and settings.ini live next to the executable.
+   WIDESCREEN (experimental, OFF by default): renders extra background
+   on each side during levels and keeps actors drawn out to the wider
+   edge; menus stay centered 4:3 with black bars; HUD keeps its original
+   positions. Known limits: the canvas is wider than true 16:9 and the
+   synthesized side margins can miscontinue the scenery when you
+   backtrack. Off = authentic 4:3, pixel-identical.
+   HIGH REFRESH (OFF by default): presents at 120 Hz / 144 Hz / your
+   display rate, blending between original game ticks for smoother
+   camera and actor motion on high-refresh screens (one tick of visual
+   latency). Game speed, input and audio stay at the original rate.
 5. Steam Deck: add BoogermanEngine as a non-Steam game, or run
    gamescope -f -- ./BoogermanEngine. The launcher is fully gamepad
    navigable (d-pad/left stick move, A select, B back, Start play).

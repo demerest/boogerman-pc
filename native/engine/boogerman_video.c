@@ -45,6 +45,15 @@
  * carries a filler strip beyond the window); mid-level margins use true
  * map synthesis. EU uses identical RAM addresses.
  *
+ * STATUS s144: widescreen is OPT-IN (spec video_default NULL; launcher row
+ * labelled experimental) after user feedback: the 448x224 canvas is 2:1, not
+ * the labelled 16:9, and synthesized margins can miscontinue the level when
+ * backtracking (tile-window residency); both fixes deferred in ROADMAP.
+ * s144 adds host-only high-refresh presentation (stage 2e): capture copies
+ * completed presented rows into owned snapshots; interpolate blends
+ * previous->latest by phase for the runner's 120/144/display-rate present
+ * loop. Guest never touched; rate 0 => no capture, byte-identical present.
+ *
  * STATUS s142: synthesis DEFAULT ON whenever widescreen is on (escape hatch
  * GENESIS_WS_BGSYN=0 => stage-1 native wrap margins). The s141 phase
  * residual is closed: even-aligned grid + row-major word order + hscroll
@@ -441,6 +450,84 @@ static void bv_scanline_presented(const GVDP *vdp, int line, int native_w,
     genesis_pixels_expand(out, idx, width, pal, GVDP_OUTPUT_PALETTE_SIZE, 0xff000000u);
 }
 
+/* s144 M6 stage 2e: host-only high-refresh presentation. The runner keeps
+ * guest deadlines at the original tick rate and issues fractional pictures
+ * at 120/144/display Hz; capture copies each completed presented row (native
+ * 320 or the wide canvas) into owned snapshots, interpolate blends previous
+ * (phase 0) to latest (phase 1). Static pixels copy exactly; only changed
+ * pixels crossfade, so HUD/text/palette never drift. One tick of visual
+ * latency by design; simulation, input and audio stay at the guest rate.
+ * Snapshots are host-local: rewind/reset invalidates them, never saved. */
+#define BV_PRES_H 240
+static int s_pres_on;
+static uint32_t s_pres_buf[3][BV_PRES_H * BV_CANVAS];
+static int s_pres_w[3], s_pres_h[3], s_pres_have[3];
+static int s_pres_prev, s_pres_curr, s_pres_write, s_pres_pair;
+
+static void bv_pres_invalidate(void) {
+    s_pres_pair = 0;
+    s_pres_have[0] = s_pres_have[1] = s_pres_have[2] = 0;
+}
+
+static void bv_presentation_configure(int enabled) {
+    if (enabled != s_pres_on)
+        fprintf(stderr, "[BOOGERMAN-VIDEO] presentation %s\n", enabled
+                ? "ON (high-refresh interpolation)" : "OFF (original rate)");
+    s_pres_on = enabled;
+    if (!enabled) bv_pres_invalidate();
+}
+
+static void bv_presentation_capture(const GVDP *vdp, int line,
+                                    const uint32_t *image, int width,
+                                    int native_w, const GVDPRasterRow *raster) {
+    (void)native_w; (void)raster;
+    if (!s_pres_on || !image) return;
+    int h = gvdp_screen_height(vdp);
+    if (width <= 0 || width > BV_CANVAS || h <= 0 || h > BV_PRES_H ||
+        line < 0 || line >= h) { bv_pres_invalidate(); return; }
+    if (line == 0) { s_pres_w[s_pres_write] = width; s_pres_h[s_pres_write] = h; }
+    if (width != s_pres_w[s_pres_write] || h != s_pres_h[s_pres_write]) {
+        bv_pres_invalidate();
+        return;
+    }
+    memcpy(s_pres_buf[s_pres_write] + (size_t)line * width, image,
+           (size_t)width * sizeof *image);
+    if (line == h - 1) {
+        s_pres_have[s_pres_write] = 1;
+        int old = s_pres_prev;
+        s_pres_prev = s_pres_curr; s_pres_curr = s_pres_write; s_pres_write = old;
+        s_pres_pair = s_pres_have[s_pres_prev] && s_pres_have[s_pres_curr] &&
+            s_pres_w[s_pres_prev] == s_pres_w[s_pres_curr] &&
+            s_pres_h[s_pres_prev] == s_pres_h[s_pres_curr];
+    }
+}
+
+static int bv_interpolate(double phase, uint32_t *image, int stride, int height) {
+    if (!s_pres_on || !s_pres_pair || !image) return 0;
+    int w = s_pres_w[s_pres_curr], h = s_pres_h[s_pres_curr];
+    if (height != h || stride < w) return 0;
+    int t = (int)(phase * 256.0 + 0.5);
+    if (t < 0) t = 0;
+    if (t > 256) t = 256;
+    const uint32_t *a = s_pres_buf[s_pres_prev], *b = s_pres_buf[s_pres_curr];
+    for (int y = 0; y < h; y++) {
+        const uint32_t *pa = a + (size_t)y * w, *pb = b + (size_t)y * w;
+        uint32_t *po = image + (size_t)y * stride;
+        for (int x = 0; x < w; x++) {
+            uint32_t ca = pa[x], cb = pb[x];
+            if (t == 0) { po[x] = ca; continue; }
+            if (ca == cb || t == 256) { po[x] = cb; continue; }
+            uint32_t r = (((ca >> 16) & 255) * (256 - t) + ((cb >> 16) & 255) * t) >> 8;
+            uint32_t g = (((ca >> 8) & 255) * (256 - t) + ((cb >> 8) & 255) * t) >> 8;
+            uint32_t bl = ((ca & 255) * (256 - t) + (cb & 255) * t) >> 8;
+            po[x] = 0xFF000000u | (r << 16) | (g << 8) | bl;
+        }
+    }
+    return 1;
+}
+
+static void bv_presentation_reset(void) { bv_pres_invalidate(); }
+
 const GameVideo boogerman_video = {
     .configure = bv_configure,
     .enabled = bv_enabled,
@@ -451,10 +538,10 @@ const GameVideo boogerman_video = {
     .renderer_enabled = bv_renderer_enabled,
     .raster_enabled = bv_raster_enabled,
     .scanline_presented = bv_scanline_presented,
-    .presentation_configure = NULL,   /* high-refresh presentation = s142 */
-    .presentation_capture = NULL,
-    .interpolate = NULL,
-    .presentation_reset = NULL,
+    .presentation_configure = bv_presentation_configure,   /* s144 stage 2e */
+    .presentation_capture = bv_presentation_capture,
+    .interpolate = bv_interpolate,
+    .presentation_reset = bv_presentation_reset,
     .presentation_state_save = NULL,
     .presentation_state_load = NULL,
 };

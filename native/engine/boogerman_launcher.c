@@ -343,7 +343,7 @@ static void draw_ctl(void)
     draw_footer("UP/DOWN MOVE  A REBIND  LEFT/RIGHT CHANGE  B BACK");
 }
 
-enum { SET_SCALE, SET_FS, SET_INT, SET_FILT, SET_WS, SET_VOL, SET_FREQ, SET_SKIP, SET_REW, SET_COUNT };
+enum { SET_SCALE, SET_FS, SET_INT, SET_FILT, SET_WS, SET_PR, SET_VOL, SET_FREQ, SET_SKIP, SET_REW, SET_COUNT };
 
 static void set_row_text(int row, char *out, size_t n)
 {
@@ -352,7 +352,14 @@ static void set_row_text(int row, char *out, size_t n)
     case SET_FS:    snprintf(out, n, "FULLSCREEN: %s", g_app_config.fullscreen ? "ON" : "OFF"); break;
     case SET_INT:   snprintf(out, n, "INTEGER SCALE: %s", g_app_config.integer_scale ? "ON" : "OFF"); break;
     case SET_FILT:  snprintf(out, n, "LINEAR FILTER: %s", g_app_config.linear_filter ? "ON" : "OFF"); break;
-    case SET_WS:    snprintf(out, n, "WIDESCREEN 16:9: %s", g_app_config.custom_widescreen ? "ON" : "OFF"); break;
+    /* s144: opt-in + experimental label (user feedback: 2:1 canvas vs 16:9
+     * label, margin continuity on backtrack; fixes deferred in ROADMAP). */
+    case SET_WS:    snprintf(out, n, "WIDESCREEN (EXPERIMENTAL): %s", g_app_config.custom_widescreen ? "ON" : "OFF"); break;
+    case SET_PR: {
+        static const char *pr[] = { "OFF", "120 HZ", "144 HZ", "DISPLAY" };
+        snprintf(out, n, "HIGH REFRESH: %s", pr[app_config_presentation_index(g_app_config.presentation_rate)]);
+        break;
+    }
     case SET_VOL:   snprintf(out, n, "VOLUME: %d", g_app_config.volume); break;
     case SET_FREQ:  snprintf(out, n, "AUDIO RATE: %d HZ", g_app_config.audio_freq); break;
     case SET_SKIP:  snprintf(out, n, "SKIP LAUNCHER NEXT TIME: %s", g_app_config.skip_launcher ? "ON" : "OFF"); break;
@@ -456,6 +463,14 @@ static void set_adjust(int row, int d)
         g_app_config.custom_widescreen = !g_app_config.custom_widescreen;
         app_config_apply_video(g_game_spec.video);
         break;
+    /* s144 stage 2e: host-only present rate; guest tick rate unchanged. */
+    case SET_PR: {
+        int i = app_config_presentation_index(g_app_config.presentation_rate);
+        i = (i + d + 4) % 4;
+        g_app_config.presentation_rate = app_config_presentation_rate(i);
+        app_config_apply_video(g_game_spec.video);
+        break;
+    }
     case SET_VOL:
         g_app_config.volume += 5 * d;
         if (g_app_config.volume < 0) g_app_config.volume = 0;

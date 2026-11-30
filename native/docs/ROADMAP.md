@@ -76,8 +76,14 @@ Sessions section; the ordered open plan lives in Next Work.
   Stage 2d DONE s142: upload phase closed (even-aligned meta grid + row-major
   expansion words + hscroll delta) ⇒ BG margin synthesis DEFAULT ON
   (self-check 0/320 both planes mid-level; escape hatch GENESIS_WS_BGSYN=0);
-  right-bound next-level map switch handled by screen-edge repeat. Stage 2
-  remaining: high-refresh presentation adapter, HD redraws.
+  right-bound next-level map switch handled by screen-edge repeat. Stage 2e
+  DONE s144: high-refresh presentation adapter (presentation_configure/
+  capture/interpolate/reset; runner 120/144/display-rate present loop;
+  launcher HIGH REFRESH row, settings [video] presentation_rate). Widescreen
+  kept OPT-IN and relabelled EXPERIMENTAL after user feedback (s144): the
+  448x224 canvas is 2:1, not the labelled 16:9, and synthesized margins can
+  miscontinue the level when backtracking — both fixes deferred (Next Work
+  2d). Stage 2 remaining: HD redraws + deferred widescreen polish.
 - **M7 — launcher extensions (planned, user request 2026-11-30).**
   Saves management, cheats, level select, local/online co-op mod.
   Feasibility notes in Next Work item 3.
@@ -3887,6 +3893,51 @@ Sessions section; the ordered open plan lives in Next Work.
     v0.3.0. Private v0.1.2 remains current for the ROM-derived hybrids.
   * Tooling: tools/s143-census.ps1, s143-census-linux.sh.
   * => Next: M6 stage 2e (high-refresh presentation), then HD redraws, M7.
+- **Session 144 (2026-11-30): M6 stage 2e — high-refresh presentation
+  adapter; widescreen kept opt-in + labelled EXPERIMENTAL after user
+  feedback, visual fixes deferred; off byte-identical, PR guest-exact.**
+  * User feedback on v0.3.0 widescreen: (1) looks wider than 16:9 —
+    measured: the 448x224 canvas is 2:1, letterboxed inside a 16:9 window;
+    (2) synthesized margins do not always continue the level area, worst
+    when backtracking. Per user decision: feature non-default in the menu
+    (it already was opt-in via spec video_default NULL; now labelled
+    EXPERIMENTAL in the launcher row + PLAY-public.txt), fixes deferred to
+    Next Work 2d, proceed with stage 2e.
+  * Stage 2e (engine/boogerman_video.c; NO upstream edits): implements
+    presentation_configure/capture/interpolate/reset. Capture copies each
+    completed presented row (native 320 or the 448 canvas) into a 3-buffer
+    owned snapshot ring; interpolate blends previous (phase 0) to latest
+    (phase 1) with 8-bit fixed point, static pixels copied exactly so
+    HUD/text/palette never drift; one tick of visual latency by design.
+    Host-local only: rewind/reset invalidates snapshots, never saved into
+    states/netplay. The runner's 120/144/display present loop is unchanged;
+    the launcher gains a HIGH REFRESH row (OFF/120 HZ/144 HZ/DISPLAY)
+    persisted as [video] presentation_rate; settings-only runs arm it.
+  * Headless semantics learned (cost two hung batteries): capture mode
+    forces start_turbo=1 ⇒ high_refresh NEVER engages in --capture-out runs
+    (presents==ticks there is expected); --exit-at-frame is capture-only;
+    without capture_mode the launcher idles forever under SDL dummy. Paced
+    proof = --max-frames N --no-launcher. Receipts: [presentation]
+    guest_ticks/presents/interpolated, GENESIS_PRESENT_TRACE/_SNAP/_FRAME,
+    GENESIS_RUN_DONE=1 guest-state fingerprints.
+  * VERIFIED Win+Linux: fresh no-settings run = widescreen OFF (no receipt),
+    census EXACT 1194153/61816/81/11; WS opt-in ON census EXACT; PR=120
+    engine US/EU + hybrid US/EU census/anchors EXACT with presents=201
+    (NTSC 2x) / 4890 (PAL 2.41x) and interpolated>0; OFF route 8 markers +
+    DONE 13001 + f13000 SHA-256 BYTE-IDENTICAL to the s138 baseline
+    cross-platform (85BE2764…); PR-only paced f3000 and PR+WS paced f13001
+    routes keep all markers; RUN_DONE fingerprints prove guest-exactness:
+    PR-only == OFF (de326582292c05b5 @3000) and PR+WS == WS-only
+    (a7db8fa2e05e2c0d @13001), identical on Win and Linux (OFF vs PR+WS
+    differ legitimately: WS widens the guest camera clamps); BV self-check
+    0/320 both planes under PR+WS; present snaps at ~f3000 (cutscene text
+    crisp) and ~f10400 (coherent wide blend) visually sane; launcher
+    persists presentation_rate=120 with [mods.widescreen] enabled=0;
+    settings-only PR run arms presentation with census EXACT.
+  * Tooling: tools/s144-win-test.ps1, s144-win-test-r.ps1,
+    s144-win-fingerprint.ps1, s144-linux-test.sh. No submodule edits;
+    gitlinks stay 9907e77f40 / 6f705f2; engine carrier reverse-check RC=0.
+  * => Next: HD redraws (2c) + deferred widescreen polish (2d), then M7.
 
 ## Next Work
 
@@ -3912,11 +3963,24 @@ s143 public-safe v0.3.0 PUBLISHED (M6 widescreen; user-approved).
    grid + row-major words + hscroll delta; self-check 0/320 both planes;
    right-bound map switch => screen-edge repeat; escape hatch
    GENESIS_WS_BGSYN=0). Remaining, in order:
-   b. 60 fps / high-refresh presentation — the s141 adapter is the hook:
-      implement presentation_configure/presentation_capture/interpolate
-      (runner infra present; upstream video.presentation_rate UI exists).
+   b. DONE s144: 60 fps / high-refresh presentation — adapter
+      presentation_configure/capture/interpolate/reset implemented
+      (host-only snapshots + fixed-point phase blend, static pixels exact;
+      runner present loop unchanged; launcher HIGH REFRESH row OFF/120/144/
+      DISPLAY). Headless proof needs PACED runs (--exit-at-frame
+      --no-launcher): capture mode forces turbo and disables high_refresh.
    c. Internal-res redraws. Each behind the same fidelity guarantee
       (off ⇒ byte-identical).
+   d. DEFERRED (user feedback s144, widescreen stays experimental/opt-in
+      until fixed): (1) aspect — canvas 448x224 = 2:1 letterboxed in a 16:9
+      window; true 16:9 content needs ~400x224 (50 cols) or aspect-correct
+      presentation, and the s140 camera-clamp margin must follow the canvas;
+      (2) margin continuity — synthesized edges can miscontinue the level,
+      worst when backtracking; root cause unproven (candidates: tile-pattern
+      residency outside the guest's maintained 42-col window, map-streaming
+      frontier left of the anchor, reverse-scroll hscroll phase). Probe plan:
+      BV-DBG-style margin self-check vs a widened guest reference + map-word
+      dumps left of the window mid-backtrack.
 3. M7 launcher extensions (user request 2026-11-30), in feasibility
    order:
    a. Saves management — save-state slots UI over the runner's rewind
