@@ -72,11 +72,12 @@ Sessions section; the ordered open plan lives in Next Work.
   scroll-camera clamps widened (addimm/subreg + new submem core kind with
   abs.L support, carried in the diffs; engine hook equivalents). Stage 2c
   s141: clean-room GameVideo adapter wired into all three targets + full
-  meta-tile RE + probe self-check harness; host BG margin synthesis landed
-  experimental (GENESIS_WS_BGSYN=1, upload phase residual), default keeps
-  stage-1 margins; guest tile window never widened. Stage 2 remaining:
-  close upload phase + default-on synthesis, high-refresh presentation
-  adapter, HD redraws.
+  meta-tile RE + probe self-check harness; guest tile window never widened.
+  Stage 2d DONE s142: upload phase closed (even-aligned meta grid + row-major
+  expansion words + hscroll delta) ⇒ BG margin synthesis DEFAULT ON
+  (self-check 0/320 both planes mid-level; escape hatch GENESIS_WS_BGSYN=0);
+  right-bound next-level map switch handled by screen-edge repeat. Stage 2
+  remaining: high-refresh presentation adapter, HD redraws.
 - **M7 — launcher extensions (planned, user request 2026-11-30).**
   Saves management, cheats, level select, local/online co-op mod.
   Feasibility notes in Next Work item 3.
@@ -3814,6 +3815,58 @@ Sessions section; the ordered open plan lives in Next Work.
   * => Next: M6 stage 2d (close the BG upload phase with the BV self-check,
     then default-on synthesis; high-refresh presentation adapter; HD
     redraws), then M7.
+- **Session 142 (2026-11-30): M6 stage 2d — BG upload phase CLOSED, margin
+  synthesis DEFAULT ON; off byte-identical, on guest-exact, Win+Linux.**
+  * Root-caused the s141 residual with a 16-combo phase sweep (col/row phase
+    x word-order x left/right swap) + a per-cell triple dump (map-derived
+    word e vs live VRAM ring word V vs captured raster index) against the
+    generated uploader (func_001A2A / func_001A9A / func_0022B4). Three
+    distinct bugs, all fixed:
+    (1) GRID: s141 used odd-aligned columns ((c-1)>>1); the guest converts
+        cell->meta with ASR #1 ⇒ EVEN-aligned both axes (meta m = cells
+        2m,2m+1). Word order is row-major [even-left, even-right, odd-left,
+        odd-right] (idx = cy*2+cx); attrs come ONLY from the expansion table
+        word (map word masked 0x3FF) + bias, never merged from the map word.
+    (2) HSCROLL: plane A does NOT scroll 1:1 with FF0698. The VDP producer
+        fetches plane A at (x - hs_a, line + vs_a) (genesis_vdp.c:1087), i.e.
+        hscroll SUBTRACTED; probe cap[x]==model[x-6] at camX=2003, hs_a=51.
+        World coords now apply dx=(camX+hs_a)&1023, dy=(camY-vs_a)&1023 in
+        full-world space (mwA=341 not a power of two, so 1024-wrap alone
+        would alias meta columns). Plane B already used plane space and was
+        exact once the grid was fixed.
+    (3) RIGHT-BOUND MAP SWITCH: at the right camera bound the exit preload
+        re-decompresses the NEXT level into the map RAM while the raster
+        still shows this level (f13000: mwA 341->115, maxX 5136->1520,
+        tblA FF7064->FF5280). Live-map synthesis there is fundamentally
+        wrong; a 3-sample map-vs-VRAM divergence test inside the maintained
+        window detects it (switched=1) and the margins repeat the center's
+        screen-edge column (the only remaining this-level truth). Mid-level
+        and left bound keep true map synthesis; bounds clamp to the window
+        edge (filler strip beyond the window).
+  * Result: shipped model (om0 cp0 rp0 sw0 + hscroll delta) reproduces the
+    captured center 0/320 on BOTH planes mid-level; every other sweep
+    variant non-zero ⇒ uniquely confirmed. Synthesis now DEFAULT ON whenever
+    widescreen is on; escape hatch GENESIS_WS_BGSYN=0 => stage-1 wrap margins.
+    Guest never written; center composes from the unmodified raster.
+  * VERIFIED Win+Linux (default-on): engine f100 census OFF/ON
+    1194153/61816/81/11 EXACT; hybrid US 1194159/… EXACT; EU f2024 pc=005158
+    OFF/ON EXACT (engine + hybrid); engine OFF route 8 markers + DONE 13001
+    and f13000 SHA-256 BYTE-IDENTICAL to s138 baseline (85BE2764…,
+    cross-platform identical); engine ON + hybrid US ON routes 8 markers
+    EXACT + DONE 13001; ON mid-level self-check A=0/320 B=0/320 (switched=0),
+    right-bound switched=1 (edge-repeat); escape hatch BGSYN=0 receipt
+    "stage-1 wrap"; launcher UI persists [mods.widescreen] enabled=1 and a
+    settings-only run arms synthesis with census EXACT. ON visuals f6500 /
+    f10400 / f13000 show coherent forest continuation on both margins (no
+    checker/flip garbage). Linux matrix same (s142-linux-test.sh).
+  * Tooling: tools/s142-sweep.ps1 (phase sweep + triple dump),
+    s142-win-test.ps1, s142-win-test-r.ps1, s142-linux-test.sh. The
+    GENESIS_BV_DEBUG harness (=1 mid-level, =2 right-bound) stays as a
+    permanent inert-by-default self-check. No submodule edits; gitlinks stay
+    9907e77f40 / 6f705f2; engine carrier reverse-check RC=0.
+  * => Next: M6 stage 2e (high-refresh presentation adapter:
+    presentation_configure/capture/interpolate; runner infra + upstream
+    video.presentation_rate UI exist), then HD redraws, then M7.
 
 ## Next Work
 
@@ -3834,11 +3887,10 @@ private v0.1.2 stays current for the ROM-derived hybrid profiles).
    camera-bound clamps; s141 DONE host-side GameVideo adapter + meta-tile
    RE + BV self-check harness (decision: guest-side widening rejected for
    pacing drift + 64-cell plane ring; off hash-identical, on census/route
-   EXACT). BG margin synthesis landed experimental (GENESIS_WS_BGSYN=1).
-   Remaining, in order:
-   a. Close the streamed-window upload phase (GENESIS_BV_DEBUG self-check
-      residual ~10% A / ~38% B center pixels; grid/order/phase variants),
-      then default-on BG synthesis.
+   EXACT); s142 DONE upload-phase close + DEFAULT-ON BG synthesis (even
+   grid + row-major words + hscroll delta; self-check 0/320 both planes;
+   right-bound map switch => screen-edge repeat; escape hatch
+   GENESIS_WS_BGSYN=0). Remaining, in order:
    b. 60 fps / high-refresh presentation — the s141 adapter is the hook:
       implement presentation_configure/presentation_capture/interpolate
       (runner infra present; upstream video.presentation_rate UI exists).

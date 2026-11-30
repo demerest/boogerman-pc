@@ -9,7 +9,7 @@
  * view plus margins needs ~72 columns while the plane ring is 64 cells
  * (FF05C4 mask). Instead this adapter synthesizes the margin plane pixels
  * at present time from the guest's FULL decompressed tile maps, read-only:
- *   plane A map base long FF0A38, plane B map base long FF0A3C
+ *   plane A map base long FF0A38, plane B map base long FF0A40
  *   (uploader func_001A9A @001B58/001B88; register-2/3 init @005198/0051A6
  *   proves FF0A6E->plane A, FF0A70->plane B),
  *   row stride word FF06C4, map width/height FF0A78/FF0A7A,
@@ -20,31 +20,37 @@
  * the output pixel offset; both planes scroll 1:1 (same column index feeds
  * both maps).
  *
- * RE (s141, probe-verified against live VRAM): plane A is the level-sized
- * sliding-window layer, a 2x2 META-TILE map: cell map base long FF0A38,
- * byte stride FF06C4, meta width/height FF0A78/7A, wrap flags FF0A7C
- * (bit1/bit3 set = power-of-two wrap mask, clear = clamp to edge, per the
- * guest's own clamp). Column grid odd-aligned (meta m covers cells
- * 2m+1,2m+2), rows even-aligned (2m,2m+1). Expansion table FF0A3C holds 4
- * plane words per meta (even-row left/right then odd-row left/right); the
- * guest adds bias word FF0694 before upload (uploader func_001A9A; row
- * tables FF06F8/FF0738 DMA'd to the plane A ring). Tile patterns are fully
- * VRAM-resident (level-load DMA); only name-table words stream. Plane B is
- * a small WRAPPING parallax backdrop (map FF0A40, table FF0A44, bias
- * FF0696, stride FF06CE, 32x16 metas, flags FF0A88=wrap; func_0022B4) that
- * also streams a sliding window, so it is synthesized in plane space
- * (x - hscroll_b, line + vsram_b) with wrap. At the camera bounds the map
- * carries a filler strip beyond the maintained window; there the margin
- * repeats the window edge column (FF06D0+0x2A right / FF06D0 left), matching
- * the guest's clamp semantics; mid-level margins use true map synthesis.
- * EU uses identical RAM addresses.
+ * RE (s141 probes + s142 generated-uploader confirmation): plane A is the
+ * level-sized sliding-window layer, a 2x2 META-TILE map: cell map base long
+ * FF0A38, byte stride FF06C4 (=2*mw), meta width/height FF0A78/7A, wrap
+ * flags FF0A7C (bit1/bit3 set = wrap mask, clear = clamp to edge, per the
+ * guest's own 001B1A-001B4C clamp). Grid EVEN-aligned both axes (meta m
+ * covers cells 2m,2m+1; func_001A2A converts cell->meta with ASR #1).
+ * Expansion table FF0A3C holds 4 plane words per meta [even-left,
+ * even-right, odd-left, odd-right]; attributes come ONLY from the table
+ * word (map word masked 0x3FF) + bias FF0694 (uploader func_001A9A; row
+ * tables FF06F8/FF0738 DMA'd to the plane A ring). Plane A hscroll
+ * leads/lags FF0698 by a few px (s142 probe: -6 at camX=2003) => world
+ * coords apply the hscroll/vscroll register delta, not camX/camY directly.
+ * Tile patterns fully VRAM-resident (level-load DMA); only name-table words
+ * stream. Plane B is a small WRAPPING parallax backdrop (map FF0A40, table
+ * FF0A44, bias FF0696, stride FF06CE, 32x16 metas, flags FF0A88=wrap;
+ * func_0022B4, same meta model) synthesized in plane space
+ * (x - hscroll_b, line + vsram_b) with wrap. At the right camera bound the
+ * exit preload re-decompresses the NEXT level into the map RAM while the
+ * raster still shows this level (s142 probe f13000: mwA 341->115);
+ * map/VRAM divergence inside the maintained window detects that and the
+ * margins repeat the center's screen-edge column. Otherwise the bounds
+ * clamp to the window edge (FF06D0+0x2A right / FF06D0 left; the map
+ * carries a filler strip beyond the window); mid-level margins use true
+ * map synthesis. EU uses identical RAM addresses.
  *
- * STATUS s141: synthesis is EXPERIMENTAL, gated by GENESIS_WS_BGSYN=1
- * (default off => stage-1 native wrap margins). The meta-tile model below
- * is probe-verified word-for-word at in-window cells, but the streamed
- * window's row/col upload phase still mismatches ~10% (A) / ~38% (B) of
- * center pixels in the GENESIS_BV_DEBUG self-check (flipped/shifted tiles
- * in margins); s142 closes that phase. Fidelity: the guest is never written.
+ * STATUS s142: synthesis DEFAULT ON whenever widescreen is on (escape hatch
+ * GENESIS_WS_BGSYN=0 => stage-1 native wrap margins). The s141 phase
+ * residual is closed: even-aligned grid + row-major word order + hscroll
+ * delta reproduce the captured center 0/320 on both planes mid-level
+ * (GENESIS_BV_DEBUG self-check); the right-bound map switch uses the
+ * edge-repeat fallback. Fidelity: the guest is never written.
  * width() publishes g_ws_margin (the
  * same per-frame signal the legacy VDP path wrote) so the s139/s140 cull and
  * camera sites behave identically; the VDP ws extra/canvas knobs are set
@@ -72,12 +78,10 @@
 #define BV_CANVAS (320 + 2 * BV_CELLS * 8)
 
 static int s_on;
-/* s141: host BG margin synthesis is EXPERIMENTAL (env GENESIS_WS_BGSYN=1).
- * The meta-tile RE is complete and probe-verified, but the guest's upload
- * phase (row/col grid alignment of the streamed window) still mismatches
- * ~10% (plane A) / ~38% (plane B) of center pixels in the self-check, which
- * shows as flipped/shifted tiles in the margins. Default off keeps the
- * stage-1 native wrap margins; s142 closes the phase with the self-check. */
+/* s142: host BG margin synthesis DEFAULT ON with widescreen (phase closed:
+ * even-aligned meta grid, row-major expansion words, hscroll delta; see
+ * header). Escape hatch GENESIS_WS_BGSYN=0 keeps the stage-1 native wrap
+ * margins. */
 static int s_bgsyn;
 
 static int env_ws_on(void) {
@@ -93,7 +97,8 @@ static int bv_configure(const char *mode) {
         strcmp(mode, "stage") != 0 && strcmp(mode, "adaptive") != 0 &&
         !strchr(mode, ':'))
         return 0;
-    s_bgsyn = getenv("GENESIS_WS_BGSYN") != NULL;
+    const char *bs = getenv("GENESIS_WS_BGSYN");
+    s_bgsyn = !bs || bs[0] != '0';
     int new_on = strcmp(mode, "off") != 0 || env_ws_on();
     if (new_on != s_on)
         fprintf(stderr, "[BOOGERMAN-VIDEO] %s\n", new_on
@@ -200,8 +205,9 @@ static void bv_scanline_presented(const GVDP *vdp, int line, int native_w,
          * map (cell map FF0A38, byte stride FF06C4, meta dims FF0A78/7A,
          * wrap flags FF0A7C) whose expansion table FF0A3C holds 4 plane
          * words per meta (even-row left/right, odd-row left/right); the
-         * guest adds bias FF0694 before upload (func_001A9A). Column grid
-         * odd-aligned (meta m covers cells 2m+1,2m+2), rows even-aligned.
+         * guest adds bias FF0694 before upload (func_001A9A). Grid
+         * even-aligned both axes (meta m covers cells 2m,2m+1), word order
+         * [even-left, even-right, odd-left, odd-right].
          * Patterns fully VRAM-resident. Plane B is a small WRAPPING parallax
          * backdrop (map FF0A40, table FF0A44, bias FF0696, stride FF06CE,
          * 32x16 metas, flags FF0A88, func_0022B4) that ALSO streams a sliding
@@ -228,62 +234,130 @@ static void bv_scanline_presented(const GVDP *vdp, int line, int native_w,
         uint16_t hbase = (uint16_t)((vdp->reg[13] & 63) << 10);
         int hs_b = bv_vram16(vdp, (uint16_t)(hbase + hidx * 4 + 2)) & 1023;
         int vs_b = vdp->vsram[1] & 1023;
+        /* s142: plane A does NOT scroll 1:1 with FF0698 — the VDP producer
+         * fetches plane A at (x - hs_a, line + vs_a) (genesis_vdp.c:1087),
+         * i.e. hscroll is SUBTRACTED. Probe: cap[x] == model[x-6] at
+         * camX=2003, hs_a=51. Apply the delta in full-world space (mwA is
+         * not a power of two, so the 1024-wrap alone would alias metas). */
+        int hs_a = bv_vram16(vdp, (uint16_t)(hbase + hidx * 4 + 0)) & 1023;
+        int vs_a = vdp->vsram[0] & 1023;
+        int dx = (camX + hs_a) & 1023;
+        int dy = (camY - vs_a) & 1023;
         int haveB = strB && mwB && mhB && mapB >= 0xFF0000u && tblB >= 0xFF0000u;
-        if (getenv("GENESIS_BV_DEBUG") && haveB && line == 100 && camX > 2000) {
+        const char *dbg = getenv("GENESIS_BV_DEBUG");
+        int dbgmode = dbg ? (dbg[0] == '2' ? 2 : 1) : 0;
+        int camok = camX > 2000 &&
+            (dbgmode != 2 || camX >= (int16_t)m68k_read16(0x00FF06BCu) - 64);
+        if (dbgmode && haveB && line == 100 && camok) {
             static int done;
             if (!done) {
                 done = 1;
                 int cw = gvdp_screen_width(vdp);
                 fprintf(stderr, "[BV-DBG] camX=%d camY=%d line=%d hs_b=%d vs_b=%d\n", camX, camY, line, hs_b, vs_b);
-                for (int variant = 0; variant < 3; variant++) {
-                    uint16_t mask = variant == 0 ? 0 : variant == 1 ? 0x1800 : 0xF800;
-                    int bad = 0;
-                    for (int x = 0; x < cw; x += 1) {
+                /* s142 phase sweep vs the captured center, RAW map (no edge
+                 * clamp). Guest semantics from the generated uploader:
+                 * func_001A2A converts cell->meta with ASR #1 (even-aligned
+                 * both axes); func_001A9A masks the map word 0x3FF (attrs
+                 * come ONLY from the expansion table word + bias) and stores
+                 * words 0/2 into FF06F8 (left col) and 1/3 into FF0738 (right
+                 * col) => order [even-left, even-right, odd-left, odd-right].
+                 * Sweep col/row phase and left/right swap to confirm. */
+                for (int om = 0; om < 2; om++)
+                    for (int cp = 0; cp < 2; cp++)
+                        for (int rp = 0; rp < 2; rp++)
+                            for (int sw = 0; sw < 2; sw++) {
+                                int badA = 0, badB = 0, firstA = -1;
+                                for (int x = 0; x < cw; x++) {
+                                    int wx = camX + x - dx, wy = camY + line - dy;
+                                    int c = wx >> 3, r = wy >> 3;
+                                    int cxA = ((c - cp) & 1) ^ sw, cyA = (r - rp) & 1;
+                                    int mA = bv_clamp_wrap((c - cp) >> 1, mwA, flA & 2);
+                                    int rA = bv_clamp_wrap((r - rp) >> 1, mhA, flA & 8);
+                                    uint16_t tiA = m68k_read16((mapA + (uint32_t)rA * strA + mA * 2u) & 0xFFFFFFu) & 0x3FF;
+                                    int idxA = om ? cxA * 2 + cyA : cyA * 2 + cxA;
+                                    uint16_t eA = (uint16_t)(m68k_read16((tblA + tiA * 8u + idxA * 2u) & 0xFFFFFFu) + biasA);
+                                    if (bv_plane_pixel(vdp, eA, wx & 7, wy & 7) !=
+                                        scratch.plane_a[scratch.start + extra + x]) {
+                                        badA++;
+                                        if (firstA < 0) firstA = x;
+                                    }
+                                    int pxb = x - hs_b, pyb = line + vs_b;
+                                    int cB = pxb >> 3, rB = pyb >> 3;
+                                    int cxB = ((cB - cp) & 1) ^ sw, cyB = (rB - rp) & 1;
+                                    int mB = bv_clamp_wrap((cB - cp) >> 1, mwB, flB & 2);
+                                    int rBm = bv_clamp_wrap((rB - rp) >> 1, mhB, flB & 8);
+                                    uint16_t tiB = m68k_read16((mapB + (uint32_t)rBm * strB + mB * 2u) & 0xFFFFFFu) & 0x3FF;
+                                    int idxB = om ? cxB * 2 + cyB : cyB * 2 + cxB;
+                                    uint16_t eB = (uint16_t)(m68k_read16((tblB + tiB * 8u + idxB * 2u) & 0xFFFFFFu) + biasB);
+                                    if (bv_plane_pixel(vdp, eB, pxb & 7, pyb & 7) !=
+                                        scratch.plane_b[scratch.start + extra + x]) badB++;
+                                }
+                                fprintf(stderr, "[BV-DBG] om=%d cp=%d rp=%d sw=%d A=%d/%d first=%d B=%d/%d\n",
+                                        om, cp, rp, sw, badA, cw, firstA, badB, cw);
+                            }
+                /* per-cell triple dump for the shipped model (om0 cp0 rp0
+                 * sw0): map-derived word e vs live VRAM ring word V vs
+                 * captured raster index. e!=V => upload/map divergence;
+                 * V==e but pixel differs => scroll/packing phase. */
+                {
+                    int anchor = (int16_t)m68k_read16(0x00FF06D0u);
+                    int maxX = (int16_t)m68k_read16(0x00FF06BCu);
+                    uint16_t baseA = m68k_read16(0x00FF0A6Eu);
+                    uint16_t baseB = m68k_read16(0x00FF0A70u);
+                    int swd = 0;
+                    if (camX >= maxX - 64) {
+                        int rr = (camY + line - dy) >> 3;
+                        int diffs = 0;
+                        for (int i = 0; i < 3; i++) {
+                            int cc = anchor + 8 + i * 12;
+                            int mm = bv_clamp_wrap(cc >> 1, mwA, flA & 2);
+                            int rr2 = bv_clamp_wrap(rr >> 1, mhA, flA & 8);
+                            uint16_t tt = m68k_read16((mapA + (uint32_t)rr2 * strA + mm * 2u) & 0xFFFFFFu) & 0x3FF;
+                            uint16_t ee = (uint16_t)(m68k_read16((tblA + tt * 8u + ((rr & 1) * 2 + (cc & 1)) * 2u) & 0xFFFFFFu) + biasA);
+                            uint16_t VV = bv_vram16(vdp, (uint16_t)(baseA + (rr & 31) * 128 + (cc & 63) * 2));
+                            if (ee != VV) diffs++;
+                        }
+                        swd = diffs >= 2;
+                    }
+                    fprintf(stderr, "[BV-DBG] anchor=%d maxX=%d mapA=%06X tblA=%06X mwA=%d mhA=%d strA=%d flA=%04X biasA=%04X baseA=%04X baseB=%04X switched=%d\n",
+                            anchor, maxX, mapA, tblA, mwA, mhA, strA, flA, biasA, baseA, baseB, swd);
+                    fprintf(stderr, "[BV-DBG] hs_a=%d vs_a=%d dx=%d dy=%d\n", hs_a, vs_a, dx, dy);
+                    int shown = 0;
+                    for (int x = 0; x < cw && shown < 10; x++) {
+                        int wx = camX + x - dx, wy = camY + line - dy;
+                        int c = wx >> 3, r = wy >> 3;
+                        int mA = bv_clamp_wrap(c >> 1, mwA, flA & 2);
+                        int rA = bv_clamp_wrap(r >> 1, mhA, flA & 8);
+                        uint16_t tiA = m68k_read16((mapA + (uint32_t)rA * strA + mA * 2u) & 0xFFFFFFu) & 0x3FF;
+                        uint16_t eA = (uint16_t)(m68k_read16((tblA + tiA * 8u + ((r & 1) * 2 + (c & 1)) * 2u) & 0xFFFFFFu) + biasA);
+                        uint8_t gotA = bv_plane_pixel(vdp, eA, wx & 7, wy & 7);
+                        uint8_t capA = scratch.plane_a[scratch.start + extra + x];
+                        if (gotA == capA) continue;
+                        uint16_t V = bv_vram16(vdp, (uint16_t)(baseA + (r & 31) * 128 + (c & 63) * 2));
+                        fprintf(stderr, "[BV-DBG] A x=%d c=%d r=%d mA=%d rA=%d ti=%03X e=%04X V=%04X gotA=%02X gotV=%02X cap=%02X\n",
+                                x, c, r, mA, rA, tiA, eA, V, gotA, bv_plane_pixel(vdp, V, wx & 7, wy & 7), capA);
+                        shown++;
+                    }
+                    shown = 0;
+                    for (int x = 0; x < cw && shown < 10; x++) {
                         int pxb = x - hs_b, pyb = line + vs_b;
                         int cB = pxb >> 3, rB = pyb >> 3;
                         int mB = bv_clamp_wrap(cB >> 1, mwB, flB & 2);
                         int rBm = bv_clamp_wrap(rB >> 1, mhB, flB & 8);
-                        uint16_t mwBword = m68k_read16((mapB + (uint32_t)rBm * strB + mB * 2u) & 0xFFFFFFu);
-                        uint16_t tiB = mwBword & 0x3FF;
-                        int cx = cB & 1, cy = rB & 1;
-                        int idxB = cx * 4 + cy * 2;
-                        uint16_t eB = (uint16_t)((m68k_read16((tblB + tiB * 8u + idxB * 2u) & 0xFFFFFFu) + biasB) | (mwBword & mask));
-                        uint8_t got = bv_plane_pixel(vdp, eB, pxb & 7, pyb & 7);
-                        if (got != scratch.plane_b[scratch.start + extra + x]) bad++;
+                        uint16_t tiB = m68k_read16((mapB + (uint32_t)rBm * strB + mB * 2u) & 0xFFFFFFu) & 0x3FF;
+                        uint16_t eB = (uint16_t)(m68k_read16((tblB + tiB * 8u + ((rB & 1) * 2 + (cB & 1)) * 2u) & 0xFFFFFFu) + biasB);
+                        uint8_t gotB = bv_plane_pixel(vdp, eB, pxb & 7, pyb & 7);
+                        uint8_t capB = scratch.plane_b[scratch.start + extra + x];
+                        if (gotB == capB) continue;
+                        uint16_t V = bv_vram16(vdp, (uint16_t)(baseB + (rB & 31) * 128 + (cB & 63) * 2));
+                        fprintf(stderr, "[BV-DBG] B x=%d c=%d r=%d mB=%d rBm=%d ti=%03X e=%04X V=%04X gotB=%02X gotV=%02X cap=%02X\n",
+                                x, cB, rB, mB, rBm, tiB, eB, V, gotB, bv_plane_pixel(vdp, V, pxb & 7, pyb & 7), capB);
+                        shown++;
                     }
-                    fprintf(stderr, "[BV-DBG] B odd/odd/ord1 mask=%04X bad=%d/%d\n", mask, bad, cw);
-                }
-                for (int variant = 0; variant < 3; variant++) {
-                    uint16_t mask = variant == 0 ? 0 : variant == 1 ? 0x1800 : 0xF800;
-                    int bad = 0, firstbad = -1;
-                    for (int x = 0; x < cw; x += 1) {
-                        int wx = camX + x, wy = camY + line;
-                        int c = wx >> 3, r = wy >> 3;
-                        int mA = bv_clamp_wrap((c - 1) >> 1, mwA, flA & 2);
-                        int rA = bv_clamp_wrap((r - 1) >> 1, mhA, flA & 8);
-                        uint16_t mwAword = m68k_read16((mapA + (uint32_t)rA * strA + mA * 2u) & 0xFFFFFFu);
-                        uint16_t tiA = mwAword & 0x3FF;
-                        int cx = (c - 1) & 1, cy = (r - 1) & 1;
-                        int idx = cy * 4 + cx * 2;
-                        uint16_t eA = (uint16_t)((m68k_read16((tblA + tiA * 8u + idx * 2u) & 0xFFFFFFu) + biasA) | (mwAword & mask));
-                        uint8_t got = bv_plane_pixel(vdp, eA, wx & 7, wy & 7);
-                        if (got != scratch.plane_a[scratch.start + extra + x]) {
-                            bad++;
-                            if (firstbad < 0) firstbad = x;
-                        }
-                    }
-                    fprintf(stderr, "[BV-DBG] A odd/odd/ord1 mask=%04X bad=%d/%d first=%d\n",
-                            mask, bad, cw, firstbad);
                 }
             }
         }
         if (s_bgsyn && strA && mwA && mhA && mapA >= 0xFF0000u && tblA >= 0xFF0000u) {
-            /* At the camera bounds the decompressed map carries a filler
-             * strip beyond the guest's maintained window (probe f13000:
-             * window holds real trunk through cell 675, map cells 676+ are
-             * filler the authentic camera bound also includes). Repeat the
-             * window edge column there, exactly like the guest's clamp
-             * semantics; mid-level margins keep true map synthesis. */
             int anchor = (int16_t)m68k_read16(0x00FF06D0u);
             int win_r = anchor + 0x2A;
             int maxX = (int16_t)m68k_read16(0x00FF06BCu);
@@ -293,27 +367,61 @@ static void bv_scanline_presented(const GVDP *vdp, int line, int native_w,
             /* native_w here is the ACTIVE width (machine passes
              * gvdp_active_width); the authentic center is screen_width. */
             int center_w = gvdp_screen_width(vdp);
+            /* s142: at the right camera bound the exit preload can
+             * re-decompress the NEXT level into the map RAM while the raster
+             * still shows this level (probe f13000: mwA 341->115, maxX
+             * 5136->1520). Detect map/VRAM divergence inside the maintained
+             * window; when switched, margins repeat the center's screen-edge
+             * column (the only remaining this-level truth) instead of
+             * synthesizing from the foreign map. Mid-level and left bound
+             * keep true map synthesis; at the bounds the map carries a
+             * filler strip beyond the window, clamped to the window edge
+             * (guest clamp semantics). */
+            int switched = 0;
+            if (at_right) {
+                uint16_t baseA = m68k_read16(0x00FF0A6Eu);
+                int r = (camY + line - dy) >> 3;
+                int diffs = 0;
+                for (int i = 0; i < 3; i++) {
+                    int c = anchor + 8 + i * 12;
+                    int mA = bv_clamp_wrap(c >> 1, mwA, flA & 2);
+                    int rA = bv_clamp_wrap(r >> 1, mhA, flA & 8);
+                    uint16_t ti = m68k_read16((mapA + (uint32_t)rA * strA + mA * 2u) & 0xFFFFFFu) & 0x3FF;
+                    uint16_t e = (uint16_t)(m68k_read16((tblA + ti * 8u + ((r & 1) * 2 + (c & 1)) * 2u) & 0xFFFFFFu) + biasA);
+                    uint16_t V = bv_vram16(vdp, (uint16_t)(baseA + (r & 31) * 128 + (c & 63) * 2));
+                    if (e != V) diffs++;
+                }
+                switched = diffs >= 2;
+            }
             for (unsigned xo = start; xo < start + count; xo++) {
                 int x = (int)xo - (int)start - extra;
                 if (x >= 0 && x < center_w) continue;   /* native center */
-                int wx = camX + x, wy = camY + line;
+                if (switched) {
+                    unsigned eo = start + extra + (x < 0 ? 0 : (unsigned)center_w - 1);
+                    scratch.plane_a[xo] = scratch.plane_a[eo];
+                    scratch.plane_a_private[xo] = scratch.plane_a_private[eo];
+                    scratch.plane_b[xo] = scratch.plane_b[eo];
+                    scratch.plane_b_private[xo] = scratch.plane_b_private[eo];
+                    continue;
+                }
+                int wx = camX + x - dx, wy = camY + line - dy;
                 int c = wx >> 3, r = wy >> 3;
                 if (at_right && c >= win_r) c = win_r - 1;
                 if (at_left && c < anchor) c = anchor;
-                int mA = bv_clamp_wrap((c - 1) >> 1, mwA, flA & 2);
+                int mA = bv_clamp_wrap(c >> 1, mwA, flA & 2);
                 int rA = bv_clamp_wrap(r >> 1, mhA, flA & 8);
                 uint16_t tiA = m68k_read16((mapA + (uint32_t)rA * strA + mA * 2u) & 0xFFFFFFu) & 0x3FF;
-                int idx = ((c - 1) & 1) * 4 + (r & 1) * 2;
+                int idx = (r & 1) * 2 + (c & 1);
                 uint16_t eA = (uint16_t)(m68k_read16((tblA + tiA * 8u + idx * 2u) & 0xFFFFFFu) + biasA);
                 scratch.plane_a[xo] = bv_plane_pixel(vdp, eA, wx & 7, wy & 7);
                 scratch.plane_a_private[xo] = 0;
                 if (haveB) {
                     int pxb = x - hs_b, pyb = line + vs_b;
                     int cB = pxb >> 3, rB = pyb >> 3;
-                    int mB = bv_clamp_wrap((cB - 1) >> 1, mwB, flB & 2);
+                    int mB = bv_clamp_wrap(cB >> 1, mwB, flB & 2);
                     int rBm = bv_clamp_wrap(rB >> 1, mhB, flB & 8);
                     uint16_t tiB = m68k_read16((mapB + (uint32_t)rBm * strB + mB * 2u) & 0xFFFFFFu) & 0x3FF;
-                    int idxB = ((cB - 1) & 1) * 4 + (rB & 1) * 2;
+                    int idxB = (rB & 1) * 2 + (cB & 1);
                     uint16_t eB = (uint16_t)(m68k_read16((tblB + tiB * 8u + idxB * 2u) & 0xFFFFFFu) + biasB);
                     scratch.plane_b[xo] = bv_plane_pixel(vdp, eB, pxb & 7, pyb & 7);
                     scratch.plane_b_private[xo] = 0;
