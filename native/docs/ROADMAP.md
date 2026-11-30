@@ -70,9 +70,13 @@ Sessions section; the ordered open plan lives in Next Work.
   addreg/subreg sites, same PCs both regions; engine build via the
   interpreter instruction hook). Stage 2b camera-bound half DONE s140:
   scroll-camera clamps widened (addimm/subreg + new submem core kind with
-  abs.L support, carried in the diffs; engine hook equivalents). Stage 2
-  remaining: BG tile-load widening (RE'd s140, implementation decision
-  deferred), high-refresh presentation adapter, HD redraws.
+  abs.L support, carried in the diffs; engine hook equivalents). Stage 2c
+  s141: clean-room GameVideo adapter wired into all three targets + full
+  meta-tile RE + probe self-check harness; host BG margin synthesis landed
+  experimental (GENESIS_WS_BGSYN=1, upload phase residual), default keeps
+  stage-1 margins; guest tile window never widened. Stage 2 remaining:
+  close upload phase + default-on synthesis, high-refresh presentation
+  adapter, HD redraws.
 - **M7 — launcher extensions (planned, user request 2026-11-30).**
   Saves management, cheats, level select, local/online co-op mod.
   Feasibility notes in Next Work item 3.
@@ -3731,6 +3735,85 @@ Sessions section; the ordered open plan lives in Next Work.
     black; use f6500 for the left-edge visual.
   * => Next: M6 stage 2c (BG tile-load decision + implementation,
     high-refresh presentation adapter, HD redraws), then M7.
+- **Session 141 (2026-11-30): M6 stage 2c (BG half) — host-side GameVideo
+  adapter + full meta-tile RE + probe self-check harness; margin synthesis
+  landed EXPERIMENTAL (env GENESIS_WS_BGSYN=1, default off = stage-1 wrap
+  margins) because the streamed window's upload phase is not yet exact;
+  guest tile window never widened; off byte-identical, on guest-exact.**
+  * DECISION (the s140 deferred question, resolved on evidence): guest-side
+    count/anchor widening REJECTED — it adds DMA/instruction cycles per
+    scroll step (ON frame-pacing drift vs the frame-indexed route markers,
+    breaking the guest-exact contract held since s138), and a 448px view
+    plus 8-cell margins needs ~72 columns while the plane ring is 64 cells
+    (FF05C4 mask). Host-side synthesis keeps the guest bit-exact and needs
+    no guest surgery.
+  * RE (probe-verified against live VRAM mid-level): plane A is the
+    level-sized sliding-window layer, a 2x2 META-TILE map: cell map base
+    long FF0A38, byte stride FF06C4, meta width/height FF0A78/7A, wrap
+    flags FF0A7C (bit1/bit3 set = power-of-two wrap mask, clear = clamp to
+    edge, per the guest's own 001B1A-001B4C clamp). Expansion table
+    FF0A3C holds 4 plane words per meta; guest adds bias word FF0694
+    (= FF05CC tile-base, | 0x8000 if FF0A64 bit0, func_0053A8) before
+    upload (uploader
+    func_001A9A; VDP reg-2/3 init @005198/0051A6 from FF0A6E/FF0A70 proves
+    the plane assignment). Tile patterns fully VRAM-resident (level-load
+    DMA); only name-table words stream. Plane B is a small WRAPPING
+    parallax backdrop (map FF0A40, table FF0A44, bias FF0696, stride
+    FF06CE, 32x16 metas, flags FF0A88=wrap; func_0022B4) that ALSO streams
+    a sliding window — unwritten ring columns keep pre-level VRAM (NOA
+    probe: right-edge checker persisted with A synthesis disabled) — so B
+    is synthesized in PLANE space (x - hscroll_b, line + vsram_b) with
+    wrap, independent of camX. EU uses the identical RAM addresses.
+    Iterations: raw-map/cell-grid synthesis showed garbage; the meta-tile
+    model reproduces individual in-window VRAM words exactly (probe:
+    tbl+bias == vramA/B), but a whole-center self-check (GENESIS_BV_DEBUG
+    synthesizes the center and diffs vs the captured raster, 8 grid/order
+    variants + attribute masks) still mismatches ~10% (A) / ~38% (B) of
+    pixels => the streamed window's row/col upload PHASE is not yet
+    nailed; shipping synthesis by default would show flipped/shifted
+    tiles, so it is env-gated experimental and s142 closes the phase.
+    PITFALL: the machine passes gvdp_active_width() (448) as the row
+    producer's native_w — the authentic center is gvdp_screen_width();
+    using native_w silently disabled synthesis (all early "visual
+    improvements" were no-ops).
+  * Implementation: native/engine/boogerman_video.{c,h} (const GameVideo
+    boogerman_video), linked by all three targets. configure() accepts
+    off/fit/ratios + GENESIS_WIDESCREEN env override (keeps the s138-s140
+    headless harness); width() mirrors the legacy eligible-mode gate,
+    publishes g_ws_margin (s139/s140 cull+camera sites unchanged) and arms
+    gvdp ws extra/canvas/bars (stage-1 pillarbox semantics);
+    scanline_presented copies the captured raster and (only when
+    GENESIS_WS_BGSYN=1) replaces margin plane pixels: meta index from the
+    cell map, plane word from the expansion table + bias, pattern nibble
+    from VRAM, packed as priority<<7 | opaque<<6 | palette*16 | nibble
+    (per fetch_plane_span); composes via gvdp_compose_captured (sprites /
+    priority / shadow exactly as native) and expands with the same DAC
+    ladder as the machine CRAM cache => center byte-identical. Default
+    (gate off) composes the unmodified raster => stage-1 wrap margins.
+    At the camera bounds the map carries a filler strip beyond the
+    maintained window (probe f13000: real trunk through cell 675, filler
+    676+); the synthesizer repeats the window edge column there (guest
+    clamp semantics). runner
+    main.c: the legacy ws tail of widescreen_update_for_frame skips when
+    the adapter owns the frame (carried in segagenesisrecomp.diff).
+    Launcher SET_WS now toggles custom_widescreen (mods path) +
+    app_config_apply_video; settings.ini persists [mods.widescreen].
+  * VERIFIED Win+Linux (synthesis gate OFF = shipped default): engine f100
+    census OFF/ON 1194153/61816/81/11 EXACT; hybrid US 1194159/… EXACT; EU
+    f2024 pc=005158 OFF/ON EXACT (engine + hybrid); engine OFF route 8
+    markers EXACT + DONE 13001 and f13000 SHA-256 BYTE-IDENTICAL to the
+    s138 baseline (85BE2764…); engine ON and hybrid US ON routes 8 markers
+    EXACT + DONE 13001; launcher UI toggle persists [mods.widescreen]
+    enabled=1 and a settings-only run (no env) arms the adapter
+    ([BOOGERMAN-VIDEO] ON receipt) with census EXACT. Linux matrix same
+    (s141-linux-test.sh). Experimental synthesis (GENESIS_WS_BGSYN=1)
+    verified present-time only: census/route unchanged; visuals show the
+    phase residual documented above.
+  * Tooling: tools/s141-win-test.ps1, s141-win-test-r.ps1,
+    s141-linux-test.sh.
+  * => Next: M6 stage 2d (close the BG upload phase with the BV self-check,
+    then default-on synthesis; high-refresh presentation adapter; HD
+    redraws), then M7.
 
 ## Next Work
 
@@ -3748,16 +3831,17 @@ private v0.1.2 stays current for the ROM-derived hybrid profiles).
    the authentic 320 edge (guest logic), HUD keeps guest positions, BG
    planes wrap-sample the margins.
 2. M6 stage 2 (active): s139 DONE actor draw-cull widening; s140 DONE
-   camera-bound clamps (addimm/subreg/submem; off hash-identical, on
-   census/route EXACT Win+Linux). Remaining, in order:
-   a. BG tile-load widening — RE'd s140 (anchor FF06D0 func_0016FA
-      @001708; right seam 42-col func_0018C2 @0018D0/0018E8; left seam
-      func_0018FC @001920; uploader func_001A2A). DECISION for next
-      session: guest-side widening adds DMA cycles (ON frame-pacing drift
-      vs frame-indexed markers) vs host-side margin synthesis via the
-      clean-room video adapter (keeps guest untouched).
-   b. 60 fps / high-refresh presentation (upstream video.presentation_rate
-      needs a clean-room video adapter; our spec.video = NULL today).
+   camera-bound clamps; s141 DONE host-side GameVideo adapter + meta-tile
+   RE + BV self-check harness (decision: guest-side widening rejected for
+   pacing drift + 64-cell plane ring; off hash-identical, on census/route
+   EXACT). BG margin synthesis landed experimental (GENESIS_WS_BGSYN=1).
+   Remaining, in order:
+   a. Close the streamed-window upload phase (GENESIS_BV_DEBUG self-check
+      residual ~10% A / ~38% B center pixels; grid/order/phase variants),
+      then default-on BG synthesis.
+   b. 60 fps / high-refresh presentation — the s141 adapter is the hook:
+      implement presentation_configure/presentation_capture/interpolate
+      (runner infra present; upstream video.presentation_rate UI exists).
    c. Internal-res redraws. Each behind the same fidelity guarantee
       (off ⇒ byte-identical).
 3. M7 launcher extensions (user request 2026-11-30), in feasibility

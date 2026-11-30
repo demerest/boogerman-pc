@@ -11,6 +11,7 @@
 #include "game_spec.h"
 #include "genesis_runtime.h"
 #include "boogerman_eu_decls.h"
+#include "boogerman_video.h"
 
 /* Entry/IRQ must go through recomp_call_addr: it owns a dispatch frame,
  * without which any recompiled tail call (JMP) aborts (exit 2). */
@@ -19,7 +20,7 @@ static void boogerman_vblank(void) { recomp_call_addr(0x004DF0u); }
 static void boogerman_hblank(void) { recomp_call_addr(0x006C14u); }
 
 const GameSpec g_game_spec = {
-    .video = NULL,                  /* native VDP presentation only */
+    .video = &boogerman_video,      /* s141: host-side BG margin synthesis */
     .video_default = NULL,
     .logical_players = 1,
     .display_name = "Boogerman: A Pick and Flick Adventure",

@@ -1,10 +1,10 @@
 diff --git a/external/m68k-recomp-core b/external/m68k-recomp-core
-index 6f705f2..6b31838 160000
+index 6f705f2..030ffdd 160000
 --- a/external/m68k-recomp-core
 +++ b/external/m68k-recomp-core
 @@ -1 +1 @@
 -Subproject commit 6f705f274f994250a473be4e11a1113e344bca8e
-+Subproject commit 6b3183811c1bdf88076734bae96626b4100dbdf2
++Subproject commit 030ffddfa990e0ba3d7e35e4bd176e80840e0c38
 diff --git a/recompiler/src/game_config.c b/recompiler/src/game_config.c
 index 3e97d3b..50d570a 100644
 --- a/recompiler/src/game_config.c
@@ -1661,7 +1661,7 @@ index dc913ac..d14282b 100644
  /* Per-run diagnostics (the manifest/floor layers read these). */
  extern uint32_t g_m68ki_bad_pc;      /* PC of the offending instruction (UNIMPL) */
 diff --git a/runner/main.c b/runner/main.c
-index 771b446..92b88bf 100644
+index 771b446..3c2fa24 100644
 --- a/runner/main.c
 +++ b/runner/main.c
 @@ -259,6 +259,11 @@ static int run_picker_cmd(const char *cmd, char *out, size_t max_len)
@@ -1723,7 +1723,21 @@ index 771b446..92b88bf 100644
  /* Own-backend scanline sink: copy our VDP's rendered ARGB row to the framebuf. */
  static const uint32_t *provided_native_row(void *ctx) { return (const uint32_t *)ctx; }
  static void own_scanline_sink(void *u, int line, const uint32_t *argb, int width)
-@@ -1018,8 +1050,9 @@ static cc_bool input_requested_cb(void *user_data,
+@@ -868,6 +900,13 @@ int runner_custom_video_set(const char *mode, int window_w, int window_h)
+ static void widescreen_update_for_frame(void)
+ {
+     custom_video_prepare();
++    if (s_video_frame.viewport) {
++        /* s141: a game-owned GameVideo adapter publishes the per-frame
++         * margin (g_ws_margin) and the VDP extra/canvas knobs itself in
++         * width(); the legacy tail below would clobber them to 0. */
++        gvdp_set_bgdiag(s_ws_bgdiag_on);
++        return;
++    }
+     extern int      g_ws_margin;   /* runtime widening signal (defined in glue.c) */
+     int extra_px = 0;
+     if (!s_video_frame.viewport && s_ws_user_on && g_game_layout.ws_capable) {
+@@ -1018,8 +1057,9 @@ static cc_bool input_requested_cb(void *user_data,
      if (player_id == 0 && (s_script_start_frame || s_script_right_frame)) {
          uint32_t f = s_current_frame_for_input;
          if (button_id == GB_START) {
@@ -1735,7 +1749,7 @@ index 771b446..92b88bf 100644
                  return cc_true;
          }
          if (button_id == GB_RIGHT) {
-@@ -1145,6 +1178,39 @@ static void collect_sim_input(GenesisSimInput *in)
+@@ -1145,6 +1185,39 @@ static void collect_sim_input(GenesisSimInput *in)
              in->human_mask |= 1u << p;
  }
  
@@ -1775,7 +1789,7 @@ index 771b446..92b88bf 100644
  /*
   * Audio accumulation buffers.
   *
-@@ -1733,6 +1799,30 @@ static int runner_dump_vram_file(const char *path)
+@@ -1733,6 +1806,30 @@ static int runner_dump_vram_file(const char *path)
      return ok;
  }
  
@@ -1806,7 +1820,7 @@ index 771b446..92b88bf 100644
  int runner_write_screenshot_file(const char *path)
  {
      char full_path[512];
-@@ -2512,6 +2602,10 @@ static void replay_view(GenesisReplayView *v,int apply)
+@@ -2512,6 +2609,10 @@ static void replay_view(GenesisReplayView *v,int apply)
  
  int main(int argc, char *argv[])
  {
@@ -1817,7 +1831,7 @@ index 771b446..92b88bf 100644
      cmd_server_owner_review_init(getenv("GENESIS_OWNER_REVIEW"));
      init_exe_dir(argv[0]);
      const char *user_dir=getenv("GENESIS_USER_DIR");
-@@ -2923,6 +3017,26 @@ int main(int argc, char *argv[])
+@@ -2923,6 +3024,26 @@ int main(int argc, char *argv[])
                  /* lr == 2 (unavailable) -> fall through to the native picker. */
              }
          }
@@ -1844,7 +1858,7 @@ index 771b446..92b88bf 100644
  #else
          (void)positional_rom; (void)automation; (void)force_launcher;
  #endif
-@@ -3078,6 +3192,20 @@ int main(int argc, char *argv[])
+@@ -3078,6 +3199,20 @@ int main(int argc, char *argv[])
          }
      }
  
@@ -1865,7 +1879,7 @@ index 771b446..92b88bf 100644
      if(replay_path) {
  #if RECOMP_LAUNCHER
          const RecompLauncherCModProvider *p=app_config_video_mods(g_game_spec.video,settings_ini);
-@@ -3418,10 +3546,11 @@ int main(int argc, char *argv[])
+@@ -3418,10 +3553,11 @@ int main(int argc, char *argv[])
          fprintf(stderr, "[display] interlace_display=%s\n",
                  s_interlace_display_mode == INTERLACE_DISPLAY_RAW ? "raw" : "tv");
      }
@@ -1879,7 +1893,7 @@ index 771b446..92b88bf 100644
      fprintf(stderr, "[pacer] target frame rate: %.4f fps\n", target_fps);
      int debug_port = debug_port_cli ? debug_port_cli :
                       (debug_port_from_ini ? debug_port_from_ini :
-@@ -3976,6 +4105,7 @@ session_begin:;
+@@ -3976,6 +4112,7 @@ session_begin:;
            else
  #endif
            collect_sim_input(&sim_in);
@@ -1887,7 +1901,7 @@ index 771b446..92b88bf 100644
            GenesisSimAudio sim_audio = {
                (int16_t *)s_fm_accum,  FM_ACCUM_FRAMES,  &s_fm_count,
                (int16_t *)s_psg_accum, PSG_ACCUM_FRAMES, &s_psg_count };
-@@ -4189,6 +4319,23 @@ session_begin:;
+@@ -4189,6 +4326,23 @@ session_begin:;
  
          if (g_game_spec.state_size) host_state_tick();
  
@@ -1911,7 +1925,7 @@ index 771b446..92b88bf 100644
          /* Tick the input script (if loaded). RAM read helpers route
           * through clownmdemu's main RAM via emu_read8/16 â€” same
           * accessors the cmd_server uses. Auto-exit if the script
-@@ -4211,6 +4358,8 @@ session_begin:;
+@@ -4211,6 +4365,8 @@ session_begin:;
                      runner_dump_ram_file(state_path);
                  if (input_script_take_vram_dump(state_path, sizeof(state_path)))
                      runner_dump_vram_file(state_path);
@@ -1920,7 +1934,7 @@ index 771b446..92b88bf 100644
                  if (input_script_take_screenshot(state_path, sizeof(state_path)))
                      runner_write_screenshot_file(state_path);
              }
-@@ -4237,6 +4386,20 @@ session_begin:;
+@@ -4237,6 +4393,20 @@ session_begin:;
                  if(!genesis_host_stream_flush_all())fprintf(stderr,"[capture] final write failed\n");
                  genesis_replay_shutdown();
                  report_z80_sync();
@@ -1941,7 +1955,7 @@ index 771b446..92b88bf 100644
                  return input_script_exit_code();
              }
          }
-@@ -4711,6 +4874,7 @@ session_begin:;
+@@ -4711,6 +4881,7 @@ session_begin:;
                (unsigned long long)g_cvblank_fires_total,
                g_dbg_b64_count, g_dbg_b5e_count, g_dbg_b88_count); }
      report_z80_sync();

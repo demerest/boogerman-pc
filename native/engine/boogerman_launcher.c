@@ -352,7 +352,7 @@ static void set_row_text(int row, char *out, size_t n)
     case SET_FS:    snprintf(out, n, "FULLSCREEN: %s", g_app_config.fullscreen ? "ON" : "OFF"); break;
     case SET_INT:   snprintf(out, n, "INTEGER SCALE: %s", g_app_config.integer_scale ? "ON" : "OFF"); break;
     case SET_FILT:  snprintf(out, n, "LINEAR FILTER: %s", g_app_config.linear_filter ? "ON" : "OFF"); break;
-    case SET_WS:    snprintf(out, n, "WIDESCREEN 16:9: %s", g_app_config.widescreen ? "ON" : "OFF"); break;
+    case SET_WS:    snprintf(out, n, "WIDESCREEN 16:9: %s", g_app_config.custom_widescreen ? "ON" : "OFF"); break;
     case SET_VOL:   snprintf(out, n, "VOLUME: %d", g_app_config.volume); break;
     case SET_FREQ:  snprintf(out, n, "AUDIO RATE: %d HZ", g_app_config.audio_freq); break;
     case SET_SKIP:  snprintf(out, n, "SKIP LAUNCHER NEXT TIME: %s", g_app_config.skip_launcher ? "ON" : "OFF"); break;
@@ -450,7 +450,12 @@ static void set_adjust(int row, int d)
     case SET_FS:   g_app_config.fullscreen = !g_app_config.fullscreen; break;
     case SET_INT:  g_app_config.integer_scale = !g_app_config.integer_scale; break;
     case SET_FILT: g_app_config.linear_filter = !g_app_config.linear_filter; break;
-    case SET_WS:   g_app_config.widescreen = !g_app_config.widescreen; break;
+    /* s141: the GameVideo adapter owns widescreen; the legacy VDP toggle
+     * (g_app_config.widescreen) is inert when spec.video is present. */
+    case SET_WS:
+        g_app_config.custom_widescreen = !g_app_config.custom_widescreen;
+        app_config_apply_video(g_game_spec.video);
+        break;
     case SET_VOL:
         g_app_config.volume += 5 * d;
         if (g_app_config.volume < 0) g_app_config.volume = 0;

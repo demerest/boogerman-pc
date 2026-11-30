@@ -56,14 +56,14 @@ foreach(PROF eu us)
     genesisrecomp_add_generated_sources(GEN_${PROF} boogerman_${PROF}
         "${_game}" "${_rom}" REVERSE_DEBUG ON)
     add_executable(BoogermanRecomp_${PROF} ${RUNNER} ${GEN_${PROF}}
-        "${GEN_${PROF}_CYCLES}" "${_game}/spec.c")
+        "${GEN_${PROF}_CYCLES}" "${_game}/spec.c" engine/boogerman_video.c)
     add_dependencies(BoogermanRecomp_${PROF} ${GEN_${PROF}_TARGET})
     target_include_directories(BoogermanRecomp_${PROF} PRIVATE
         "${RECOMP_ROOT}/external/m68k-recomp-core/common"
         "${GEN_${PROF}_DIR}" "${RUNNER_ROOT}" "${RUNNER_ROOT}/include"
         "${RUNNER_ROOT}/video" "${RUNNER_ROOT}/external/ymfm/src"
         "${RUNNER_ROOT}/external/superzazu" "${RUNNER_ROOT}/external/clowncommon"
-        "${RECOMP_ROOT}/recompiler/src" "${_game}")
+        "${RECOMP_ROOT}/recompiler/src" "${_game}" "${CMAKE_SOURCE_DIR}/engine")
     target_compile_definitions(BoogermanRecomp_${PROF} PRIVATE
         INCLUDE_GENERATED_CODE=1 ENABLE_RECOMPILED_CODE=1 DEFAULT_DEBUG_PORT=4400
         GEN_ENABLE_TRACE=1 SONIC_REVERSE_DEBUG=1 GEN_DEV_TRACE=1)
@@ -89,7 +89,7 @@ endif()
 # and no ROM at configure/build time — the clean-room interpreter runs the
 # user's own dump at runtime (region detected from the cart header).
 add_executable(BoogermanEngine ${RUNNER} engine/boogerman_engine_adapter.c
-    engine/boogerman_launcher.c)
+    engine/boogerman_launcher.c engine/boogerman_video.c)
 target_include_directories(BoogermanEngine PRIVATE
     "${RECOMP_ROOT}/external/m68k-recomp-core/common"
     "${RUNNER_ROOT}" "${RUNNER_ROOT}/include"

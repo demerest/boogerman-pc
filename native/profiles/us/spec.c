@@ -10,6 +10,7 @@
 #include "genesis_runtime.h"
 #include "genesis_machine.h"
 #include "boogerman_us_decls.h"
+#include "boogerman_video.h"
 
 /* Entry/IRQ must go through recomp_call_addr: it owns a dispatch frame,
  * without which any recompiled tail call (JMP) aborts (exit 2). */
@@ -27,7 +28,7 @@ static void boogerman_post_reset(void) {
 }
 
 const GameSpec g_game_spec = {
-    .video = NULL,
+    .video = &boogerman_video,   /* s141: host-side BG margin synthesis */
     .video_default = NULL,
     .logical_players = 1,
     .display_name = "Boogerman: A Pick and Flick Adventure (US)",

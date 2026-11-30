@@ -14,6 +14,7 @@
 #include "genesis_machine.h"
 #include "m68k_interp.h"
 #include "native_call_frame.h"
+#include "boogerman_video.h"
 #include <stdio.h>
 
 /* s139 M6 stage 2: runtime equivalent of the profiles' [[widescreen_site]]
@@ -83,7 +84,7 @@ static void engine_post_reset(void) {
 
 const GameSpec g_game_spec = {
     .instruction_hook = engine_ws_hook,
-    .video = NULL,
+    .video = &boogerman_video,   /* s141: host-side BG margin synthesis */
     .video_default = NULL,
     .logical_players = 1,
     .display_name = "Boogerman: A Pick and Flick Adventure",
@@ -111,9 +112,10 @@ const GameSpec g_game_spec = {
  * No ws_extra_ram_addr / redraw_flag_addr: guest RAM is unmodified in this
  * build; s139 widens the actor draw-cull via engine_ws_hook at the same eight
  * PCs the hybrid profiles inject; s140 adds the camera-bound clamps (initial
- * floor, left/right runtime) at the hybrids' addimm/subreg/submem PCs. Level
- * edges no longer wrap-sample; mid-level BG margin coverage (tile-load
- * streaming window) is the remaining stage-2 work. */
+ * floor, left/right runtime) at the hybrids' addimm/subreg/submem PCs. s141:
+ * mid-level BG margin coverage is synthesized host-side by boogerman_video
+ * (full tile maps FF0A38/FF0A3C read-only at present time); the guest's
+ * sliding tile window is never widened, so ON stays guest-exact. */
 const GameRamLayout g_game_layout = {
     .game_mode_addr     = 0x00FF0245u,
     .vint_runcount_addr = 0x00FF0288u,
