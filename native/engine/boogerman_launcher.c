@@ -352,9 +352,10 @@ static void set_row_text(int row, char *out, size_t n)
     case SET_FS:    snprintf(out, n, "FULLSCREEN: %s", g_app_config.fullscreen ? "ON" : "OFF"); break;
     case SET_INT:   snprintf(out, n, "INTEGER SCALE: %s", g_app_config.integer_scale ? "ON" : "OFF"); break;
     case SET_FILT:  snprintf(out, n, "LINEAR FILTER: %s", g_app_config.linear_filter ? "ON" : "OFF"); break;
-    /* s144: opt-in + experimental label (user feedback: 2:1 canvas vs 16:9
-     * label, margin continuity on backtrack; fixes deferred in ROADMAP). */
-    case SET_WS:    snprintf(out, n, "WIDESCREEN (EXPERIMENTAL): %s", g_app_config.custom_widescreen ? "ON" : "OFF"); break;
+    /* s147: deferred-2d fixes landed (true 16:9 400x224 canvas; margin
+     * continuity probe-proven forward+backtrack both modes) => experimental
+     * label dropped; stays opt-in, OFF by default (fidelity guarantee). */
+    case SET_WS:    snprintf(out, n, "WIDESCREEN: %s", g_app_config.custom_widescreen ? "ON" : "OFF"); break;
     case SET_PR: {
         static const char *pr[] = { "OFF", "120 HZ", "144 HZ", "DISPLAY" };
         snprintf(out, n, "HIGH REFRESH: %s", pr[app_config_presentation_index(g_app_config.presentation_rate)]);

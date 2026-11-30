@@ -54,6 +54,16 @@
  * previous->latest by phase for the runner's 120/144/display-rate present
  * loop. Guest never touched; rate 0 => no capture, byte-identical present.
  *
+ * STATUS s147 (deferred 2d closed): aspect fixed — 400x224 canvas (~true
+ * 16:9; runner logical size follows the adapter canvas, <1% vertical
+ * stretch full-bleed), cull/camera clamps follow g_ws_margin=40. Margin
+ * continuity root-caused with GENESIS_BV_DEBUG=3/4: the RAM map is complete
+ * in both scroll directions (no filler mid-level); synthesized margin
+ * words/pixels match the guest's own past center with 0 mismatches while
+ * backtracking (swamps + sewers). Residuals are animated tiles (live global
+ * VRAM animation frame = authentic) and the level-bounds edge repeat (guest
+ * clamp semantics). EXPERIMENTAL label dropped; still opt-in, OFF default.
+ *
  * STATUS s142: synthesis DEFAULT ON whenever widescreen is on (escape hatch
  * GENESIS_WS_BGSYN=0 => stage-1 native wrap margins). The s141 phase
  * residual is closed: even-aligned grid + row-major word order + hscroll
@@ -83,7 +93,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define BV_CELLS 8                 /* per-side margin, matches stage-1 cap */
+/* s147 (deferred 2d aspect fix): 5 cells/side => 400x224 canvas, 1.786:1 ~
+ * true 16:9 (was 8 cells / 448x224 = 2:1, letterboxed in the 16:9 window).
+ * g_ws_margin publishes 40, so the s139 cull and s140 camera-clamp sites
+ * follow the canvas automatically. */
+#define BV_CELLS 5
 #define BV_CANVAS (320 + 2 * BV_CELLS * 8)
 
 static int s_on;
@@ -111,8 +125,8 @@ static int bv_configure(const char *mode) {
     int new_on = strcmp(mode, "off") != 0 || env_ws_on();
     if (new_on != s_on)
         fprintf(stderr, "[BOOGERMAN-VIDEO] %s\n", new_on
-                ? (s_bgsyn ? "ON (448px canvas, BG margin synthesis ON)"
-                           : "ON (448px canvas, BG margins stage-1 wrap)")
+                ? (s_bgsyn ? "ON (400px canvas, BG margin synthesis ON)"
+                           : "ON (400px canvas, BG margins stage-1 wrap)")
                 : "OFF (native 4:3)");
     s_on = new_on;
     if (!s_on) {
@@ -190,6 +204,24 @@ static int bv_clamp_wrap(int v, int size, int wrap) {
     return v;
 }
 
+/* s147 deferred-2d probe (GENESIS_BV_DEBUG=3): phase-matched margin
+ * self-check. The guest's own past center is the reference: while a world
+ * cell is authentically visible, record its uploaded ring word and the 8
+ * captured plane pixels; when the same cell later lands in a synthesized
+ * margin (backtracking), compare map-derived word vs recorded word (map RAM
+ * frontier/filler) and synthesized pixel vs recorded pixel (pattern
+ * residency). Read-only observation; never alters synthesis. */
+#define BV_DBGA_ROWS 128
+#define BV_DBGA_COLS 1024
+#define BV_DBGB_ROWS 32
+#define BV_DBGB_COLS 64
+typedef struct { uint16_t w; uint8_t pix[8]; uint8_t pat[32]; uint8_t py; uint8_t have; } BvDbgCell;
+static BvDbgCell s_dbga[BV_DBGA_ROWS][BV_DBGA_COLS];
+static BvDbgCell s_dbgb[BV_DBGB_ROWS][BV_DBGB_COLS];
+static uint32_t s_dbg_mapA;
+static uint16_t s_dbg_mwA;
+static int s_dbg_frame, s_dbg_mA, s_dbg_pA, s_dbg_mB, s_dbg_pB;
+
 static void bv_scanline_presented(const GVDP *vdp, int line, int native_w,
                                   uint32_t *out, int width,
                                   GameVideoNativeRow native_row, void *native_ctx,
@@ -253,8 +285,19 @@ static void bv_scanline_presented(const GVDP *vdp, int line, int native_w,
         int dx = (camX + hs_a) & 1023;
         int dy = (camY - vs_a) & 1023;
         int haveB = strB && mwB && mhB && mapB >= 0xFF0000u && tblB >= 0xFF0000u;
+        uint16_t baseA = m68k_read16(0x00FF0A6Eu);
+        uint16_t baseB = m68k_read16(0x00FF0A70u);
         const char *dbg = getenv("GENESIS_BV_DEBUG");
-        int dbgmode = dbg ? (dbg[0] == '2' ? 2 : 1) : 0;
+        int dbgmode = dbg ? (dbg[0] == '4' ? 4 : dbg[0] == '3' ? 3 : dbg[0] == '2' ? 2 : 1) : 0;
+        if ((dbgmode == 3 || dbgmode == 4) && line == 0) {
+            s_dbg_frame++;
+            s_dbg_mA = s_dbg_pA = s_dbg_mB = s_dbg_pB = 0;
+            if (mapA != s_dbg_mapA || mwA != s_dbg_mwA) {
+                memset(s_dbga, 0, sizeof s_dbga);
+                memset(s_dbgb, 0, sizeof s_dbgb);
+                s_dbg_mapA = mapA; s_dbg_mwA = mwA;
+            }
+        }
         int camok = camX > 2000 &&
             (dbgmode != 2 || camX >= (int16_t)m68k_read16(0x00FF06BCu) - 64);
         if (dbgmode && haveB && line == 100 && camok) {
@@ -311,8 +354,6 @@ static void bv_scanline_presented(const GVDP *vdp, int line, int native_w,
                 {
                     int anchor = (int16_t)m68k_read16(0x00FF06D0u);
                     int maxX = (int16_t)m68k_read16(0x00FF06BCu);
-                    uint16_t baseA = m68k_read16(0x00FF0A6Eu);
-                    uint16_t baseB = m68k_read16(0x00FF0A70u);
                     int swd = 0;
                     if (camX >= maxX - 64) {
                         int rr = (camY + line - dy) >> 3;
@@ -388,7 +429,6 @@ static void bv_scanline_presented(const GVDP *vdp, int line, int native_w,
              * (guest clamp semantics). */
             int switched = 0;
             if (at_right) {
-                uint16_t baseA = m68k_read16(0x00FF0A6Eu);
                 int r = (camY + line - dy) >> 3;
                 int diffs = 0;
                 for (int i = 0; i < 3; i++) {
@@ -404,7 +444,38 @@ static void bv_scanline_presented(const GVDP *vdp, int line, int native_w,
             }
             for (unsigned xo = start; xo < start + count; xo++) {
                 int x = (int)xo - (int)start - extra;
-                if (x >= 0 && x < center_w) continue;   /* native center */
+                int wx = camX + x - dx, wy = camY + line - dy;
+                if (x >= 0 && x < center_w) {
+                    /* record only well inside the maintained window (upload
+                     * settled) and refresh every frame, so the reference is
+                     * never a frontier transient */
+                    if (dbgmode == 3 && (wx & 7) == 0 && x + 8 <= center_w) {
+                        int c = wx >> 3, r = wy >> 3;
+                        int anch = (int16_t)m68k_read16(0x00FF06D0u);
+                        if (c >= anch + 2 && c <= anch + 40 &&
+                            c >= 0 && c < BV_DBGA_COLS && r >= 0 && r < BV_DBGA_ROWS) {
+                            BvDbgCell *d = &s_dbga[r][c];
+                            d->w = bv_vram16(vdp, (uint16_t)(baseA + (r & 31) * 128 + (c & 63) * 2));
+                            memcpy(d->pix, scratch.plane_a + xo, 8);
+                            memcpy(d->pat, vdp->vram + (uint16_t)((d->w & 0x07FF) * 32), 32);
+                            d->py = (uint8_t)(wy & 7);
+                            d->have = 1;
+                        }
+                        if (haveB) {
+                            int pxb = x - hs_b, pyb = line + vs_b;
+                            if ((pxb & 7) == 0) {
+                                int cB = (pxb >> 3) & (BV_DBGB_COLS - 1);
+                                int rB = (pyb >> 3) & (BV_DBGB_ROWS - 1);
+                                BvDbgCell *d = &s_dbgb[rB][cB];
+                                d->w = bv_vram16(vdp, (uint16_t)(baseB + (rB & 31) * 128 + (cB & 63) * 2));
+                                memcpy(d->pix, scratch.plane_b + xo, 8);
+                                d->py = (uint8_t)(pyb & 7);
+                                d->have = 1;
+                            }
+                        }
+                    }
+                    continue;   /* native center */
+                }
                 if (switched) {
                     unsigned eo = start + extra + (x < 0 ? 0 : (unsigned)center_w - 1);
                     scratch.plane_a[xo] = scratch.plane_a[eo];
@@ -413,8 +484,8 @@ static void bv_scanline_presented(const GVDP *vdp, int line, int native_w,
                     scratch.plane_b_private[xo] = scratch.plane_b_private[eo];
                     continue;
                 }
-                int wx = camX + x - dx, wy = camY + line - dy;
                 int c = wx >> 3, r = wy >> 3;
+                int c0 = c;
                 if (at_right && c >= win_r) c = win_r - 1;
                 if (at_left && c < anchor) c = anchor;
                 int mA = bv_clamp_wrap(c >> 1, mwA, flA & 2);
@@ -422,8 +493,30 @@ static void bv_scanline_presented(const GVDP *vdp, int line, int native_w,
                 uint16_t tiA = m68k_read16((mapA + (uint32_t)rA * strA + mA * 2u) & 0xFFFFFFu) & 0x3FF;
                 int idx = (r & 1) * 2 + (c & 1);
                 uint16_t eA = (uint16_t)(m68k_read16((tblA + tiA * 8u + idx * 2u) & 0xFFFFFFu) + biasA);
-                scratch.plane_a[xo] = bv_plane_pixel(vdp, eA, wx & 7, wy & 7);
+                uint8_t pA = bv_plane_pixel(vdp, eA, wx & 7, wy & 7);
+                scratch.plane_a[xo] = pA;
                 scratch.plane_a_private[xo] = 0;
+                if (dbgmode == 3 && c == c0 &&
+                    c0 >= 0 && c0 < BV_DBGA_COLS && r >= 0 && r < BV_DBGA_ROWS &&
+                    s_dbga[r][c0].have && s_dbga[r][c0].py == (wy & 7)) {
+                    const BvDbgCell *d = &s_dbga[r][c0];
+                    if (eA != d->w) {
+                        if (s_dbg_mA < 3)
+                            fprintf(stderr, "[BV-DBG3] MAPA f=%d line=%d x=%d c=%d r=%d e=%04X ref=%04X\n",
+                                    s_dbg_frame, line, x, c0, r, eA, d->w);
+                        s_dbg_mA++;
+                    } else if (pA != d->pix[wx & 7]) {
+                        /* same word, different pixel: pattern bytes changed
+                         * since record (animation/re-upload) vs phase bug */
+                        int changed = memcmp(vdp->vram + (uint16_t)((eA & 0x07FF) * 32),
+                                             d->pat, 32) != 0;
+                        if (s_dbg_pA < 3)
+                            fprintf(stderr, "[BV-DBG3] PATA%s f=%d line=%d x=%d c=%d r=%d e=%04X pix=%02X ref=%02X\n",
+                                    changed ? "-CHG" : "-PHASE",
+                                    s_dbg_frame, line, x, c0, r, eA, pA, d->pix[wx & 7]);
+                        s_dbg_pA++;
+                    }
+                }
                 if (haveB) {
                     int pxb = x - hs_b, pyb = line + vs_b;
                     int cB = pxb >> 3, rB = pyb >> 3;
@@ -432,9 +525,58 @@ static void bv_scanline_presented(const GVDP *vdp, int line, int native_w,
                     uint16_t tiB = m68k_read16((mapB + (uint32_t)rBm * strB + mB * 2u) & 0xFFFFFFu) & 0x3FF;
                     int idxB = (rB & 1) * 2 + (cB & 1);
                     uint16_t eB = (uint16_t)(m68k_read16((tblB + tiB * 8u + idxB * 2u) & 0xFFFFFFu) + biasB);
-                    scratch.plane_b[xo] = bv_plane_pixel(vdp, eB, pxb & 7, pyb & 7);
+                    uint8_t pB = bv_plane_pixel(vdp, eB, pxb & 7, pyb & 7);
+                    scratch.plane_b[xo] = pB;
                     scratch.plane_b_private[xo] = 0;
+                    if (dbgmode == 3) {
+                        int cB = (pxb >> 3) & (BV_DBGB_COLS - 1);
+                        int rB = (pyb >> 3) & (BV_DBGB_ROWS - 1);
+                        /* B ring-word addressing is not guest-proven (s142
+                         * validated B by pixels); compare pixels only */
+                        if (s_dbgb[rB][cB].have && s_dbgb[rB][cB].py == (pyb & 7)) {
+                            const BvDbgCell *d = &s_dbgb[rB][cB];
+                            if (pB != d->pix[pxb & 7]) {
+                                if (s_dbg_pB < 3)
+                                    fprintf(stderr, "[BV-DBG3] PIXB f=%d line=%d x=%d c=%d r=%d e=%04X pix=%02X ref=%02X\n",
+                                            s_dbg_frame, line, x, cB, rB, eB, pB, d->pix[pxb & 7]);
+                                s_dbg_pB++;
+                            }
+                        }
+                    }
                 }
+            }
+            if (dbgmode == 3 && line == 100 && (s_dbg_frame % 20) == 0) {
+                for (int i = 0; i < 4; i++) {
+                    int x = -extra + i * 8;
+                    int wx = camX + x - dx, wy = camY + 100 - dy;
+                    int c = wx >> 3, r = wy >> 3;
+                    int mA = bv_clamp_wrap(c >> 1, mwA, flA & 2);
+                    int rA = bv_clamp_wrap(r >> 1, mhA, flA & 8);
+                    uint16_t ti = m68k_read16((mapA + (uint32_t)rA * strA + mA * 2u) & 0xFFFFFFu) & 0x3FF;
+                    uint16_t e = (uint16_t)(m68k_read16((tblA + ti * 8u + ((r & 1) * 2 + (c & 1)) * 2u) & 0xFFFFFFu) + biasA);
+                    const BvDbgCell *d = (c >= 0 && c < BV_DBGA_COLS && r >= 0 && r < BV_DBGA_ROWS)
+                                         ? &s_dbga[r][c] : NULL;
+                    fprintf(stderr, "[BV-DBG3] L%d c=%d r=%d ti=%03X e=%04X ref=%04X have=%d\n",
+                            i, c, r, ti, e, d && d->have ? d->w : 0xFFFFu, d && d->have);
+                }
+            }
+            if (dbgmode == 3 && line == 223 && (s_dbg_frame % 20) == 0)
+                fprintf(stderr, "[BV-DBG3] f=%d camX=%d anchor=%d winR=%d mapA=%d patA=%d mapB=%d patB=%d\n",
+                        s_dbg_frame, camX, anchor, win_r, s_dbg_mA, s_dbg_pA, s_dbg_mB, s_dbg_pB);
+            /* s147 dbg4: raw map-word row across and beyond the maintained
+             * window (* = outside [anchor, win_r)); a constant run outside
+             * the window is the filler strip, varied words = live map. */
+            if (dbgmode == 4 && line == 100 && (s_dbg_frame % 60) == 0) {
+                int r = (camY + 100 - dy) >> 3;
+                fprintf(stderr, "[BV-DBG4] f=%d camX=%d anchor=%d r=%d ti:",
+                        s_dbg_frame, camX, anchor, r);
+                for (int c = anchor - 10; c <= anchor + 52; c++) {
+                    int mA = bv_clamp_wrap(c >> 1, mwA, flA & 2);
+                    int rA = bv_clamp_wrap(r >> 1, mhA, flA & 8);
+                    uint16_t ti = m68k_read16((mapA + (uint32_t)rA * strA + mA * 2u) & 0xFFFFFFu) & 0x3FF;
+                    fprintf(stderr, " %03X%s", ti, (c < anchor || c >= win_r) ? "*" : "");
+                }
+                fprintf(stderr, "\n");
             }
         }
     }

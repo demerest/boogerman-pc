@@ -33,7 +33,7 @@ level_modes    = [0x10, 0x24] # s126: field gameplay modes (swamps 10, sewers 24
 # stays unmodified; widening lives in the injection sites below.
 [widescreen]
 capable          = true
-max_extra_cells  = 8             # 64px/side -> 448px canvas
+max_extra_cells  = 8             # cap; s147 adapter uses 5 (40px/side -> 400x224 ~16:9)
 eligible_modes   = [0x10, 0x24]  # EXACT mode-byte match (FF0245)
 
 # s139 M6 stage 2: actor draw-cull widening. func_002A2A culls each render
@@ -79,9 +79,10 @@ reg  = 0
 # s140 M6 stage 2b: camera-bound widening (Sonic-2 recipe, see
 # segagenesisrecomp/WIDESCREEN_ISSUES.md). The scroll camera FF0698 is clamped
 # to [0, FF06BC] by func_0017A0 (left) / func_00175E (right) and seeded by the
-# level-load clamp at 005472-005488. Widescreen reveals 64px past each clamp,
-# which wrap-samples the BG plane at level edges; stopping the camera margin
-# px inside each bound keeps the whole 448px window on real level data.
+# level-load clamp at 005472-005488. Widescreen reveals margin px past each
+# clamp, which wrap-samples the BG plane at level edges; stopping the camera
+# margin px inside each bound keeps the whole wide window on real level data.
+# s147: margin follows the adapter canvas (g_ws_margin=40 at 400px).
 # Camera RAM (FF0698/FF06BC) is never written by the sites — only the clamp
 # VALUES widen, so game logic sees authentic bounds. margin 0 => identical.
 [[widescreen_site]]

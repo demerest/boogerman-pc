@@ -18,15 +18,14 @@ interpreter runs your own cartridge dump at runtime.
    PlayStation / Switch Pro). In CONTROLS, press A on a row and then the
    new key or pad button to rebind it.
 4. Settings: window scale, fullscreen, integer scale, linear filter,
-   widescreen (experimental), high refresh, HD redraw, volume, audio rate,
-   rewind.
+   widescreen, high refresh, HD redraw, volume, audio rate, rewind.
    Saves and settings.ini live next to the executable.
-   WIDESCREEN (experimental, OFF by default): renders extra background
-   on each side during levels and keeps actors drawn out to the wider
-   edge; menus stay centered 4:3 with black bars; HUD keeps its original
-   positions. Known limits: the canvas is wider than true 16:9 and the
-   synthesized side margins can miscontinue the scenery when you
-   backtrack. Off = authentic 4:3, pixel-identical.
+   WIDESCREEN (OFF by default): true 16:9 view (400x224) during levels -
+   extra background on each side and actors drawn out to the wider edge;
+   menus stay centered 4:3 with black bars; HUD keeps its original
+   positions. At the level bounds the side margins repeat the edge
+   column (the level map ends there). Off = authentic 4:3,
+   pixel-identical.
    HIGH REFRESH (OFF by default): presents at 120 Hz / 144 Hz / your
    display rate, blending between original game ticks for smoother
    camera and actor motion on high-refresh screens (one tick of visual

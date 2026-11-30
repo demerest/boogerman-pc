@@ -1,0 +1,268 @@
+# replay-best.input ? the latest PROVEN alive route, auto-played by
+# BoogermanReplay-US.bat in a VISIBLE, real-time window with sound.
+# s109: pacing = adopted US default W=6 boot-gated VDP data-write wait
+# (oracle boot f20); absolute sewers tail retimed -1 vs the W=0 route
+# (replay-w0.input, pair with GENESIS_VDP_WAIT_CYCLES=0 GENESIS_LOCKSTEP=1).
+# s110: scheduler default = boot-only lockstep (US); tail UNCHANGED, proven
+# alive under the plain default env (s110urB): attract @1820, Start @2356,
+# level-init @2831, flush @10409, mode24 @10439, exit @12706, lives 2,
+# sewers f11000 alive + HUD bar (score 1150), fallbacks 0.
+# s109 proof (full lockstep): level-init @2821, flush @10410, exit @12706.
+# Current best (s96): boot -> title -> Start -> FLATULENT SWAMPS LEVEL 1 ->
+# s90h proven prefix (thorns / spitter / slope / bridge red-walker kill /
+# trunk-walls / leech-trap lunge-whiff bypass / ledge / FIRST toilet top) ->
+# s96 SEWERS CROSSING = the user's recorded manual play (s95 recorder,
+# build\play-input.log 6849..9600) rebased +3482 onto the prefix: flush
+# @~10411 -> SEWERS -> jump/boost cadence onto the UPPER PIPE platform,
+# traverse right ABOVE the slime pool (pool = DEATH), drop to the exit
+# toilet -> short DOWN press -> flush @~12707 back to LEVEL 1 (second
+# toilet) -> STOP ALIVE there. Zero life loss verified (s96c/s96d).
+# HUD bottom bar renders in level 1; still absent in sewers (s96 RE).
+# Audio in sewers is assist-idle (M3).
+# NO EXIT op: pads release at the end and the window stays open ? grab the
+# keyboard and play on (arrows D-pad, Z flick, X jump, hold X/DOWN in air = boost).
+# s94: NO HOTKEY ? auto-play runs from boot; first press ~35 s (title Start).
+# Any live keyboard/pad press >~0.3 s CANCELS auto-play (human takeover), so
+# playing manually first means the route will not run ? relaunch to watch it.
+# Start is a bounded PRESS (s94).
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 800
+HOLD RIGHT
+WAIT_RAM16_GE 0xFF0698 0x0480
+PRESS A 6
+WAIT_RAM16_GE 0xFF0698 0x04A0
+PRESS A 6
+WAIT_RAM16_GE 0xFF0698 0x04C8
+PRESS A 6
+WAIT_RAM16_GE 0xFF0698 0x04E0
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 70
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 24
+RELEASE
+WAIT 10
+HOLD RIGHT
+WAIT 25
+RELEASE
+WAIT 4
+PRESS A 6
+WAIT 6
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 60
+WAIT 90
+HOLD RIGHT
+WAIT 60
+WAIT 60
+RELEASE
+WAIT 6
+PRESS A 6
+WAIT 20
+PRESS A 6
+WAIT 20
+HOLD RIGHT
+WAIT 100
+HOLD RIGHT
+WAIT 100
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 60
+HOLD RIGHT
+WAIT 100
+WAIT 60
+RELEASE
+WAIT 6
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+HOLD RIGHT
+WAIT 40
+RELEASE
+WAIT 60
+WAIT 40
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+HOLD RIGHT
+WAIT 50
+RELEASE
+WAIT 60
+RELEASE
+WAIT 6
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+HOLD RIGHT
+WAIT 30
+RELEASE
+WAIT 60
+# --- STOP ALIVE BEFORE THE BRIDGE WALK (cam-locked, evaluated while cam still rising) ---
+HOLD RIGHT
+WAIT_RAM16_GE 0xFF0698 0x0C00
+RELEASE
+WAIT 10
+# --- flick-kill the red walker from range ---
+PRESS A 6
+WAIT 14
+PRESS A 6
+WAIT 14
+PRESS A 6
+WAIT 14
+PRESS A 6
+WAIT 14
+PRESS A 6
+WAIT 20
+# --- inch right, flick again ---
+HOLD RIGHT
+WAIT 30
+RELEASE
+WAIT 10
+PRESS A 6
+WAIT 14
+PRESS A 6
+WAIT 20
+HOLD RIGHT
+WAIT 40
+RELEASE
+WAIT 10
+HOLD RIGHT
+WAIT 40
+RELEASE
+WAIT 10
+# --- boost-stomp the crested walkers on the grass (s85: crested IS stomp-able) ---
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+HOLD RIGHT
+WAIT 40
+RELEASE
+WAIT 60
+WAIT 40
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+HOLD RIGHT
+WAIT 40
+RELEASE
+WAIT 60
+# --- walk into trunk-wall 2 (cam freezes 0E87) ---
+HOLD RIGHT
+WAIT 60
+RELEASE
+WAIT 10
+# --- wall-2: settle 60, vertical boost + W12, land right ---
+WAIT 60
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 20
+HOLD RIGHT
+WAIT 12
+RELEASE
+WAIT 60
+# --- approach wall-3 left face (X=100B) ---
+HOLD RIGHT
+WAIT 60
+RELEASE
+WAIT 10
+# --- boost1 from w2 with AIR-FLICKS over the trap during descent (lunge whiffs) ---
+WAIT 60
+HOLD RIGHT
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 34
+PRESS A 6
+WAIT 6
+PRESS A 6
+WAIT 6
+RELEASE
+WAIT 60
+# --- cross trunk-4: settle 60, vertical boost + W12 ---
+WAIT 60
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 20
+HOLD RIGHT
+WAIT 12
+RELEASE
+WAIT 60
+# --- flick + push to the ledge foot ---
+PRESS A 6
+WAIT 14
+PRESS A 6
+WAIT 20
+HOLD RIGHT
+WAIT 60
+RELEASE
+WAIT 10
+# --- ledge climb: unpress LEFT W6, settle 60, boost drift-from-jump+10 W40 ---
+HOLD LEFT
+WAIT 6
+RELEASE
+WAIT 60
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 4
+HOLD RIGHT
+WAIT 40
+RELEASE
+WAIT 60
+# --- hop left of FIRST toilet: unpress RIGHT W6, boost drift-LEFT W24 ---
+HOLD RIGHT
+WAIT 6
+RELEASE
+WAIT 60
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 4
+HOLD LEFT
+WAIT 24
+RELEASE
+WAIT 60
+# --- short drift-RIGHT W14 onto the FIRST toilet TOP ---
+WAIT 60
+PRESS B 8
+WAIT 6
+PRESS DOWN 6
+WAIT 4
+HOLD RIGHT
+WAIT 14
+RELEASE
+WAIT 60
+# --- s96: user-recorded crossing, rebased +3482 (flush @~10411, exit @~12707) ---
+10330 DOWN
+10355 -
+10360 DOWN
+10366 -
+10673 RIGHT
+10705 -
+10723 RIGHT
+10736 -
+10780 RIGHT
+10787 -
+10831 RIGHT
+10874 -
+10895 B
+# s147 sewers backtrack probe
+HOLD LEFT
+WAIT 250
+RELEASE
+WAIT 30
+EXIT

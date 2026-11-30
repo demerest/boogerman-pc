@@ -89,7 +89,7 @@ level_modes    = [0x10, 0x24] # s126: field gameplay modes (swamps 10, sewers 24
 # unmodified; widening lives in the injection sites below.
 [widescreen]
 capable          = true
-max_extra_cells  = 8             # 64px/side -> 448px canvas
+max_extra_cells  = 8             # cap; s147 adapter uses 5 (40px/side -> 400x224 ~16:9)
 eligible_modes   = [0x10, 0x24]  # EXACT mode-byte match (FF0245)
 
 # s139 M6 stage 2: actor draw-cull widening — the render/cull routine sits at

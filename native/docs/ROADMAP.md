@@ -84,11 +84,15 @@ Sessions section; the ordered open plan lives in Next Work.
   kept OPT-IN and relabelled EXPERIMENTAL after user feedback (s144): the
   448x224 canvas is 2:1, not the labelled 16:9, and synthesized margins can
   miscontinue the level when backtracking — both fixes deferred (Next Work
-  2d). Stage 2c DONE s145: internal-res HD redraws — launcher HD REDRAW
+  2d), CLOSED s147. Stage 2c DONE s145: internal-res HD redraws — launcher HD REDRAW
   row (OFF/2X/4X/8X) over the framework's raster-job GPU re-raster
   ([video] internal_scale; native 4:3 presentation only, OpenGL with
   exact-native fallback; off byte-identical, on guest-exact, HD_VERIFY
-  0 mismatches at 2/4/8x). Stage 2 remaining: deferred widescreen polish.
+  0 mismatches at 2/4/8x). Stage 2d polish DONE s147: true 16:9 400x224
+  canvas (cull/camera clamps follow g_ws_margin=40) + margin-continuity
+  root cause (RAM map complete both scroll directions; phase-matched
+  backtrack self-check 0 mismatches both modes); EXPERIMENTAL label
+  dropped, widescreen still opt-in OFF. M6 complete.
 - **M7 — launcher extensions (planned, user request 2026-11-30).**
   Saves management, cheats, level select, local/online co-op mod.
   Feasibility notes in Next Work item 3.
@@ -4010,6 +4014,51 @@ Sessions section; the ordered open plan lives in Next Work.
   * Tooling: tools/s146-win-test.ps1, s146-linux-test.sh. No submodule
     edits; gitlinks stay 9907e77f40 / 6f705f2.
   * => Next: deferred widescreen polish (2d), then M7.
+- **Session 147 (2026-12-01): M6 stage 2d deferred widescreen polish —
+  true 16:9 canvas + margin-continuity root cause; EXPERIMENTAL dropped.**
+  * Aspect: adapter canvas 448x224 (2:1) -> 400x224 (BV_CELLS 5, ~1.786:1);
+    runner update_render_logical_size gains a game-owned-wide-canvas branch
+    (viewport + ws_capable gate) so the 16:9 window is full-bleed with <1%
+    vertical stretch (near-square pixels; integer scale keeps 224 lines).
+    g_ws_margin=40 => s139 cull + s140 camera clamps follow the canvas
+    (engine hook and hybrid generated sites read the same signal); profile
+    comments refreshed. Carrier diff regenerated (main.c hunk only).
+  * Margin continuity probes (new, env-gated): GENESIS_BV_DEBUG=3 =
+    phase-matched self-check — while a world cell is well inside the
+    guest-maintained window, record its uploaded ring word + 8 center
+    pixels + 32 pattern bytes; when the cell later lands in a synthesized
+    margin compare word (map RAM frontier/filler) and pixel (pattern-byte
+    memcmp separates animation from phase bugs). =4 dumps raw map words
+    anchor-10..anchor+52 (* = outside the maintained window).
+  * ROOT CAUSE: mid-level map RAM is COMPLETE in both scroll directions
+    (dbg4 shows live words beyond the window; the s142 "filler strip"
+    holds only at level bounds). First probe pass false-positived twice:
+    references recorded at the upload frontier (ref=0001) and a missing
+    intra-tile vertical phase gate (wy&7) — both probe bugs, fixed.
+    Final: swamps backtrack camX 3077->2504 and sewers backtrack to the
+    left bound report mapA=patA=mapB=patB=0 on the tails; only residual =
+    PATA-CHG animated water tiles (live global VRAM animation frame =
+    exactly what the guest center shows, authentic). Bounds margins keep
+    the guest-clamp edge repeat (documented in PLAY.txt). => s144
+    "miscontinue" RETRACTED: it was the 2:1 stretch + bounds semantics,
+    not tile-window residency; no synthesis change needed beyond canvas.
+  * Label: launcher row + PLAY-public.txt drop EXPERIMENTAL (true 16:9,
+    continuity proven); widescreen stays opt-in, OFF by default.
+  * VERIFIED Win+Linux (working-tree binaries): OFF f100 census EXACT
+    1194153/61816/81/11 (hybrids 1194159); OFF route 8 markers + RUN_DONE
+    13001 ac12533fd6cbdff4 + f13000 SHA-256 BYTE-IDENTICAL cross-platform
+    (85BE2764…); WS-on 400px receipt + census EXACT + route 8 markers EXACT
+    + EU f2024 EXACT (engine + both hybrids); WS-on RUN_DONE
+    3d1313d20c834738 identical Win=Linux (differs from OFF by design:
+    widened camera clamps are in the digest); dbg1 center self-check
+    A=0/320 B=0/320 both platforms; WS-on backtrack capture f8800 viewed
+    (full-bleed 16:9, continuous margins both seams); GL HD=2
+    [HD_VERIFY] mismatches=0 unchanged; launcher WS row toggles + persists
+    mods.widescreen enabled=1 on exit, 11-row shot "WIDESCREEN: ON".
+  * Tooling: tools/s147-backtrack.input, s147-sewers.input, s147-probe.ps1,
+    s147-ab.ps1, s147-win-test.ps1, s147-linux-test.sh. Gitlinks stay
+    9907e77f40 / 6f705f2; carrier reverse-check RC=0.
+  * => Next: M7 launcher extensions.
 
 ## Next Work
 
@@ -4019,7 +4068,9 @@ Closed: s134 EU audio interruptions gone (user PC+Deck re-test of
 v0.1.2); s137 public-safe package PUBLISHED as v0.2.0 (user-approved;
 private v0.1.2 stays current for the ROM-derived hybrid profiles);
 s143 public-safe v0.3.0 PUBLISHED (M6 widescreen; user-approved);
-s146 public-safe v0.4.0 PUBLISHED (HD redraw + high refresh; user-approved).
+s146 public-safe v0.4.0 PUBLISHED (HD redraw + high refresh; user-approved);
+s147 deferred widescreen polish DONE (true 16:9 400x224 + margin-continuity
+root cause; M6 complete; no new release — next public upload needs approval).
 
 1. CLOSED s138: M6 stage 1 widescreen presentation — [widescreen] config
    in both profiles + engine adapter (M3 ram_layout refresh), launcher
@@ -4048,16 +4099,17 @@ s146 public-safe v0.4.0 PUBLISHED (HD redraw + high refresh; user-approved).
       PLAY); native 4:3 only (widescreen canvas owns its rows); OpenGL with
       exact-native fallback; off byte-identical, on guest-exact +
       HD_VERIFY 0 mismatches 2/4/8x (Win GL); Linux headless fallback EXACT.
-   d. DEFERRED (user feedback s144, widescreen stays experimental/opt-in
-      until fixed): (1) aspect — canvas 448x224 = 2:1 letterboxed in a 16:9
-      window; true 16:9 content needs ~400x224 (50 cols) or aspect-correct
-      presentation, and the s140 camera-clamp margin must follow the canvas;
-      (2) margin continuity — synthesized edges can miscontinue the level,
-      worst when backtracking; root cause unproven (candidates: tile-pattern
-      residency outside the guest's maintained 42-col window, map-streaming
-      frontier left of the anchor, reverse-scroll hscroll phase). Probe plan:
-      BV-DBG-style margin self-check vs a widened guest reference + map-word
-      dumps left of the window mid-backtrack.
+   d. DONE s147 (deferred user-feedback fixes): (1) aspect — canvas now
+      400x224 (~true 16:9), runner logical size follows the game-owned
+      canvas (full-bleed, <1% stretch), camera clamps/cull follow
+      g_ws_margin=40; (2) margin continuity — root-caused with
+      GENESIS_BV_DEBUG=3/4: map RAM complete both scroll directions, no
+      mid-level filler; phase-matched backtrack self-check 0 mismatches
+      both planes in swamps AND sewers; residuals = animated tiles (live
+      global animation frame, authentic) + level-bounds edge repeat
+      (guest clamp semantics). s144 "miscontinue" retracted (2:1 stretch
+      + bounds, not tile-window residency). EXPERIMENTAL label dropped;
+      widescreen stays opt-in OFF. M6 complete.
 3. M7 launcher extensions (user request 2026-11-30), in feasibility
    order:
    a. Saves management — save-state slots UI over the runner's rewind
