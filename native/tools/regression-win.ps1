@@ -321,6 +321,16 @@ Check 'launcher-level-start-handoff' ([bool](Select-String -Path "$cap\s154ls.lo
 Remove-Item $ini -ErrorAction SilentlyContinue
 ClearGenesisEnv
 
+echo '== launcher menu START opens highlighted row (s154 F-007) =='
+# START on the menu must activate the highlighted row (not always play):
+# down x6 to LEVEL SELECT, start opens it, start plays row0 = mode 1B.
+$env:GENESIS_LAUNCHER_TEST_ROM = $U
+$env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,down,down,start,start'
+RunBounded $E '' "$cap\s154lm.log" 15000
+Check 'launcher-menu-start-opens-level' ([bool](Select-String -Path "$cap\s154lm.log" -Pattern '\[BOOGERMAN-LEVEL\] armed mode=1B'))
+Remove-Item $ini -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
 echo '== engine GL HD=2 mid-level: VERIFY 0 mismatches =='
 Remove-Item Env:SDL_VIDEODRIVER -ErrorAction SilentlyContinue
 Remove-Item Env:SDL_RENDER_DRIVER -ErrorAction SilentlyContinue

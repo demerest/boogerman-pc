@@ -299,7 +299,7 @@ static void draw_menu(void)
                                   "SAVES", "CHEATS", "LEVEL SELECT", "QUIT" };
     for (int i = 0; i < 8; i++)
         draw_row(100 + i * 26, i == s_menu_sel, rows[i]);
-    draw_footer("UP/DOWN MOVE  A/ENTER SELECT  B/ESC BACK  START PLAY");
+    draw_footer("UP/DOWN MOVE  A/ENTER/START SELECT  B/ESC BACK");
 }
 
 static void draw_rom(void)
@@ -702,8 +702,11 @@ static void handle_nav(int nav, const char *settings_ini, const char *rom_cfg_pa
         if (nav == NAV_UP) s_menu_sel = (s_menu_sel + 7) % 8;
         else if (nav == NAV_DOWN) s_menu_sel = (s_menu_sel + 1) % 8;
         else if (nav == NAV_B) exit_launcher(1, settings_ini, rom_cfg_path, rom_out, rom_cap);
-        else if (nav == NAV_START) try_play(settings_ini, rom_cfg_path, rom_out, rom_cap);
-        else if (nav == NAV_A) {
+        /* s154 (F-007): START activates the highlighted row like A, instead of
+         * always playing. Players press START to confirm; with START=play a
+         * highlighted LEVEL SELECT row booted straight to the title and the
+         * level handoff never fired. Row 0 is PLAY, so START on boot still plays. */
+        else if (nav == NAV_A || nav == NAV_START) {
             switch (s_menu_sel) {
             case 0: try_play(settings_ini, rom_cfg_path, rom_out, rom_cap); break;
             case 1: s_screen = SCR_ROM; list_dir(); break;

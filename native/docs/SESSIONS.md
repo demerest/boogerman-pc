@@ -160,6 +160,7 @@ RETRACTED/SUPERSEDED markers.
 - s152 (2026-12-01): M7c LEVEL SELECT — launcher over the 25 password-table resume points; engine title injection = guest password-match state; hybrid codegen drift found PRE-EXISTING.
 - s153 (2026-12-01): public v0.5.3 PUBLISHED — M7c level select assets; fresh no-dumps clone census EXACT Win+Linux.
 - s154 (2026-12-01): F-007 LEVEL SELECT fix — START confirms the launcher row; injection re-asserts mode/commit bits to win the START-at-title race; clean playable build standing rule (playable/).
+- s155 (2026-12-02): F-007 residual — main-menu START was hardcoded to PLAY (highlight LEVEL SELECT + START = normal boot); menu START now activates the row like A; supersedes s154 "fixed".
 
 ## Log
 
@@ -4526,4 +4527,37 @@ RETRACTED/SUPERSEDED markers.
     skip from it. Replay pad masks: I-line f[2..7], GPAD_START=0x80.
   * => Next: user re-test of LEVEL SELECT (playable/ folder); world-name labels;
     hybrid codegen drift bisect (Next Work 8); M7 d/e co-op; F-001 after M7.
+
+- **Session 155 (2026-12-02): F-007 residual root cause — main-menu START was
+  hardcoded to PLAY, so highlighting LEVEL SELECT and pressing START booted
+  straight to the title and the handoff never fired. Menu START now activates
+  the highlighted row like A. SUPERSEDES the s154 "F-007 fixed" claim (s154
+  fixed the SCR_LEVEL screen + injection race but missed the menu).**
+  * REPORT (user re-test of the s154 playable build): "Still the same behavior."
+    Logs left in playable/boogerman-engine-win64/logs. Replays show START mashing
+    at/around the title and NO injection; the s154 exe hash matches the fixed
+    build, and a controlled launcher→paced run (a opens LEVEL SELECT, a plays)
+    DOES inject + load (mode 1B @f2051). So the engine was correct; the user's
+    handoff never fired because they confirmed with START on the MAIN MENU.
+  * ROOT CAUSE: SCR_MENU handled NAV_START => try_play unconditionally (footer
+    "START PLAY"). A gamepad player highlights LEVEL SELECT and presses START to
+    confirm => normal play, env cleared, title boot. s154 only added START on
+    SCR_LEVEL, which the user never reached. Early-START-at-title (f1900) was
+    also tested: the guest ignores START before the title is interactive, so it
+    is NOT a race (s154 re-assert already covers START once interactive).
+  * FIX: SCR_MENU NAV_A || NAV_START activates the highlighted row (row 0 = PLAY,
+    so START on boot still plays); footer "A/ENTER/START SELECT"; PLAY-public.txt
+    gamepad navigation updated. Combined with s154 (SCR_LEVEL A/START plays),
+    the whole gamepad flow works with START alone.
+  * PROOF: launcher events 'down x6, start, start' => armed mode=1B (menu START
+    opens LEVEL SELECT, second START plays row0). New battery check
+    launcher-menu-start-opens-level (Win). Full launcher→paced injection
+    re-verified (armed+injected mode=1B, mode holds 1B).
+  * REGRESSION: engine Win **38/38 PASS** (42 total; the 4 FAILs are the
+    PRE-EXISTING hybrid codegen drift, Next Work 8, unchanged), Linux **31/31
+    ALL PASS**. OFF f13000 byte-identical 85BE2764…7978C Win=Linux (launcher-only
+    change, no guest writes); census 1194153/61816/81/11; route/WS/EU/cheats/
+    saves/HD all unchanged; launcher-menu-start-opens-level PASS.
+  * => Next: user re-test of LEVEL SELECT via START (playable/ refreshed);
+    world-name labels; hybrid drift bisect (Next Work 8); M7 d/e; F-001 after M7.
 

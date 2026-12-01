@@ -53,7 +53,9 @@ interpreter runs your own cartridge dump at runtime.
    retained. Off = pixel-identical.
 5. Steam Deck: add BoogermanEngine as a non-Steam game, or run
    gamescope -f -- ./BoogermanEngine. The launcher is fully gamepad
-   navigable (d-pad/left stick move, A select, B back, Start play).
+   navigable (d-pad/left stick move, A or Start select/confirm, B back).
+   On the menu Start opens the highlighted row (PLAY by default, so Start
+   on boot still plays); on LEVEL SELECT Start plays the highlighted stage.
 
 Reporting a problem
 -------------------

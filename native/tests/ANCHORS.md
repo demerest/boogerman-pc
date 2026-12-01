@@ -149,8 +149,10 @@ Checks (Win + Linux):
   byte-identity anchor above remains the off ⇒ untouched-guest guarantee.
 - Launcher (Win only): menu idx6 LEVEL SELECT, `a` opens, `a` plays row0 ⇒
   `[BOOGERMAN-LEVEL] armed mode=1B`; `a` opens then `start` confirms row0 ⇒
-  same armed line (s154). Menu is now 8 rows (QUIT moved 6→7); the
-  cheats-persist / SAVES-delete event scripts gained one extra `down`.
+  same armed line (s154); `start` on the menu opens the highlighted row and a
+  second `start` plays row0 ⇒ same armed line (s155: menu START activates the
+  row like A, it no longer always plays). Menu is now 8 rows (QUIT moved 6→7);
+  the cheats-persist / SAVES-delete event scripts gained one extra `down`.
 
 Password loads skip the level intro card, so rows are labelled by
 password-table stage index + mode word; human-readable world names are a

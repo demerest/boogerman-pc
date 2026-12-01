@@ -47,7 +47,7 @@ verifiable much sooner.
 
 ## Milestones
 
-State as of session 154 (2026-12-01). Per-session evidence lives in
+State as of session 155 (2026-12-02). Per-session evidence lives in
 SESSIONS.md (indexed); the ordered open plan lives in Next Work below.
 s149 restructure: session history split out of this file; harness rules
 consolidated in HARNESS.md; user reports tracked in FEEDBACK.md; regression
@@ -140,7 +140,11 @@ START-at-title press commit level 1 first — now START confirms and the
 injection re-asserts the mode/commit bits until the load countdown begins;
 engine Win 37/37 + Linux 31/31, off byte-identical; battery gains
 level-race.input + START-race / START-handoff checks; clean playable build
-standing rule: native/make-playable.ps1 → playable/ after each session).
+standing rule: native/make-playable.ps1 → playable/ after each session);
+s155 F-007 residual DONE (main-menu START was hardcoded to PLAY, so highlight
+LEVEL SELECT + START booted to the title and the handoff never fired; menu
+START now activates the highlighted row like A — supersedes the s154 "fixed"
+claim; battery gains launcher-menu-start-opens-level; playable/ refreshed).
 
 1. CLOSED s138: M6 stage 1 widescreen presentation — [widescreen] config
    in both profiles + engine adapter (M3 ram_layout refresh), launcher
@@ -222,7 +226,9 @@ standing rule: native/make-playable.ps1 → playable/ after each session).
       screen ignored START (only A played) so START-confirmers never fired the
       handoff, and the +300f delay let a START-at-title press commit level 1
       first; now START confirms and the injection re-asserts the mode/commit
-      bits until the load countdown begins. Engine Win+Linux battery-proven
+      bits until the load countdown begins. s155: main-menu START also activates
+      the highlighted row (was hardcoded to PLAY), so START alone reaches and
+      plays a stage. Engine Win+Linux battery-proven
       (level-verify.input + level-race.input, no pokes), off byte-identical.
       Password loads skip the level card => rows labelled stage index + mode
       word; human-readable world names are a follow-up.
