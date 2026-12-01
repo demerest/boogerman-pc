@@ -1,5 +1,11 @@
 # native/tools — local-only tooling (binaries not committed)
 
+**Harness guide: `../docs/HARNESS.md`** — run modes, env knobs, input-script
+format, pitfalls. Canonical regression: `regression-win.ps1` /
+`regression-linux.sh` (constants in `../tests/ANCHORS.md`). `sNNN-*` files
+are session history (evidence archive: `../docs/SESSIONS.md`) — extend the
+canonical battery instead of copying them forward.
+
 ## GenesisRecomp (static recompiler)
 
 Prebuilt Windows x64 recompiler used for codegen:

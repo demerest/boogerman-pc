@@ -1,0 +1,94 @@
+# Boogerman PC — agent instructions
+
+Native (static recompilation) + web (oracle) ports of the user's own Boogerman
+Mega Drive dumps. The user plays the builds, reports issues, and requests
+features; they do not review low-level code. **Correctness must be proven by
+the harness, not by inspection.**
+
+## Document map (read in this order on continuation)
+
+1. `native/docs/ROADMAP.md` — milestones + **Next Work** (the ordered plan).
+2. `native/docs/FEEDBACK.md` — open user reports (fix these before new features
+   unless the roadmap says otherwise).
+3. `native/docs/HARNESS.md` — build/run/measure rules + pitfalls. READ BEFORE
+   writing any test script.
+4. `native/tests/ANCHORS.md` — regression constants (never retune silently).
+5. `native/docs/SESSIONS.md` — numbered evidence log (grep, don't read whole).
+6. `native/docs/RAM_MAP.md` — guest addresses; current-truth table at top.
+
+## Hard rules (safety/legal — no exceptions)
+
+- **Never commit or publish ROMs** (`*.gen`), generated game C
+  (`native/generated/`), captures, save states, or feedback replays — all
+  copyrighted/derived. `.gitignore` covers them; never `git add -A` blindly.
+- **Public repo `demerest/boogerman-pc`**: engine-only code + docs.
+  ROM-derived hybrid binaries go ONLY to the private releases repo
+  (`demerest/boogerman-pc-releases`) as release assets, never as commits.
+- **Never push the submodule** `native/segagenesisrecomp` (mstan's repo).
+  Engine work is carried as `native/segagenesisrecomp.diff` +
+  `native/m68k-recomp-core-pea-rts.diff` against the PUBLIC base; gitlink
+  stays `9907e77f40` / core `6f705f2`. Apply: `native/apply-engine-patch.ps1`
+  (idempotent). Regenerate diffs after submodule edits; don't commit the
+  gitlink change.
+- Public-safe guarantee: with all enhancement options OFF, output must stay
+  **byte-identical** to the baseline (f13000 hash in ANCHORS.md). Every change
+  runs the regression battery before it is reported done.
+- Never commit credentials/tokens; prove exclusion, don't assume it.
+
+## Session protocol
+
+1. Start: read ROADMAP Next Work + FEEDBACK open items. Confirm the working
+   tree builds (`HARNESS.md` §1) before measuring.
+2. New user report → add a FEEDBACK.md entry (next free F-ID) BEFORE coding.
+3. Work in numbered sessions (next = highest in SESSIONS.md + 1). Append the
+   session entry to SESSIONS.md **in numeric order** with: what changed,
+   measured evidence (anchors/markers/hashes, Win AND Linux when engine code
+   changed), pitfalls found, tooling added, and `=> Next:`. Retract earlier
+   claims explicitly when disproven (RETRACTED/SUPERSEDED markers) — never
+   silently edit history.
+4. Update ROADMAP: Milestones state line, Next Work (closed items become
+   one-line history), and FEEDBACK statuses. Commit docs WITH the code change.
+5. Commit message style: `sNNN: <summary> — <evidence>`. Push
+   `demerest/boogerman-pc` after each completed step (user standing rule).
+6. Report honestly: a check that didn't run is "not run", not "pass".
+
+## Build & test quick reference
+
+```
+:: Windows (VS2022 BuildTools cmake; see HARNESS.md for the full path note)
+cmake -S native -B native/build -G "Visual Studio 17 2022" -A x64
+cmake --build native/build --config Release --parallel
+powershell -NoProfile -ExecutionPolicy Bypass -File native\tools\regression-win.ps1
+
+:: Linux/WSL
+cd native && ./build-linux.sh
+bash native/tools/regression-linux.sh
+```
+
+Play entry points: `native/BoogermanRecomp-US.bat` (hybrid),
+`BoogermanReplay-US.bat` (proven route auto-play), `BoogermanTrace-US.bat`
+(input recording + RAM taps). Engine build: `build/Release/BoogermanEngine.exe`
+(launcher; public-safe). Packaging: `package-public.ps1` /
+`package-public-linux.sh` (publishable), `package-release*.ps1/.sh` (private).
+
+## Machine facts
+
+- Windows, cmd.exe host shell, **PowerShell 5.1 only** (no pwsh) — see
+  HARNESS.md §10 for its encoding/quoting/operator traps.
+- **No Python/Node on the Windows host** (Store stubs only). WSL2 Ubuntu has
+  gcc + python3. Headless Chrome/Edge is the JS runtime for web-oracle work.
+- CMake ships with VS2022 BuildTools (not on PATH).
+- ROMs sit at repo root: `Boogerman (U) [!].gen`, `Boogerman (E) [!].gen`
+  (local-only; the `[!]` needs `-LiteralPath` in PowerShell).
+- `.qwen/tmp/` is session scratch (gitignored): clones, release assets,
+  captures. Never commit anything from it; clean up large intermediates.
+
+## Style
+
+- Follow existing conventions: ASCII-only PS scripts, env-gated inert-default
+  engine knobs, comments only for non-obvious WHY (session refs like `s148:`
+  are the house style in engine code).
+- Prefer extending the canonical battery over new `sNNN-*` scripts.
+- The user's play reports are ground truth for gameplay feel; headless
+  markers alone don't prove playability (s132: markers matched while EU
+  rendered black).

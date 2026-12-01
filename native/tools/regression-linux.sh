@@ -1,0 +1,139 @@
+#!/bin/bash
+# Canonical Linux regression battery (s149; promoted from s148-linux-test.sh).
+# Run in WSL: bash native/tools/regression-linux.sh
+# Docs: native/docs/HARNESS.md  Constants: native/tests/ANCHORS.md
+# Requires: native/build-linux/{BoogermanEngine,BoogermanRecomp_us,BoogermanRecomp_eu}
+#           (build-linux.sh), owned dumps at repo root, tools/replay-best.input.
+# Prints CHECK <name> : PASS/FAIL and a summary; exit 1 on any FAIL.
+# Root is derived from the script location (portable). Logs/captures on the
+# 9P mount are slow: keep capture-mode (turbo) and bounded OBJ-TL addr lists.
+R="$(cd "$(dirname "$0")/../.." && pwd)"
+E=$R/native/build-linux/BoogermanEngine
+U="$R/Boogerman (U) [!].gen"
+V="$R/Boogerman (E) [!].gen"
+CAP=$R/native/captures-us
+INP=$R/native/tools/replay-best.input
+INI=$R/native/build-linux/settings.ini
+SLOT=$R/native/build-linux/native_save_1.bin
+export SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy
+
+for p in "$E" "$U" "$V" "$INP"; do
+  [ -e "$p" ] || { echo "MISSING prerequisite: $p"; exit 1; }
+done
+
+# --- anchors (keep in sync with native/tests/ANCHORS.md) ---
+BASE_HASH=85be2764c27d4739171ce46a0036363f074d34dc4c8bc03b041aee5a3227978c
+CENSUS_ENG='insns=1194153 chunk_yields=61816 v0288=81 v0286=11'
+MARKERS="1820 2353 2829 2859 10409 10439 12707 12737"
+PASSN=0; FAILN=0; FAILED=""
+check() { # name, status — SHELL convention: 0 = pass (grep/test exit codes)
+  if [ "$2" = "0" ]; then echo "CHECK $1 : PASS"; PASSN=$((PASSN+1));
+  else echo "CHECK $1 : FAIL"; FAILN=$((FAILN+1)); FAILED="$FAILED $1"; fi
+}
+markers_ok() { # logfile
+  for f in $MARKERS; do grep -q "f=$f " "$1" || return 1; done; return 0
+}
+rm -f "$INI" "$SLOT"
+
+echo '== engine f100 OFF census =='
+GENESIS_CYCLE_STATS=1 "$E" "$U" --capture-out "$CAP/s149l0" --capture-to 99 --capture-every 99 > "$CAP/s149l0.log" 2>&1
+grep -E 'CYC-STATS' "$CAP/s149l0.log"
+grep -q "$CENSUS_ENG" "$CAP/s149l0.log"; check engine-census-off $?
+
+echo '== engine route OFF: markers + RUN_DONE + sha =='
+GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=244,284,1506 GENESIS_RUN_DONE=1 \
+  "$E" "$U" --input-script "$INP" --capture-out "$CAP/s149lr0" --capture-to 13000 --capture-every 13000 > "$CAP/s149lr0.log" 2>&1
+markers_ok "$CAP/s149lr0.log"; check engine-route-off-markers $?
+grep -q 'RUN_DONE frames=13001' "$CAP/s149lr0.log"; check engine-route-off-done $?
+H=$(sha256sum "$CAP/s149lr0/frame_000001.png" | cut -d' ' -f1)
+echo "hash=$H"
+[ "$H" = "$BASE_HASH" ]; check engine-off-byte-identical $?
+
+echo '== cheats seam inert off (no f0/f1 pin writes; guest first writes f2) =='
+GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=22E,23E,23C \
+  "$E" "$U" --input-script "$INP" --capture-out "$CAP/s149lci" --capture-to 3200 --capture-every 3200 > "$CAP/s149lci.log" 2>&1
+N=$(grep -c '^\[OBJ-TL\] f=[01] ' "$CAP/s149lci.log")
+echo "seam-writes-off=$N (expect 0)"
+[ "$N" = "0" ]; check cheats-off-inert $?
+
+echo '== cheats ON unconditional per-frame pins + survives =='
+printf '[cheats]\nlives = 1\nhealth = 1\nammo = 1\n' > "$INI"
+GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=22E,23E,23C GENESIS_RUN_DONE=1 \
+  "$E" "$U" --input-script "$INP" --capture-out "$CAP/s149lch" --capture-to 13000 --capture-every 13000 > "$CAP/s149lch.log" 2>&1
+grep 'a=FF023C v=000020' "$CAP/s149lch.log" | head -2
+N=$(grep -c 'a=FF023C v=000020' "$CAP/s149lch.log")
+echo "restore-writes-on=$N (expect ~13000)"
+[ "$N" -gt 1000 ]; check cheats-on-pins $?
+grep -q 'RUN_DONE frames=13001' "$CAP/s149lch.log"; check cheats-on-route-done $?
+rm -f "$INI"
+
+echo '== WS on census + receipt + route + dbg1 =='
+GENESIS_CYCLE_STATS=1 GENESIS_WIDESCREEN=1 "$E" "$U" --capture-out "$CAP/s149lc1" --capture-to 99 --capture-every 99 > "$CAP/s149lc1.log" 2>&1
+grep -E 'CYC-STATS|BOOGERMAN-VIDEO' "$CAP/s149lc1.log"
+grep -q "$CENSUS_ENG" "$CAP/s149lc1.log"; check engine-census-ws-on $?
+grep -q 'BOOGERMAN-VIDEO] ON (400px canvas' "$CAP/s149lc1.log"; check ws-400px-receipt $?
+GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=244,284,1506 GENESIS_RUN_DONE=1 GENESIS_WIDESCREEN=1 \
+  "$E" "$U" --input-script "$INP" --capture-out "$CAP/s149lr1" --capture-to 13000 --capture-every 13000 > "$CAP/s149lr1.log" 2>&1
+markers_ok "$CAP/s149lr1.log"; check engine-route-ws-markers $?
+grep -q 'RUN_DONE frames=13001' "$CAP/s149lr1.log"; check engine-route-ws-done $?
+GENESIS_BV_DEBUG=1 GENESIS_WIDESCREEN=1 "$E" "$U" --input-script "$INP" --capture-out "$CAP/s149lbv" --capture-to 13000 --capture-every 13000 > "$CAP/s149lbv.log" 2>&1
+grep 'om=0 cp=0 rp=0 sw=0' "$CAP/s149lbv.log" | head -2
+grep -q 'om=0 cp=0 rp=0 sw=0.*A=0/320.*B=0/320' "$CAP/s149lbv.log"; check ws-bv-selfcheck-0-320 $?
+
+echo '== EU f2024 WS on =='
+GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=286 GENESIS_WIDESCREEN=1 "$E" "$V" --capture-out "$CAP/s149le1" --capture-to 2024 --capture-every 2024 > "$CAP/s149le1.log" 2>&1
+grep 'f=2024' "$CAP/s149le1.log" | head -2
+grep -q 'f=2024 pc=005158' "$CAP/s149le1.log"; check eu-f2024-ws-pc005158 $?
+
+echo '== boot-state env load (runner hunk; TCP save needs python3 in WSL) =='
+# The cmd server starts ONLY if debug.ini exists next to the exe (--port
+# merely selects the port). Manage it explicitly; restore any prior file.
+DBG=$R/native/build-linux/debug.ini
+[ -e "$DBG" ] && cp "$DBG" "$DBG.s149bak"
+printf 'port=4400\n' > "$DBG"
+# capture-to 10000: gameplay mode 0010 starts ~f6033 (after the intro
+# cutscene); a 6000-frame run exits BEFORE gameplay and the save never lands.
+"$E" "$U" --port 4400 --input-script "$INP" --capture-out "$CAP/s149lsv" --capture-to 10000 --capture-every 10000 > "$CAP/s149lsv.log" 2>&1 &
+SV=$!
+python3 - <<'EOF' 2>/dev/null || echo 'tcp save helper failed (python3 missing or connect failed)'
+import socket, time, json, sys
+for _ in range(60):
+    time.sleep(0.3)
+    try:
+        s = socket.create_connection(('127.0.0.1', 4400), timeout=4)
+        f = s.makefile('rw')
+        for _ in range(200):
+            f.write('{"id":1,"cmd":"read_memory","addr":"FF0244","size":2}\n'); f.flush()
+            m = f.readline()
+            if '"hex":"0010"' in m:
+                f.write('{"id":2,"cmd":"save_state","path":"native_save_1.bin"}\n'); f.flush()
+                print('tcp:', f.readline().strip())
+                s.close(); sys.exit(0)
+            time.sleep(0.1)
+        s.close()
+    except OSError:
+        pass
+sys.exit(1)
+EOF
+wait $SV
+if [ -e "$DBG.s149bak" ]; then mv "$DBG.s149bak" "$DBG"; else rm -f "$DBG"; fi
+if [ -e "$SLOT" ]; then
+  check tcp-save-slot-created 0
+  GENESIS_BOOT_STATE="$SLOT" GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=244 \
+    "$E" "$U" --capture-out "$CAP/s149lld" --capture-to 200 --capture-every 200 > "$CAP/s149lld.log" 2>&1
+  grep -E 'boot state|OBJ-TL' "$CAP/s149lld.log" | head -4
+  # boot-state load resumes mid-level; proof = boot-state line + resumed
+  # frame counter (f>=6000), not a mode-word write (s149 Win finding).
+  grep -q 'boot state' "$CAP/s149lld.log" && grep -qE 'f=6[0-9]{3} ' "$CAP/s149lld.log"
+  check boot-state-load-gameplay $?
+  rm -f "$SLOT"
+else
+  check tcp-save-slot-created 1
+  check boot-state-load-gameplay 1
+fi
+
+echo '== regression summary =='
+echo "TOTAL $((PASSN+FAILN)) checks, $PASSN PASS, $FAILN FAIL"
+if [ "$FAILN" -gt 0 ]; then echo "FAILED:$FAILED"; exit 1; fi
+echo 'regression-linux: ALL PASS'
+exit 0

@@ -36,6 +36,13 @@ F7 = save-slot browser, F8 = rewind browser (arrows/Enter, Esc cancels).
 F11 / Alt+Enter = fullscreen. Esc = quit.
 Saves and settings.ini live next to the exe.
 
+Reporting a problem: quit normally, then zip logs\Boogerman-feedback.replay
+plus its .sav / .config.ini / .mods.txt sidecars (next to the exe) and send
+them with a note of what happened, where, and roughly when. The last three
+sessions are kept (.previous-1 / .previous-2). Or run BoogermanTrace-US.bat
+from the source tree and send build\play-input.log + build\play-err.log.
+Nothing is uploaded automatically; keep your ROM out of report zips.
+
 License: framework + adapter PolyForm Noncommercial 1.0.0. The ROM and the
 compiled game code inside these exes are Interplay property - this zip is
 for your personal use; do not redistribute it or upload it anywhere.

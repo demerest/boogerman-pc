@@ -8,10 +8,18 @@ scheduler, SDL2). **No emulator core in the hot path.**
 
 The web port in `../web/` is kept as a reference oracle for validation.
 
-## Status: playable native port (US/EU boot + validated sewers route); M5 platforms in progress
+## Status
 
-Current state and session log: `docs/ROADMAP.md` (M3 RAM map closed s126,
-audio fidelity closed s124/s125). The M2 measurements below are historical.
+Playable native port: US/EU boot + validated 13001-frame route; M6
+enhancements complete (widescreen / high refresh / HD redraw — all opt-in,
+OFF = pixel-identical); M7 launcher extensions in progress (saves + cheats
+done s148). Public engine-only release v0.5.0.
+
+Docs: `docs/ROADMAP.md` (current plan, Next Work), `docs/SESSIONS.md`
+(numbered evidence log), `docs/HARNESS.md` (build/run/measure rules),
+`docs/FEEDBACK.md` (user reports), `docs/RAM_MAP.md` (guest addresses),
+`tests/ANCHORS.md` (regression constants). The first-pass measurements
+below are historical (s1).
 
 Measured on our dump (`Boogerman (E) [!].gen`, SHA-1
 `4fd33eeaf1e804d005793a6e1185122fd7e9a751`, header checksum `DFAE` verified):
@@ -26,35 +34,31 @@ Measured on our dump (`Boogerman (E) [!].gen`, SHA-1
 - Only **5 unsupported-instruction events**, all from one odd-address
   auto-discovery artifact (`$010001`, now blacklisted)
 - **Zero manual reverse-engineering was needed for this pass**
-- **Native build + boot:** `build/Release/BoogermanRecomp.exe` runs headless
-  and renders the authentic PAL boot screen (`captures/frame_000000.png`);
-  a 7200-frame session logged **0 dispatch misses / 0 interpreter-floor
-  entries**. The guest then dies in an exception loop at PC=0: the boot
-  register-save area (`$FF16F8`, A6 pointer) is never established, the movem
-  restore at `$294` loads zeros, and a write through `(A1=0)` bus-errors.
-  Divergence window: `$244-$294` (decoder/movem semantics suspect; the
-  interpreter shares the decoder and crashes identically). Engine fixes so
-  far (bus-ack latency, boot trace, rewind-size guards) are saved in
-  `patches/segagenesisrecomp/`. Evidence + next experiments:
-  `docs/ROADMAP.md` (M2 blocker), `docs/RAM_MAP.md`.
+- **Native build + boot (historical — resolved s16/s31/s123):** first
+  headless runs rendered the authentic PAL boot screen with **0 dispatch
+  misses / 0 interpreter-floor entries**; the boot exception-loop blocker
+  was eventually resolved guest-driven by the mature scheduler
+  (BOOT_ASSIST retired s123). Evidence: `docs/SESSIONS.md` (M2 boot log),
+  `docs/RAM_MAP.md`.
 
 ## Layout
 
 ```
 native/
-├── game.toml               game config (ram_layout placeholders pending RE)
-├── .recomp.json            recomp.fyi project metadata (status: exploring)
-├── generated/              emitted C (regenerate; never hand-edit)
-├── segagenesisrecomp/      framework clone w/ submodules (pinned; see below)
+├── profiles/{us,eu}/       game.toml + spec.c per region (RE-complete)
+├── engine/                 Boogerman adapter: video/launcher/cheats + PLAY-public.txt
+├── generated/              emitted hybrid C (regenerate; never hand-edit; gitignored)
+├── segagenesisrecomp/      framework submodule (pinned at public base; see below)
 ├── reference-top-gear-2/   shipped per-game recomp used as build-layout reference
-├── tools/recompiler/       prebuilt GenesisRecomp v0.1.3 (SHA256-verified)
-└── docs/ROADMAP.md         feasibility findings + milestones
+├── tools/                  harness: regression batteries, probes, diffs, recompiler/
+├── tests/                  ANCHORS.md (regression constants) + boot-route.txt
+├── docs/                   ROADMAP / SESSIONS / HARNESS / FEEDBACK / RAM_MAP
+└── .recomp.json            recomp.fyi project metadata
 ```
 
-Framework pin: clone of `mstan/segagenesisrecomp` @ HEAD on 2026-11-24
-(submodules: m68k-recomp-core `6f705f2`, rbengine `b29bdde`, recomp-net
-`2103d5e`, z80-recomp-core `4dfc5fc`, s1disasm `d343882`). Record the exact
-commit before shipping; convert to a submodule pin like the reference repo.
+Framework pin: submodule `mstan/segagenesisrecomp` gitlink at the PUBLIC
+upstream base `9907e77f40` (m68k-recomp-core `6f705f2`); per-game engine
+work travels as diffs (next section), never as submodule commits.
 
 ## Engine patches (per-game work, kept in THIS repo)
 
@@ -74,20 +78,21 @@ upstream `mstan/segagenesisrecomp` repo** — only this repo is published.
 
 ```
 native\tools\recompiler\GenesisRecomp.exe "..\Boogerman (E) [!].gen" ^
-  --game game.toml --output-dir generated
+  --game profiles\eu\game.toml --output-dir generated
 ```
 
-(Or build the recompiler from `segagenesisrecomp/recompiler` with CMake once
-the C++ toolchain is installed — see ROADMAP M2.)
+(Or build the recompiler from `segagenesisrecomp/recompiler` with CMake.
+The CMake build regenerates the profiles' C automatically via
+`GENESIS_RECOMPILER_EXE`; manual regeneration is rarely needed.)
 
-## Next milestone (M2) — in progress
+## Build & run (Windows)
 
-Build the runner: VS2022 Build Tools installed (C++ workload; Windows SDK
-being added via `--includeRecommended` modify install), SDL2 2.28.5 VC devel
-in `external/SDL2-2.28.5/`, minimal `game/boogerman_spec.c` adapter +
-`CMakeLists.txt` modeled on `reference-top-gear-2/`. RE findings for the
-adapter (vectors, VBlank counter `$FF0288`, routine index `$FF0516`, stack
-`$FF0200`, ROM CRC32 `DBC4340C`) are in `docs/RAM_MAP.md`.
+VS2022 Build Tools (C++ workload + Windows SDK); SDL2 2.28.5 VC devel is
+vendored by the framework. Targets: `BoogermanEngine` (public-safe
+interpreter + launcher, no ROM needed at build time) and
+`BoogermanRecomp_us/_eu` (hybrid recomp profiles, auto-enabled when both
+owned dumps sit at the repo root). Run modes, env knobs, and pitfalls:
+`docs/HARNESS.md`.
 
 Configure + build:
 
@@ -97,15 +102,15 @@ cmake -S native -B native/build -G "Visual Studio 17 2022" -A x64 ^
 cmake --build native/build --config Release --parallel
 ```
 
-Then headless capture and compare boot frames against the web port:
+Regression battery (parity anchors, ~5-10 min; constants in `tests/ANCHORS.md`):
 
 ```
-native\build\Release\BoogermanRecomp.exe "..\Boogerman (E) [!].gen" ^
-  --input-script native\tests\boot-route.txt --capture-out native\captures ^
-  --capture-from 500 --capture-to 2400 --capture-every 100 --exit-at-frame 2500
+powershell -NoProfile -ExecutionPolicy Bypass -File native\tools\regression-win.ps1
 ```
 
-Details and the full milestone plan: `docs/ROADMAP.md`.
+Play: `BoogermanRecomp-US.bat` (hybrid), `BoogermanReplay-US.bat` (proven
+route auto-play), or `build\Release\BoogermanEngine.exe` (launcher).
+Current plan: `docs/ROADMAP.md`.
 
 ## Linux / Steam Deck build (s127)
 
@@ -170,9 +175,11 @@ binaries embed ROM-derived compiled game code, so public redistribution is
 off the table (the bloodborne_pc precedent distributes an engine that loads
 the dump at runtime; ours bakes the translated code in). Assets can be
 re-uploaded to a public repo later if the decision changes; prior public
-exposure cannot be undone. A public-safe "engine-only" variant (runtime
-interpreter build, dump required at play time) is the possible future path
-to public releases.
+exposure cannot be undone. Since s137 the public-safe **engine-only** build
+(`BoogermanEngine`, runtime interpreter + launcher, dump required at play
+time) IS published: public repo releases v0.2.0 (s137), v0.3.0 (s143),
+v0.4.0 (s146), v0.5.0 (s148). Package it with `package-public.ps1` /
+`package-public-linux.sh` (forbidden-artifact gate enforced).
 
 s132: user Deck test found US perfect but EU black-screened (audio only).
 Root cause: the s51 EU V-int service-stub discovery seeds were 8 bytes early,

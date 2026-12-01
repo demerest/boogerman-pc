@@ -49,5 +49,20 @@ interpreter runs your own cartridge dump at runtime.
    gamescope -f -- ./BoogermanEngine. The launcher is fully gamepad
    navigable (d-pad/left stick move, A select, B back, Start play).
 
+Reporting a problem
+-------------------
+The game automatically records your play session. After something looks or
+sounds wrong: quit normally (Esc or launcher QUIT), then zip these four files
+from the logs folder next to the executable and send them with a note of
+what happened, where, and roughly when:
+  logs/Boogerman-feedback.replay
+  logs/Boogerman-feedback.replay.sav
+  logs/Boogerman-feedback.replay.config.ini
+  logs/Boogerman-feedback.replay.mods.txt
+The last three sessions are kept (.previous-1 / .previous-2); send the set
+from the session where it happened. A save slot made just before the problem
+(native_save_N.bin) and a screenshot help too. Nothing is uploaded
+automatically. Keep your ROM out of report zips.
+
 License: framework + adapter PolyForm Noncommercial 1.0.0. Your dump stays
 your property - never redistribute it or upload it anywhere.

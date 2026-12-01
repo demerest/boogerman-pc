@@ -1,0 +1,281 @@
+﻿# Canonical Windows regression battery (s149; promoted from s148-win-test.ps1).
+# Docs: native/docs/HARNESS.md  Constants: native/tests/ANCHORS.md
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File native\tools\regression-win.ps1
+# Requires: build\Release\{BoogermanEngine,BoogermanRecomp_us,BoogermanRecomp_eu}.exe,
+#           owned dumps at repo root, native\tools\replay-best.input.
+# Runs ~5-10 min (turbo capture runs + paced launcher runs + one GL run).
+# Prints CHECK <name> : PASS/FAIL lines and a final summary; exit 1 on any FAIL.
+# ASCII-only (PS 5.1 safe). Root is derived from the script location (portable).
+$ErrorActionPreference = 'Continue'
+$nat  = Split-Path $PSScriptRoot -Parent
+$root = Split-Path $nat -Parent
+$env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_RENDER_DRIVER = 'software'; $env:SDL_AUDIODRIVER = 'dummy'
+$E   = "$nat\build\Release\BoogermanEngine.exe"
+$HU  = "$nat\build\Release\BoogermanRecomp_us.exe"
+$HE  = "$nat\build\Release\BoogermanRecomp_eu.exe"
+$U   = "$root\Boogerman (U) [!].gen"
+$V   = "$root\Boogerman (E) [!].gen"
+$cap = "$nat\captures-us"
+$ini = "$nat\build\Release\settings.ini"
+$inp = "$nat\tools\replay-best.input"
+$slot = "$nat\build\Release\native_save_1.bin"
+
+foreach ($p in @($E, $HU, $HE, $U, $V, $inp)) {
+    # -LiteralPath: ROM names contain [!] which Test-Path treats as a wildcard class
+    if (-not (Test-Path -LiteralPath $p)) { "MISSING prerequisite: $p"; exit 1 }
+}
+
+# --- anchors (keep in sync with native/tests/ANCHORS.md) ---
+$BASE_HASH  = '85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C'
+$CENSUS_ENG = 'insns=1194153 chunk_yields=61816 v0288=81 v0286=11'
+$CENSUS_HYB = 'insns=1194159 chunk_yields=61816 v0288=81 v0286=11'
+$MARKERS    = @(1820, 2353, 2829, 2859, 10409, 10439, 12707, 12737)
+
+$checks = New-Object System.Collections.ArrayList
+function Check([string]$name, [bool]$ok) {
+    if ($ok) { "CHECK $name : PASS" } else { "CHECK $name : FAIL" }
+    [void]$checks.Add([pscustomobject]@{ Name = $name; Ok = $ok })
+}
+function ClearGenesisEnv { Remove-Item Env:GENESIS_* -ErrorAction SilentlyContinue }
+function CensusOk([string]$log, [string]$expect) {
+    $l = Select-String -Path $log -Pattern 'CYC-STATS' | Select-Object -First 1
+    if (-not $l) { return $false }
+    return ($l.Line.Contains($expect))
+}
+function MarkersOk([string]$log) {
+    $found = @{}
+    Select-String -Path $log -Pattern 'f=(\d+) ' | ForEach-Object {
+        $f = [int]$_.Matches[0].Groups[1].Value
+        if ($MARKERS -contains $f) { $found[$f] = $true }
+    }
+    return ($found.Count -eq $MARKERS.Count)
+}
+function DoneOk([string]$log) {
+    return [bool](Select-String -Path $log -Pattern 'RUN_DONE frames=13001')
+}
+function Show([string]$log, [string]$pat, [int]$n = 4) {
+    Select-String -Path $log -Pattern $pat | Select-Object -First $n | ForEach-Object { $_.Line }
+}
+function RunBounded([string]$exe, [string]$argstr, [string]$log, [int]$ms) {
+    if ($argstr) {
+        $p = Start-Process -FilePath $exe -ArgumentList $argstr -PassThru -NoNewWindow -RedirectStandardError $log -RedirectStandardOutput "$log.out"
+    } else {
+        $p = Start-Process -FilePath $exe -PassThru -NoNewWindow -RedirectStandardError $log -RedirectStandardOutput "$log.out"
+    }
+    if (-not $p.WaitForExit($ms)) { $p.Kill() }
+}
+
+Remove-Item $ini -ErrorAction SilentlyContinue
+Remove-Item $slot -ErrorAction SilentlyContinue
+Remove-Item "$slot.thumb" -ErrorAction SilentlyContinue
+
+echo '== engine f100 fresh OFF: census =='
+$env:GENESIS_CYCLE_STATS = '1'
+& $E $U --capture-out "$cap\s149c0" --capture-to 99 --capture-every 99 > "$cap\s149c0.log" 2>&1
+Show "$cap\s149c0.log" 'CYC-STATS'
+Check 'engine-census-off' (CensusOk "$cap\s149c0.log" $CENSUS_ENG)
+ClearGenesisEnv
+
+echo '== engine route OFF full: markers + RUN_DONE + f13000 hash =='
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '244,284,1506'
+$env:GENESIS_RUN_DONE = '1'
+& $E $U --input-script $inp --capture-out "$cap\s149r0" --capture-to 13000 --capture-every 13000 > "$cap\s149r0.log" 2>&1
+Show "$cap\s149r0.log" 'f=(1820|2353|2829|2859|10409|10439|12707|12737) ' 8
+Show "$cap\s149r0.log" 'RUN_DONE'
+$h0 = (Get-FileHash "$cap\s149r0\frame_000001.png").Hash
+"hash=$h0"
+Check 'engine-route-off-markers' (MarkersOk "$cap\s149r0.log")
+Check 'engine-route-off-done' (DoneOk "$cap\s149r0.log")
+Check 'engine-off-byte-identical' ($h0 -eq $BASE_HASH)
+ClearGenesisEnv
+
+echo '== engine OFF cheats seam inert: no f0/f1 pin writes (guest first writes f2) =='
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '22E,23E,23C'
+& $E $U --input-script $inp --capture-out "$cap\s149ci" --capture-to 3200 --capture-every 3200 > "$cap\s149ci.log" 2>&1
+$n = (Select-String -Path "$cap\s149ci.log" -Pattern '^\[OBJ-TL\] f=[01] ').Count
+"seam-writes-off=$n (expect 0)"
+Check 'cheats-off-inert' ($n -eq 0)
+ClearGenesisEnv
+
+echo '== engine cheats ON: unconditional per-frame pins + route survives to 13000 =='
+Set-Content -Path $ini -Value "[cheats]`nlives = 1`nhealth = 1`nammo = 1`n" -Encoding ASCII
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '22E,23E,23C'
+$env:GENESIS_RUN_DONE = '1'
+& $E $U --input-script $inp --capture-out "$cap\s149ch" --capture-to 13000 --capture-every 13000 > "$cap\s149ch.log" 2>&1
+Show "$cap\s149ch.log" 'a=FF023C v=000020' 2
+$non = (Select-String -Path "$cap\s149ch.log" -Pattern 'a=FF023C v=000020').Count
+"restore-writes-on=$non (expect ~13000)"
+Show "$cap\s149ch.log" 'RUN_DONE'
+Check 'cheats-on-pins' ($non -gt 1000)
+Check 'cheats-on-route-done' (DoneOk "$cap\s149ch.log")
+Remove-Item $ini -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
+echo '== engine f100 WS on: 400px receipt + census =='
+$env:GENESIS_WIDESCREEN = '1'
+$env:GENESIS_CYCLE_STATS = '1'
+& $E $U --capture-out "$cap\s149c1" --capture-to 99 --capture-every 99 > "$cap\s149c1.log" 2>&1
+Show "$cap\s149c1.log" 'CYC-STATS|BOOGERMAN-VIDEO'
+Check 'engine-census-ws-on' (CensusOk "$cap\s149c1.log" $CENSUS_ENG)
+Check 'ws-400px-receipt' ([bool](Select-String -Path "$cap\s149c1.log" -Pattern 'BOOGERMAN-VIDEO\] ON \(400px canvas'))
+ClearGenesisEnv
+
+echo '== engine route WS on: markers + RUN_DONE =='
+$env:GENESIS_WIDESCREEN = '1'
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '244,284,1506'
+$env:GENESIS_RUN_DONE = '1'
+& $E $U --input-script $inp --capture-out "$cap\s149r1" --capture-to 13000 --capture-every 13000 > "$cap\s149r1.log" 2>&1
+Show "$cap\s149r1.log" 'RUN_DONE'
+Check 'engine-route-ws-markers' (MarkersOk "$cap\s149r1.log")
+Check 'engine-route-ws-done' (DoneOk "$cap\s149r1.log")
+ClearGenesisEnv
+
+echo '== engine WS on dbg1: center self-check 0/320 both planes =='
+$env:GENESIS_WIDESCREEN = '1'
+$env:GENESIS_BV_DEBUG = '1'
+& $E $U --input-script $inp --capture-out "$cap\s149bv" --capture-to 13000 --capture-every 13000 > "$cap\s149bv.log" 2>&1
+Show "$cap\s149bv.log" 'om=0 cp=0 rp=0 sw=0' 2
+$bv = Select-String -Path "$cap\s149bv.log" -Pattern 'om=0 cp=0 rp=0 sw=0.*A=0/320.*B=0/320' | Select-Object -First 1
+Check 'ws-bv-selfcheck-0-320' ([bool]$bv)
+ClearGenesisEnv
+
+echo '== F-001 evidence: WS sewers end-of-map (f12600-13000) + dbg3 (echo only) =='
+$env:GENESIS_WIDESCREEN = '1'
+$env:GENESIS_BV_DEBUG = '3'
+& $E $U --input-script $inp --capture-out "$cap\s149ws" --capture-from 12600 --capture-to 13000 --capture-every 100 > "$cap\s149ws.log" 2>&1
+Select-String -Path "$cap\s149ws.log" -Pattern '\[BV-DBG3\]' -CaseSensitive | Select-Object -Last 4 | ForEach-Object { $_.Line }
+ClearGenesisEnv
+
+echo '== engine EU f2024 WS on =='
+$env:GENESIS_WIDESCREEN = '1'
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '286'
+& $E $V --capture-out "$cap\s149e1" --capture-to 2024 --capture-every 2024 > "$cap\s149e1.log" 2>&1
+Show "$cap\s149e1.log" 'f=2024' 2
+Check 'eu-f2024-ws-pc005158' ([bool](Select-String -Path "$cap\s149e1.log" -Pattern 'f=2024 pc=005158'))
+ClearGenesisEnv
+
+echo '== saves: TCP save_state at gameplay (persistent connection, port 4400) =='
+# The cmd server starts ONLY if debug.ini exists next to the exe (--port
+# merely selects the port). Manage it explicitly; restore any prior file.
+$dbgini = "$nat\build\Release\debug.ini"
+$dbgExisted = Test-Path $dbgini
+$dbgOld = $null
+if ($dbgExisted) { $dbgOld = Get-Content $dbgini -Raw }
+Set-Content -Path $dbgini -Value "port=4400`n" -Encoding ASCII
+# capture-to 10000: gameplay mode 0010 starts ~f6033 (after the intro
+# cutscene); a 6000-frame run exits BEFORE gameplay and the save never lands.
+$a = '"'+$U+'" --port 4400 --input-script "'+$inp+'" --capture-out "'+$cap+'\s149sv" --capture-to 10000 --capture-every 10000'
+$p = Start-Process -FilePath $E -ArgumentList $a -PassThru -NoNewWindow -RedirectStandardError "$cap\s149sv.log" -RedirectStandardOutput "$cap\s149sv.out"
+$ok = $false
+for ($i = 0; $i -lt 60 -and -not $ok; $i++) {
+    Start-Sleep -Milliseconds 300
+    if ($p.HasExited) { break }
+    try {
+        $c = New-Object System.Net.Sockets.TcpClient('127.0.0.1', 4400)
+        $s = $c.GetStream(); $s.ReadTimeout = 4000; $s.WriteTimeout = 4000
+        $w = New-Object System.IO.StreamWriter($s); $r = New-Object System.IO.StreamReader($s); $w.AutoFlush = $true
+        for ($k = 0; $k -lt 200; $k++) {
+            $w.WriteLine('{"id":1,"cmd":"read_memory","addr":"FF0244","size":2}')
+            $m = $r.ReadLine()
+            if ($m -match '"hex":"0010"') {
+                $w.WriteLine('{"id":2,"cmd":"save_state","path":"native_save_1.bin"}')
+                $r.ReadLine() | ForEach-Object { "tcp: $_" }
+                $ok = $true; break
+            }
+            Start-Sleep -Milliseconds 100
+        }
+        $c.Close()
+    } catch { }
+}
+if (-not $p.HasExited) { $p.WaitForExit(30000) | Out-Null }
+if (-not $p.HasExited) { $p.Kill() }
+if ($dbgExisted) { Set-Content -Path $dbgini -Value $dbgOld -Encoding ASCII -NoNewline } else { Remove-Item $dbgini -ErrorAction SilentlyContinue }
+Check 'tcp-save-slot-created' (Test-Path $slot)
+
+echo '== launcher SAVES UI shot + CHEATS toggle persist (no capture flags!) =='
+$env:GENESIS_LAUNCHER_TEST_ROM = $U
+$env:GENESIS_LAUNCHER_SHOT = "$cap\s149ui"
+# menu idx4 SAVES; back; idx5 CHEATS; toggle lives; back; idx6 QUIT (persist)
+$env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,a,b,down,a,a,b,down,a'
+RunBounded $E '' "$cap\s149ui.log" 30000
+$persist = Select-String -Path $ini -Pattern 'lives = 1' -ErrorAction SilentlyContinue
+Check 'launcher-cheats-persist' ([bool]$persist)
+Remove-Item Env:GENESIS_LAUNCHER_SHOT
+Remove-Item $ini -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
+echo '== launcher SAVES load+play: boot-state handoff (paced; capture flags skip launcher) =='
+$env:GENESIS_LAUNCHER_TEST_ROM = $U
+$env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,a,a'
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '244'
+RunBounded $E '' "$cap\s149ld.log" 15000
+Show "$cap\s149ld.log" 'boot state|LOAD\] loaded' 3
+# A resumed mid-level state does NOT rewrite the mode word; proof of the
+# handoff = boot-state lines + sustained paced execution (POLL-DIAG >= 600f).
+$bs = [bool](Select-String -Path "$cap\s149ld.log" -Pattern '\[launcher\] boot state')
+$run = [bool](Select-String -Path "$cap\s149ld.log" -Pattern 'POLL-DIAG\] frame=[6-9]\d\d')
+Check 'launcher-load-play-gameplay' ($bs -and $run)
+ClearGenesisEnv
+
+echo '== launcher SAVES delete (x twice) removes slot =='
+$slotBefore = Test-Path $slot
+$env:GENESIS_LAUNCHER_TEST_ROM = $U
+$env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,a,x,x,b,down,down,a'
+RunBounded $E '' "$cap\s149dl.log" 30000
+Check 'launcher-delete-slot' ($slotBefore -and -not (Test-Path $slot))
+Remove-Item $ini -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
+echo '== engine GL HD=2 mid-level: VERIFY 0 mismatches =='
+Remove-Item Env:SDL_VIDEODRIVER -ErrorAction SilentlyContinue
+Remove-Item Env:SDL_RENDER_DRIVER -ErrorAction SilentlyContinue
+Set-Content -Path $ini -Value "[video]`ninternal_scale = 2`n" -Encoding ASCII
+$env:GENESIS_HD_VERIFY_AT = '10000'; $env:GENESIS_HD_CAPTURE = "$cap\s149hd2.png"
+& $E $U --capture-out "$cap\s149g2" --capture-to 10000 --capture-every 10000 > "$cap\s149g2.log" 2>&1
+Show "$cap\s149g2.log" 'HD_GPU|HD_VERIFY' 4
+Check 'hd2-verify-0-mismatches' ([bool](Select-String -Path "$cap\s149g2.log" -Pattern 'mismatches=0'))
+Remove-Item $ini -ErrorAction SilentlyContinue
+$env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_RENDER_DRIVER = 'software'
+ClearGenesisEnv
+
+echo '== hybrid US f100 OFF + WS on census (bat env, lockstep=boot) =='
+$env:GENESIS_Z80_NO_BUS_HALT = '1'
+$env:GENESIS_WATCHDOG_INSN = '400000000'
+$env:GENESIS_WATCHDOG_BUS = '100000000'
+$env:GENESIS_Z80_FULL_SYNC = '1'
+$env:GENESIS_LOCKSTEP = 'boot'
+$env:GENESIS_CYCLE_STATS = '1'
+& $HU $U --capture-out "$cap\s149h0" --capture-to 99 --capture-every 99 > "$cap\s149h0.log" 2>&1
+Show "$cap\s149h0.log" 'CYC-STATS'
+Check 'hybrid-us-census-off' (CensusOk "$cap\s149h0.log" $CENSUS_HYB)
+$env:GENESIS_WIDESCREEN = '1'
+& $HU $U --capture-out "$cap\s149h1" --capture-to 99 --capture-every 99 > "$cap\s149h1.log" 2>&1
+Show "$cap\s149h1.log" 'CYC-STATS|BOOGERMAN-VIDEO'
+Check 'hybrid-us-census-ws-on' (CensusOk "$cap\s149h1.log" $CENSUS_HYB)
+ClearGenesisEnv
+
+echo '== hybrid EU f2024 OFF + WS on (lockstep=1) =='
+$env:GENESIS_Z80_NO_BUS_HALT = '1'
+$env:GENESIS_WATCHDOG_INSN = '400000000'
+$env:GENESIS_WATCHDOG_BUS = '100000000'
+$env:GENESIS_Z80_FULL_SYNC = '1'
+$env:GENESIS_LOCKSTEP = '1'
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '286'
+& $HE $V --capture-out "$cap\s149h2" --capture-to 2024 --capture-every 2024 > "$cap\s149h2.log" 2>&1
+Show "$cap\s149h2.log" 'f=2024' 2
+Check 'hybrid-eu-f2024-off' ([bool](Select-String -Path "$cap\s149h2.log" -Pattern 'f=2024 pc=005158'))
+$env:GENESIS_WIDESCREEN = '1'
+& $HE $V --capture-out "$cap\s149h3" --capture-to 2024 --capture-every 2024 > "$cap\s149h3.log" 2>&1
+Show "$cap\s149h3.log" 'f=2024' 2
+Check 'hybrid-eu-f2024-ws-on' ([bool](Select-String -Path "$cap\s149h3.log" -Pattern 'f=2024 pc=005158'))
+ClearGenesisEnv
+
+echo '== regression summary =='
+$fail = @($checks | Where-Object { -not $_.Ok })
+"TOTAL $($checks.Count) checks, $($checks.Count - $fail.Count) PASS, $($fail.Count) FAIL"
+if ($fail.Count -gt 0) {
+    $fail | ForEach-Object { "FAILED: $($_.Name)" }
+    exit 1
+}
+echo 'regression-win: ALL PASS'
+exit 0

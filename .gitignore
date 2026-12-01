@@ -35,6 +35,10 @@ native/reference-top-gear-2/
 tokens.json
 auth-config.json
 
+# --- Agent session scratch (clones, release assets, captures; may contain
+# --- ROM-derived binaries and copyrighted game state - never commit) ---
+.qwen/
+
 # --- OS / editor noise ---
 Thumbs.db
 Desktop.ini

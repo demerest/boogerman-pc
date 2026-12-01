@@ -1,0 +1,77 @@
+# User feedback ledger — Boogerman native port
+
+Durable record of play-test reports between AI coding sessions. The user
+plays the shipped builds and reports symptoms; agents own diagnosis and fix.
+**Every report gets a stable F-ID here before coding starts**, and every
+session that touches a report updates its status and links the session entry
+in `SESSIONS.md`. ROADMAP Next Work references F-IDs instead of re-describing
+symptoms.
+
+## How to report (user)
+
+1. Reproduce the problem, note **what happened, where (level/screen), and
+   roughly when** (how long after start / after which action).
+2. **Quit normally** (Esc / launcher QUIT — abrupt kills can lose the last
+   ~100 ms of the recording).
+3. Zip the four files next to the exe (Windows: beside `BoogermanEngine.exe`;
+   Linux/Deck: in the game folder):
+   - `logs/Boogerman-feedback.replay`
+   - `logs/Boogerman-feedback.replay.sav`
+   - `logs/Boogerman-feedback.replay.config.ini`
+   - `logs/Boogerman-feedback.replay.mods.txt`
+   The recorder keeps the current + 2 previous sessions (`.previous-1/2`);
+   send the set matching the session where it happened. If the problem was in
+   an earlier session, say so.
+4. Optional extras that help: a save slot (`native_save_N.bin`) saved right
+   before the problem, a screenshot/photo, and whether options like
+   WIDESCREEN / HIGH REFRESH / HD REDRAW / CHEATS were ON.
+5. Hybrid-bat players can instead run `BoogermanTrace-US.bat` and send
+   `build/play-input.log` + `build/play-err.log` (the input log is itself a
+   replayable route).
+
+Nothing is uploaded automatically; reports stay local until you share them.
+Keep ROMs out of report zips.
+
+## How agents handle a report
+
+1. Add an entry below with the next free F-ID, date, build/version, region,
+   platform, and the user's symptom words. Status `new`.
+2. Reproduce headless if possible (feedback replay via
+   `segagenesisrecomp/tools/replay_diagnostic.py` — needs Python, available in
+   WSL; or the `.input` route path). Mark `confirmed` with the repro, or
+   `needs-info` with the exact question for the user.
+3. Fix + regression battery + user re-test where the symptom is subjective
+   (feel/audio/visual). Mark `fixed sNNN (vX.Y.Z)` only after the proof;
+   `deferred` needs a reason and a roadmap slot.
+4. Update ROADMAP Next Work + the session entry; commit together.
+
+## Open
+
+### F-001 — Widescreen: flicker/shake at the far end of level maps
+- **Reported:** 2026-12-01 (s148), v0.5.0, US, PC. WIDESCREEN ON; near the
+  far end of a level (sewers) the picture flickers/shakes; per user the
+  sewers are unfinishable with WS on. Mid-level/backtrack unaffected.
+- **Status:** confirmed (s148) — DEFERRED by user decision until M7 complete
+  (ROADMAP Next Work item 6).
+- **Mechanism (s148 diagnosis):** `boogerman_video.c` `at_right` / 3-probe
+  `switched` vote have no hysteresis; during exit preload the map RAM
+  re-decompresses progressively, `switched` flips frame-to-frame, margins
+  alternate edge-repeat vs foreign-map synthesis. Candidate fix: latch
+  `switched` until level commit + `at_right` hysteresis.
+- **Evidence:** `captures-us/s148ws` (f12600–13000) + BV-DBG3 tails; refreshed
+  each battery run as `captures-us/s149ws` (echo-only section).
+- **Workaround:** WIDESCREEN OFF (authentic 4:3, pixel-identical). Documented
+  in PLAY.txt.
+
+## Fixed / closed (one-line history)
+
+- **F-002** EU black screen on Deck + PC (audio only) — reported s132
+  (v0.1.0); root cause s51 V-int stub seeds 8 bytes early; fixed s132,
+  shipped v0.1.2. User-verified s133.
+- **F-003** EU audio periodically interrupted (PC + Deck) — reported s132/
+  s133; root cause fixed-NTSC audio drain under PAL; fixed s133 (region-aware
+  drain), user confirmed gone s134 (v0.1.2).
+- **F-004** Widescreen labelled 16:9 but 2:1 stretch; margins looked wrong
+  when backtracking — reported s144 (v0.3.0); fixed s147 (true 16:9 400x224
+  canvas; "miscontinue" retracted = stretch + level-bounds edge repeat),
+  shipped v0.5.0. Residual end-of-map behavior split out as F-001.
