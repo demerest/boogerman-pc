@@ -1,0 +1,6 @@
+# s156 F-007: LEVEL SELECT must commit during BOOT, not at the ~34s title.
+# GENESIS_LEVEL_SELECT=<mode> set by the battery. At f1000 the chosen mode must
+# already be loaded (boot/title/intro skipped). NO measurement pokes.
+WAIT 1000
+DUMP_RAM level-early.bin
+EXIT

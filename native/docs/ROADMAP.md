@@ -47,7 +47,7 @@ verifiable much sooner.
 
 ## Milestones
 
-State as of session 155 (2026-12-02). Per-session evidence lives in
+State as of session 156 (2026-12-02). Per-session evidence lives in
 SESSIONS.md (indexed); the ordered open plan lives in Next Work below.
 s149 restructure: session history split out of this file; harness rules
 consolidated in HARNESS.md; user reports tracked in FEEDBACK.md; regression
@@ -144,7 +144,12 @@ standing rule: native/make-playable.ps1 → playable/ after each session);
 s155 F-007 residual DONE (main-menu START was hardcoded to PLAY, so highlight
 LEVEL SELECT + START booted to the title and the handoff never fired; menu
 START now activates the highlighted row like A — supersedes the s154 "fixed"
-claim; battery gains launcher-menu-start-opens-level; playable/ refreshed).
+claim; battery gains launcher-menu-start-opens-level; playable/ refreshed);
+s156 F-007 true root cause DONE (the level only loaded at the ~34s interactive
+title, so players saw boot+title and quit first — "always opens title" for both
+A and START; injection moved to BOOT ~f300, level loads ~f335 skipping
+boot/title/intro; battery gains level-early.input + level-select-early-mode10;
+supersedes s154/s155 fixed claims; playable/ refreshed).
 
 1. CLOSED s138: M6 stage 1 widescreen presentation — [widescreen] config
    in both profiles + engine adapter (M3 ram_layout refresh), launcher
@@ -228,8 +233,10 @@ claim; battery gains launcher-menu-start-opens-level; playable/ refreshed).
       first; now START confirms and the injection re-asserts the mode/commit
       bits until the load countdown begins. s155: main-menu START also activates
       the highlighted row (was hardcoded to PLAY), so START alone reaches and
-      plays a stage. Engine Win+Linux battery-proven
-      (level-verify.input + level-race.input, no pokes), off byte-identical.
+      plays a stage. s156: injection runs during BOOT (~f300), level loads ~f335
+      skipping boot/title/intro (the ~34s title wait made players quit first).
+      Engine Win+Linux battery-proven (level-verify / level-race / level-early
+      .input, no pokes), off byte-identical.
       Password loads skip the level card => rows labelled stage index + mode
       word; human-readable world names are a follow-up.
    d. Local co-op mod — second player object via guest-code injection

@@ -287,6 +287,16 @@ Check 'level-select-lives2' ((RamByte $lvbin 0x022E) -eq 2)
 Remove-Item $lvbin -ErrorAction SilentlyContinue
 ClearGenesisEnv
 
+echo '== engine level select loads during BOOT, not at the ~34s title (s156 F-007) =='
+# level-early.input dumps at f1000; the chosen mode must already be loaded
+# (boot/title/intro skipped). Waiting for the title made players quit first.
+$env:GENESIS_LEVEL_SELECT = '10'
+& $E $U --input-script "$nat\tools\level-early.input" --capture-out "$cap\s156le" --capture-to 1000 --capture-every 1000 > "$cap\s156le.log" 2>&1
+$lebin = "$nat\build\Release\level-early.bin"
+Check 'level-select-early-mode10' ((RamWord $lebin 0x0244) -eq 0x10)
+Remove-Item $lebin -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
 echo '== engine level select START-at-title race: chosen mode still loads (s154 F-007) =='
 # level-race.input presses START at f2100 (title is START-responsive from ~f2050).
 # The old +300f injection let that commit level 1; the s154 fix must keep mode 10.

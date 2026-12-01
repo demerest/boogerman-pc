@@ -52,9 +52,10 @@ Keep ROMs out of report zips.
   just loads game title for me instead and I proceed to level 1 as usual
   mode. Feature seems to not working properly." Logs in `tmp/logs`
   (feedback replay + sidecars).
-- **Status:** fixed s155 (s154 fixed the LEVEL SELECT screen + injection race
-  but missed the main menu; user re-test of s154 still failed). Harness-proven;
-  user re-test pending — clean playable build refreshed in `playable/`.
+- **Status:** fixed s156 (s154/s155 fixed real launcher/race defects but the
+  level still only loaded at the ~34s title, so the user quit first and saw
+  "always opens title"; s156 loads it during boot, ~5s). Harness-proven; user
+  re-test pending — clean playable build refreshed in `playable/`.
 - **Replay evidence (tmp/logs/Boogerman-feedback.replay):** US ROM
   (CRC 1A7A2BEC), published v0.5.3 build (Dec 1 22:47). The reported session
   has NO pad input until a single START press at f2871 (released f2882),
@@ -69,16 +70,20 @@ Keep ROMs out of report zips.
   2. Even when armed, the s152 **+300-frame injection delay** let a START press
      at the interactive title commit level 1 (005AAC) first; the injection only
      caught a later attract title window.
-  3. (s155, the residual the user hit) **Main-menu START was hardcoded to
-     PLAY.** Highlighting LEVEL SELECT and pressing START to confirm booted
-     straight to the title (env cleared), so the handoff never fired and the
-     player never reached the LEVEL SELECT screen at all.
-- **Fix (s154 + s155):** LEVEL SELECT plays on A **or START**; the engine
-  injects on the first title-window frame and re-asserts the mode word + commit
-  bits until the load countdown begins (s154). Main-menu START now activates
-  the highlighted row like A (row 0 = PLAY, so START on boot still plays), so
-  START on LEVEL SELECT opens it and START on a stage plays it (s155). Proof:
-  tools/level-race.input (START@f2100 → mode 0x10) + launcher START-handoff and
+  3. (s155) **Main-menu START was hardcoded to PLAY.** Highlighting LEVEL
+     SELECT and pressing START to confirm booted straight to the title (env
+     cleared), so the handoff never fired.
+  4. (s156, the true root cause of "always opens title") **The level only
+     loaded at the ~34s interactive title.** Even with the handoff fired, the
+     player watched boot+title for ~34s and quit before the level appeared
+     (replays end at ~25-32s). PLAY.txt promised "skip the title and intro"
+     but the implementation waited for the title.
+- **Fix (s154 + s155 + s156):** LEVEL SELECT plays on A **or START**; main-menu
+  START activates the highlighted row like A (s155); and the engine injects the
+  password-match state during **BOOT (~f300)** so the level loads by ~f335
+  (~5s), skipping boot/title/intro, re-asserting mode + commit bits until the
+  guest load countdown begins (s156). Proof: tools/level-early.input (mode
+  loaded at f1000 for 1B/0A/23/10) + level-race + launcher START-handoff and
   menu-START-opens-level checks in the canonical battery; off byte-identical
   unchanged.
 

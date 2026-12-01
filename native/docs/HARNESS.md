@@ -293,5 +293,9 @@ local reproduction path is the `.input` recorder (`GENESIS_INPUT_RECORD`,
   before testing load/delete, or the delete check passes vacuously.
 - TCP server needs `debug.ini` next to the exe — `--port` alone does NOT
   enable it (§6). A fresh build tree has none; batteries must create it.
+- Run the Win and Linux batteries SEQUENTIALLY, not concurrently: both use TCP
+  port 4400 for the saves checks, and WSL2 localhost forwarding can route the
+  WSL client to the Windows listener (s156: Linux tcp-save/boot-state FAILed
+  only while the Win battery ran; passed alone).
 - Verify builds linked (stale exe risk); CMake lives in VS2022 BuildTools.
 - No Python/Node on the Windows host; headless Chrome/Edge is the JS runtime.

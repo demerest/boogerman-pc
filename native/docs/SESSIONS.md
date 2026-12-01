@@ -161,6 +161,7 @@ RETRACTED/SUPERSEDED markers.
 - s153 (2026-12-01): public v0.5.3 PUBLISHED — M7c level select assets; fresh no-dumps clone census EXACT Win+Linux.
 - s154 (2026-12-01): F-007 LEVEL SELECT fix — START confirms the launcher row; injection re-asserts mode/commit bits to win the START-at-title race; clean playable build standing rule (playable/).
 - s155 (2026-12-02): F-007 residual — main-menu START was hardcoded to PLAY (highlight LEVEL SELECT + START = normal boot); menu START now activates the row like A; supersedes s154 "fixed".
+- s156 (2026-12-02): F-007 true root cause — level only loaded at the ~34s title so players quit first; injection moved to boot (~f300), level loads ~f335 skipping boot/title/intro; supersedes s154/s155 "fixed".
 
 ## Log
 
@@ -4559,5 +4560,39 @@ RETRACTED/SUPERSEDED markers.
     change, no guest writes); census 1194153/61816/81/11; route/WS/EU/cheats/
     saves/HD all unchanged; launcher-menu-start-opens-level PASS.
   * => Next: user re-test of LEVEL SELECT via START (playable/ refreshed);
+    world-name labels; hybrid drift bisect (Next Work 8); M7 d/e; F-001 after M7.
+
+- **Session 156 (2026-12-02): F-007 true root cause — the level only loaded at
+  the ~34s interactive title, so players saw boot+title and quit before it
+  loaded ("always opens title", for BOTH A and START). Injection now runs during
+  BOOT (~f300); the level loads by ~f335, skipping boot/title/intro. SUPERSEDES
+  the s154/s155 "fixed" claims (those fixed real launcher/race defects but the
+  feature still appeared broken because of the 34s wait).**
+  * REPORT (user re-test of s155 playable build): "doesn't work for both START
+    and A. Always opens title." Replays: sessions end at f1502/1952/1906 (~25-32s)
+    — BEFORE the title window (~f2050 = ~34s) where s152-s155 injected. The exe
+    hash matched the s155 build; controlled runs (synthetic launcher events, and
+    the user's exact boot-button timeline) DID inject+load at ~f2051. So the
+    engine worked but only after ~34s; the user quit first. PLAY.txt promised
+    "skip the title and intro" but the implementation waited for the title.
+  * FIX: boogerman_level_select_frame injects the password-match write set at
+    ~f300 (boot, main loop up after fill-loop/sound-init) instead of the title
+    window; re-asserts mode + 0284 commit bits until the guest load countdown
+    (1506 = 00D1..00E8) begins, then stops. Level commits by ~f335 (~5s).
+  * PROOF: modes 1B/0A/23/10 each dump [0244]=their mode, [022E]=02 at f1000
+    (tools/level-early.input); loaded screen = playable swamps at f2000. OFF
+    (env unset): [0244]=0000 at f1000, zero BOOGERMAN-LEVEL lines. New battery
+    check level-select-early-mode10 (Win+Linux); level-verify + level-race +
+    launcher handoff checks retained.
+  * REGRESSION: engine Win **39/39 PASS** (43 total; 4 FAILs = PRE-EXISTING
+    hybrid codegen drift, Next Work 8), Linux **32/32 ALL PASS** (re-run alone).
+    OFF f13000 byte-identical 85BE2764…7978C Win=Linux (injection only when
+    armed); census/route/WS/EU/cheats/saves/HD unchanged; level-select-early-
+    mode10 + launcher handoff/menu-START checks PASS.
+  * PITFALL: the first Linux run showed tcp-save/boot-state FAIL ONLY because
+    the Win battery ran concurrently (both TCP 4400; WSL2 localhost forwarding
+    cross-talk). Re-run alone = 32/32. HARNESS §10 now says run the batteries
+    sequentially.
+  * => Next: user re-test (playable/ refreshed; level now loads in ~5s);
     world-name labels; hybrid drift bisect (Next Work 8); M7 d/e; F-001 after M7.
 

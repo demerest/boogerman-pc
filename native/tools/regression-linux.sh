@@ -121,6 +121,14 @@ grep -q '\[BOOGERMAN-LEVEL\] injected mode=10' "$CAP/s152llv.log"; check level-s
 [ "$(ram_byte "$LVB" 022E)" = "2" ]; check level-select-lives2 $?
 rm -f "$LVB"
 
+echo '== level select loads during BOOT, not at the ~34s title (s156 F-007) =='
+LEINP=$R/native/tools/level-early.input
+LEB=$R/native/build-linux/level-early.bin
+rm -f "$LEB"
+GENESIS_LEVEL_SELECT=10 "$E" "$U" --input-script "$LEINP" --capture-out "$CAP/s156lle" --capture-to 1000 --capture-every 1000 > "$CAP/s156lle.log" 2>&1
+[ "$(ram_word "$LEB" 0244)" = "0010" ]; check level-select-early-mode10 $?
+rm -f "$LEB"
+
 echo '== level select START-at-title race: chosen mode still loads (s154 F-007) =='
 # level-race.input presses START at f2100; the s154 fix must keep mode 10.
 LRINP=$R/native/tools/level-race.input
