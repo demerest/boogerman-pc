@@ -55,8 +55,8 @@ Keep ROMs out of report zips.
 - **User gameplay truth (cape = health state):** cape color encodes hits
   left: red = 2 hits to die, yellow = 1 hit, flickering = 3 hits. Start red;
   the extra-cape item (always red) upgrades red -> flickering.
-- **Status:** fixed s150 (harness-proven; user re-test pending on the next
-  build/release).
+- **Status:** fixed s150, shipped **v0.5.1** (harness-proven on the published
+  assets; user re-test pending).
 - **Root cause (s150, tap + disasm + whole-ROM abs-operand scan proven):**
   1. The s148 pins were `m68k_write16` (WORD) writes into BYTE fields.
      Big-endian word stores put 0x00 in the field byte and the value in

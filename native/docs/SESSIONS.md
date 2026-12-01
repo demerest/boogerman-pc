@@ -155,7 +155,7 @@ RETRACTED/SUPERSEDED markers.
 - s147 (2026-12-01): M6 stage 2d deferred widescreen polish — true 16:9 canvas + margin-continuity root cause; EXPERIMENTAL...
 - s148 (2026-12-01): M7 easy items — launcher SAVES management + CHEATS; WS end-of-map flicker/shake documented and DEFERRED...
 - s149 (2026-12-01): docs/harness/report-protocol restructure — ROADMAP split, canonical battery + ANCHORS, HARNESS/FEEDBACK/QWEN...
-- s150 (2026-12-01): F-005 cheat fix — s148 word pins zeroed byte fields (lives HUD x0 / ammo 0); true health = cape counter FF1A3E...
+- s150 (2026-12-01): F-005 cheat fix — s148 word pins zeroed byte fields (lives HUD x0 / ammo 0); true health = cape counter FF1A3E; v0.5.1 PUBLISHED...
 
 ## Log
 
@@ -4334,6 +4334,14 @@ RETRACTED/SUPERSEDED markers.
     s150-probe.ps1 (tap runner, $Route param), cheats-verify.input
     (canonical battery). Gitlinks stay 9907e77f40 / 6f705f2; no submodule
     change.
-  * => Next: user re-test of the fixed build (v0.5.1 release if approved);
-    M7 c level select (spawn-table RE); F-001 after M7.
+  * RELEASE v0.5.1 PUBLISHED (user-approved):
+    github.com/demerest/boogerman-pc/releases/tag/v0.5.1, assets
+    boogerman-engine-win64.zip + boogerman-engine-linux64.tar.gz. Fresh
+    no-dumps clone (pubclone150 @ f2d2b60, gitlinks 9907e77f40/6f705f2)
+    builds Win+Linux engine-only; census EXACT 1194153/61816/81/11 on the
+    extracted zip (Win) AND tarball (Linux); 400px WS receipt + cheats
+    semantics (cape1=2 lives1=2 ammo1=32 cape2=3 lives2=5) on the extracted
+    Win binary — the published asset carries the fix.
+  * => Next: user re-test of v0.5.1 cheats; M7 c level select (spawn-table
+    RE); F-001 after M7.
 
