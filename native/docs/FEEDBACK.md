@@ -47,6 +47,37 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-005 — Cheats: only infinite lives works (HUD shows 0); health inert; ammo zeroed
+- **Reported:** 2026-12-01 (post-s149), v0.5.0, US, PC. Manual play with the
+  s148 CHEATS: INFINITE LIVES never game-overs but the HUD shows **x0**;
+  INFINITE HEALTH does nothing — still 2 hits to die (3 after an extra-cape
+  pickup); INFINITE BURPS sets ammo to **0** and attacks are impossible.
+- **User gameplay truth (cape = health state):** cape color encodes hits
+  left: red = 2 hits to die, yellow = 1 hit, flickering = 3 hits. Start red;
+  the extra-cape item (always red) upgrades red -> flickering.
+- **Status:** fixed s150 (harness-proven; user re-test pending on the next
+  build/release).
+- **Root cause (s150, tap + disasm + whole-ROM abs-operand scan proven):**
+  1. The s148 pins were `m68k_write16` (WORD) writes into BYTE fields.
+     Big-endian word stores put 0x00 in the field byte and the value in
+     field+1: lives byte FF022E=0 (HUD x0) while the game-over check
+     `CMPI.W #0,(FF022E)` (00A234) sees 0x0002 => never game-over; ammo
+     byte FF023C=0 => cannot flick. FF022F/FF023D are unused by guest code.
+  2. "Health" FF023E is the BURP METER, not the life counter. The true
+     health is the cape hit counter WORD at FF1A3E (player ctx+0x30):
+     2=red, 1=yellow, 3=flickering (extra cape), 0=death/respawn — exactly
+     the user's cape model. Contact hits `SUB.W D0,(48,A0)` clamp 0
+     (0036E4/003734/003780); reinit 007FD8 restores 2. The s148 pin never
+     touched it => inert.
+- **Fix (s150):** lives byte floored at 2 (1-ups kept); cape word floored
+  1→2 (keep 3; skipped during death fade 024A=FE / respawn 024A word FFFF;
+  NB 024A=FF00 is the normal field steady state); ammo byte held 0x20.
+  Conditions use side-effect-free glue_peek. Proof: canonical battery
+  cheats-verify.input poke+dump ON/OFF arms (ANCHORS.md) + full route ON
+  survives; OFF byte-identical baseline unchanged. RAM_MAP current-truth
+  table corrected (s75 "health"/score mislabels, s77 0037C0/003790
+  mislabels).
+
 ### F-001 — Widescreen: flicker/shake at the far end of level maps
 - **Reported:** 2026-12-01 (s148), v0.5.0, US, PC. WIDESCREEN ON; near the
   far end of a level (sewers) the picture flickers/shakes; per user the

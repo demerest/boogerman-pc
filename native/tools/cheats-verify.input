@@ -1,0 +1,35 @@
+# s150 (F-005): deterministic cheat-pin verification (canonical battery).
+# Entry prefix = replay-best.input (proven alive, s94/s110). At field spawn
+# (safe start area, no enemy contact) the script pokes the cheat fields and
+# dumps work RAM; the battery checks the dump bytes ON vs OFF:
+#   phase 1 floor:  ON  1A3E word 0001->0002, 022E byte 00->02, 023C byte 00->20
+#                   OFF poked values persist (0001 / 00 / 00)
+#   phase 2 keep:   BOTH arms 1A3E stays 0003 (flicker), 022E stays 05 (1-up)
+# DUMP_RAM paths are exe-relative (resolve_runner_path) => Win+Linux portable.
+# WRITE_RAM/DUMP_RAM consume no guest frames; WAIT 12 lets the per-frame seam
+# pin act. The WAIT 2 after each DUMP_RAM is load-bearing: the dump is deferred
+# to the runner's post-tick hook, so without a blocking op the next phase's
+# pokes land in the SAME frame and contaminate the pending dump (s150 finding).
+# Measurement pokes: NOT a parity route (cheats ON is non-parity).
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 800
+RELEASE
+WRITE_RAM16 0xFF1A3E 0x0001
+WRITE_RAM8 0xFF022E 0x00
+WRITE_RAM8 0xFF023C 0x00
+WAIT 12
+DUMP_RAM cheats-verify-1.bin
+WAIT 2
+WRITE_RAM16 0xFF1A3E 0x0003
+WRITE_RAM8 0xFF022E 0x05
+WAIT 12
+DUMP_RAM cheats-verify-2.bin
+WAIT 2
+EXIT

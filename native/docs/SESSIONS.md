@@ -155,6 +155,7 @@ RETRACTED/SUPERSEDED markers.
 - s147 (2026-12-01): M6 stage 2d deferred widescreen polish — true 16:9 canvas + margin-continuity root cause; EXPERIMENTAL...
 - s148 (2026-12-01): M7 easy items — launcher SAVES management + CHEATS; WS end-of-map flicker/shake documented and DEFERRED...
 - s149 (2026-12-01): docs/harness/report-protocol restructure — ROADMAP split, canonical battery + ANCHORS, HARNESS/FEEDBACK/QWEN...
+- s150 (2026-12-01): F-005 cheat fix — s148 word pins zeroed byte fields (lives HUD x0 / ammo 0); true health = cape counter FF1A3E...
 
 ## Log
 
@@ -4262,4 +4263,77 @@ RETRACTED/SUPERSEDED markers.
   * No engine/submodule change; gitlinks stay 9907e77f40 / 6f705f2.
   * => Next: M7 c level select (spawn-table RE); F-001 after M7; Next Work 7
     comment fix at next engine touch.
+
+- **Session 150 (2026-12-01): F-005 cheat fix — byte-vs-word pin clobber +
+  the true cape hit counter FF1A3E; s148 "health" was the burp meter.**
+  * User report (F-005, v0.5.0 manual play): INFINITE LIVES never game-overs
+    but the HUD shows x0; INFINITE HEALTH inert (still 2 hits to die, 3 after
+    an extra cape); INFINITE BURPS zeroes ammo (cannot attack). User cape
+    model: red = 2 hits to die, yellow = 1, flickering = 3; the extra-cape
+    item (always red) upgrades red -> flickering.
+  * ROOT CAUSE 1 (byte/word): the s148 pins were m68k_write16 into BYTE
+    fields. The big-endian word store zeroes the field byte and stashes the
+    value in field+1: lives FF022E byte 0 (HUD reads the byte) while the
+    game-over check 00A234 `CMPI.W #0,(FF022E)` sees 0x0002 => never
+    game-over; ammo FF023C byte 0 => flick gate (>0) closed. Whole-ROM
+    abs-operand scan (tools/s150-scan.{html,ps1}): FF022F/FF023D have ZERO
+    guest references (byte pins clobber nothing); FF023F is a flag byte
+    (bit7 test 009C50), not health.
+  * ROOT CAUSE 2 (wrong health variable): FF023E is the BURP METER (enemy
+    contact -1/-4 gated !=0 at 00F2C8/00F40A/00F8C4/00FA0A/012380/012510;
+    burp charge gate >=4 009830/009AB2; pickup 003660 +8 BCD clamp 0x20).
+    TRUE health = cape hit counter WORD FF1A3E (player ctx+0x30): 2=red,
+    1=yellow, 3=flicker, 0=death. Taps (s150d0, attract demo — same hit
+    code): reinit 007FD8=2; contact `SUB.W D0,(48,A0)` clamp 0 (0036E4/
+    003734/003780, D0=1) steps 2->1->0; state 0 -> 00A156/00A17E respawn
+    (024A=FFFF); lives dec gated on FF0230 word==1 (007F9A -> 007FA6 JSR
+    0035C4; demo never sets it => no dec in attract). s77 mislabels
+    corrected: 0037C0 = score BCD add (0237-023A), 003790 = word table
+    lookup FF028C->FF02A0 (SFX) — NOT damage/health-setter.
+  * FIX (native/engine/boogerman_video.c, parent repo — no carrier diff):
+    lives byte floored at 2 via glue_peek8 (1-ups kept); cape word floored
+    1->2 via glue_peek16 (keep 3; skipped during death fade 024A byte FE /
+    respawn 024A word FFFF); ammo byte held 0x20. NB: 024A word FF00 is the
+    NORMAL field steady state (level reinit 005832 sets the FF byte; the
+    field path never clears it) — a plain "!=FF" gate disabled the pin
+    in-level, caught by the first verify run. Conditions use side-effect-
+    free glue_peek; the s148 "read16 byte-lane-swapped" claim is RETRACTED
+    (gbus_read16/peek16 are correct big-endian; the seam hazard is
+    m68k_read* bus/scheduler side effects). Stale mode-gate comment
+    corrected (closes Next Work item 7).
+  * PROOF — canonical battery extended on BOTH platforms:
+    tools/cheats-verify.input = replay-best entry prefix + measurement pokes
+    at field spawn + DUMP_RAM (exe-relative bins, raw bus order). Pitfalls
+    found: (1) PS $Input is an AUTOMATIC variable — the probe param bound
+    empty and the first runs had NO script at all (renamed $Route); (2)
+    DUMP_RAM is deferred to the post-tick hook — a blocking WAIT 2 must
+    separate each dump from the next phase's pokes or they contaminate it.
+    ON: cape 0001->0002, lives 00->02, ammo 00->20; phase 2 keeps cape 0003
+    / lives 05. OFF: poked values persist (guest untouched). End-to-end
+    (s150hit, s79-death route ON): 4 contacts f7117/7343/7477/7931, each
+    SUB.W 2->1 then seam floor 1->2 next frame (guest PC at seam varies:
+    00490A/0030C4/0048E0/004940 — mode-independent); ZERO respawn (00A17E)
+    / lives-dec (0035DC) events; EXIT f8506.
+  * VERIFIED Win **30/30 ALL PASS** (22 prior + 8 new semantics checks);
+    Linux (WSL rebuild) **23/23 ALL PASS** (15 + 8): OFF f100 census
+    1194153/61816/81/11 (hybrid 1194159); OFF route 8 markers + RUN_DONE
+    13001 ac12533fd6cbdff4 + f13000 SHA-256 BYTE-IDENTICAL 85BE2764…7978c
+    Win=Linux; cheats off-inert 0 / ON ammo byte pin 13006× (s=1) + route
+    RUN_DONE 13001 (digest == OFF: the survival route takes no damage, so
+    lives/cape pins are no-ops and only ammo refills); WS 400px + census +
+    route 3d1313d20c834738 + BV 0/320; EU f2024 pc=005158 engine + hybrid
+    OFF/WS; saves TCP + launcher CHEATS persist + load+play + delete; GL
+    HD2 mismatches=0; F-001 echo capture refreshed.
+  * Docs: FEEDBACK F-005 fixed (user re-test pending); RAM_MAP current-truth
+    corrected (cape counter / burp meter / hit flag 0266 / fade 024A /
+    life-loss flag 0230 / score 0237-023A; s75 section marked, s75 score
+    mislabel already corrected s82); ANCHORS cheats section rewritten
+    (poke+dump ON/OFF table); ROADMAP M7b + Next Work 7 closed. Memory:
+    seam pitfall corrected; PS $Input pitfall added.
+  * Tooling: tools/s150-scan.{html,ps1} (whole-ROM abs-operand scanner),
+    s150-probe.ps1 (tap runner, $Route param), cheats-verify.input
+    (canonical battery). Gitlinks stay 9907e77f40 / 6f705f2; no submodule
+    change.
+  * => Next: user re-test of the fixed build (v0.5.1 release if approved);
+    M7 c level select (spawn-table RE); F-001 after M7.
 

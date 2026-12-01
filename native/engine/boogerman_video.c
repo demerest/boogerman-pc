@@ -183,26 +183,45 @@ static int bv_width(int dw, int dh, int nw, int nh) {
  * before machine_run_frame, in every mode/target). A fixed V-int-entry PC hook
  * was tried first and refuted: the boot/title handler is 004DF0 (cart vector)
  * but gameplay delivers a different entry, so pins never applied mid-level.
- * Pins from the M3 RAM map: lives FF022E floored at the starting 2 (extra
- * lives kept), health FF023E and burp ammo FF023C held at the probe-measured
- * full 0x20. Writes only while the matching [cheats] knob is on and the guest
- * is past boot (mode word nonzero); all off => zero writes, guest untouched.
- * Defined here (not the engine adapter) so every target that links this
- * adapter resolves the symbol. */
+ * Writes only while the matching [cheats] knob is on; all off => zero writes,
+ * guest untouched. Defined here (not the engine adapter) so every target that
+ * links this adapter resolves the symbol. */
 static int bv_cheats_on(void) {
     return g_app_config.cheat_lives || g_app_config.cheat_health ||
            g_app_config.cheat_ammo;
 }
 
-/* Unconditional pin writes each frame (the pre-raster bus read16 helper is
- * byte-lane-swapped, so no read-back condition; m68k_write16 stores correctly,
- * proven by OBJ-TL). Pinning to the starting/full value is exactly the
- * "infinite" cheat semantics. All knobs off => zero writes, guest untouched. */
+/* s150 (F-005): the s148 pins were WORD writes into BYTE fields, so the
+ * big-endian store zeroed the actual field byte (lives HUD x0 while the
+ * game-over check CMPI.W #0,(FF022E) at 00A234 saw 0x0002; ammo byte 0 =>
+ * cannot flick), and "health" FF023E is the burp meter, not the life counter.
+ * Corrected pins (RAM map s150):
+ *  - lives FF022E: BCD BYTE, floored at the starting 2 (1-ups kept).
+ *  - health: the cape hit counter is the WORD at FF1A3E (player ctx+0x30):
+ *    2=red, 1=yellow, 3=flickering (extra cape), 0=death/respawn. Contact
+ *    hits do SUB.W D0,(48,A0) clamped at 0 (0036E4/003734/003780); reinit
+ *    007FD8 restores 2. Floor 1->2 so a hit can never reach 0; 3 is kept.
+ *    The death fade reuses this word (003680 states 2/3, wipe FFFF), so the
+ *    floor is skipped during death fade (024A byte FE) and respawn (024A
+ *    word FFFF). NB: 024A word FF00 is the NORMAL field steady state (s150:
+ *    level reinit 005832 sets the FF byte and the field path never clears
+ *    it), so a plain "024A != FF" gate would disable the pin in-level.
+ *  - ammo FF023C: BYTE, held full 0x20 (flick gate is >0, dec 00F0AE).
+ * Conditions use glue_peek (side-effect-free host reads); m68k_read* must
+ * not be called at this seam (bus/scheduler side effects would observe host
+ * activity and change the schedule). FF022F/FF023D are unused by guest code
+ * (s150 whole-ROM abs-operand scan), so byte stores clobber nothing. */
 void boogerman_cheats_frame(void) {
     if (!bv_cheats_on()) return;
-    if (g_app_config.cheat_lives)  m68k_write16(0x00FF022E, 2);
-    if (g_app_config.cheat_health) m68k_write16(0x00FF023E, 0x20);
-    if (g_app_config.cheat_ammo)   m68k_write16(0x00FF023C, 0x20);
+    if (g_app_config.cheat_lives && glue_peek8(0x00FF022E) < 2)
+        m68k_write8(0x00FF022E, 2);
+    if (g_app_config.cheat_health) {
+        uint16_t hp = glue_peek16(0x00FF1A3E);
+        if (hp == 1 && glue_peek8(0x00FF024A) != 0xFE &&
+            glue_peek16(0x00FF024A) != 0xFFFF)
+            m68k_write16(0x00FF1A3E, 2);
+    }
+    if (g_app_config.cheat_ammo) m68k_write8(0x00FF023C, 0x20);
 }
 
 static int bv_renderer_enabled(void) {

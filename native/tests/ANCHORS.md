@@ -68,21 +68,39 @@ Hybrid EU needs `GENESIS_LOCKSTEP=1` (bat env); engine EU uses its defaults.
   `om=0 cp=0 rp=0 sw=0` with `A=0/320` and `B=0/320` (0 mismatches both planes).
 - Census/route/EU anchors above unchanged.
 
-## Cheats (s148 final seam; check corrected s149)
+## Cheats (s148 seam; pin semantics corrected s150 / F-005)
 
-Taps `GENESIS_OBJ_TL_ADDRS=22E,23E,23C`. The FINAL s148 implementation is
-**unconditional per-frame write16 pins at the frame-prep seam** (no mode
+Taps `GENESIS_OBJ_TL_ADDRS=22E,23C,1A3E`. Pins apply per-frame at the
+frame-prep seam (`boogerman_cheats_frame` via `renderer_enabled`; no mode
 gate — the mode-gated variant and the fixed-004DF0 hook were intermediate
-iterations; the s148 session entry's "gated on mode word nonzero" phrase
-describes an intermediate state, and the boogerman_video.c comment still
-carries that stale claim — flagged s149, engine untouched):
+s148 iterations). **s150 correction:** the s148 pins were WORD writes into
+BYTE fields (big-endian store zeroed the field byte: lives HUD x0 while the
+game-over check `CMPI.W #0,(FF022E)` saw 0x0002; ammo byte 0 ⇒ cannot flick),
+and "health" FF023E is the burp meter, not the life counter. Corrected pins:
+- lives FF022E: BCD **byte** floored at 2 (1-ups kept);
+- health: cape hit counter **word FF1A3E** (player ctx+0x30; 2=red, 1=yellow,
+  3=flickering extra cape, 0=death/respawn) — floor 1→2, keep 3, skipped while
+  fade byte FF024A is FE/FF (death fade reuses the word);
+- ammo FF023C: **byte** held 0x20.
+
+Checks:
 - ALL OFF ⇒ **zero** tap lines at f0/f1 (the seam would write there; the
   guest's own first writes to these addresses land at f2).
-- ON (`[cheats] lives/health/ammo = 1` in settings.ini) ⇒ per-frame restore
-  writes (`a=FF023C v=000020` ~13000× over the route; lives floored 2,
-  health 0x20) AND the route still reaches `RUN_DONE frames=13001`.
-- The old `pc=004DF0` count check is INVALID for the final seam: OBJ-TL
-  reports the current guest PC, which is only 004DF0 during attract.
+- ON (`[cheats] lives/health/ammo = 1` in settings.ini) full route ⇒ ammo
+  byte pin `a=FF023C v=000020 s=1` ~13000× AND `RUN_DONE frames=13001`.
+- ON/OFF semantics (`tools/cheats-verify.input`: measurement pokes at field
+  spawn + `DUMP_RAM`; bins exe-relative, raw bus-order WRAM; s150):
+
+  | Dump field | ON | OFF |
+  |---|---|---|
+  | phase1 byte [022E] | 02 (floored from poke 00) | 00 (persisted) |
+  | phase1 word [1A3E] | 0002 (floored from poke 0001) | 0001 (persisted) |
+  | phase1 byte [023C] | 20 (refilled from poke 00) | 00 (persisted) |
+  | phase2 word [1A3E] | 0003 (kept) | 0003 (kept) |
+  | phase2 byte [022E] | 05 (kept) | 05 (kept) |
+
+- The old `pc=004DF0` count check is INVALID for the seam: OBJ-TL reports
+  the current guest PC, which is only 004DF0 during attract.
 
 ## HD redraw (s145, Windows OpenGL only)
 

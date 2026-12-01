@@ -33,6 +33,14 @@ check() { # name, status — SHELL convention: 0 = pass (grep/test exit codes)
 markers_ok() { # logfile
   for f in $MARKERS; do grep -q "f=$f " "$1" || return 1; done; return 0
 }
+ram_byte() { # bin, hex-offset -> decimal byte (-1 if missing)
+  [ -e "$1" ] || { echo -1; return; }
+  od -An -tu1 -j "$((16#$2))" -N 1 "$1" | tr -d ' \n'
+}
+ram_word() { # bin, hex-offset -> 4-digit big-endian hex (-1 if missing)
+  [ -e "$1" ] || { echo -1; return; }
+  od -An -tx1 -j "$((16#$2))" -N 2 "$1" | tr -d ' \n'
+}
 rm -f "$INI" "$SLOT"
 
 echo '== engine f100 OFF census =='
@@ -50,22 +58,50 @@ echo "hash=$H"
 [ "$H" = "$BASE_HASH" ]; check engine-off-byte-identical $?
 
 echo '== cheats seam inert off (no f0/f1 pin writes; guest first writes f2) =='
-GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=22E,23E,23C \
+GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=22E,23C,1A3E \
   "$E" "$U" --input-script "$INP" --capture-out "$CAP/s149lci" --capture-to 3200 --capture-every 3200 > "$CAP/s149lci.log" 2>&1
 N=$(grep -c '^\[OBJ-TL\] f=[01] ' "$CAP/s149lci.log")
 echo "seam-writes-off=$N (expect 0)"
 [ "$N" = "0" ]; check cheats-off-inert $?
 
-echo '== cheats ON unconditional per-frame pins + survives =='
+echo '== cheats ON per-frame ammo byte pin + survives =='
 printf '[cheats]\nlives = 1\nhealth = 1\nammo = 1\n' > "$INI"
-GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=22E,23E,23C GENESIS_RUN_DONE=1 \
+GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=22E,23C,1A3E GENESIS_RUN_DONE=1 \
   "$E" "$U" --input-script "$INP" --capture-out "$CAP/s149lch" --capture-to 13000 --capture-every 13000 > "$CAP/s149lch.log" 2>&1
-grep 'a=FF023C v=000020' "$CAP/s149lch.log" | head -2
-N=$(grep -c 'a=FF023C v=000020' "$CAP/s149lch.log")
+grep 'a=FF023C v=000020 s=1' "$CAP/s149lch.log" | head -2
+N=$(grep -c 'a=FF023C v=000020 s=1' "$CAP/s149lch.log")
 echo "restore-writes-on=$N (expect ~13000)"
 [ "$N" -gt 1000 ]; check cheats-on-pins $?
 grep -q 'RUN_DONE frames=13001' "$CAP/s149lch.log"; check cheats-on-route-done $?
 rm -f "$INI"
+
+# s150 (F-005): poke+dump semantics proof (mirrors regression-win.ps1).
+# cheats-verify.input pokes the cheat fields at field spawn and dumps WRAM
+# (exe-relative bins, raw bus order). ON: lives byte 0->2, cape word 1->2,
+# ammo byte 0->0x20; higher values kept (3/5). OFF: poked values persist.
+CVINP=$R/native/tools/cheats-verify.input
+CVB1=$R/native/build-linux/cheats-verify-1.bin
+CVB2=$R/native/build-linux/cheats-verify-2.bin
+echo '== cheats ON semantics: floor lives/cape/ammo, keep higher =='
+printf '[cheats]\nlives = 1\nhealth = 1\nammo = 1\n' > "$INI"
+rm -f "$CVB1" "$CVB2"
+"$E" "$U" --input-script "$CVINP" --capture-out "$CAP/s150lcv1" --capture-to 9000 --capture-every 9000 > "$CAP/s150lcv1.log" 2>&1
+echo "on: cape1=$(ram_word "$CVB1" 1A3E) lives1=$(ram_byte "$CVB1" 022E) ammo1=$(ram_byte "$CVB1" 023C) cape2=$(ram_word "$CVB2" 1A3E) lives2=$(ram_byte "$CVB2" 022E)"
+[ "$(ram_byte "$CVB1" 022E)" = "2" ]; check cheats-on-lives-floor $?
+[ "$(ram_word "$CVB1" 1A3E)" = "0002" ]; check cheats-on-cape-floor $?
+[ "$(ram_byte "$CVB1" 023C)" = "32" ]; check cheats-on-ammo-refill $?
+[ "$(ram_word "$CVB2" 1A3E)" = "0003" ]; check cheats-on-cape-keep3 $?
+[ "$(ram_byte "$CVB2" 022E)" = "5" ]; check cheats-on-lives-keep5 $?
+rm -f "$INI"
+
+echo '== cheats OFF semantics: poked values persist (no pins) =='
+rm -f "$CVB1" "$CVB2"
+"$E" "$U" --input-script "$CVINP" --capture-out "$CAP/s150lcv0" --capture-to 9000 --capture-every 9000 > "$CAP/s150lcv0.log" 2>&1
+echo "off: cape1=$(ram_word "$CVB1" 1A3E) lives1=$(ram_byte "$CVB1" 022E) ammo1=$(ram_byte "$CVB1" 023C)"
+[ "$(ram_word "$CVB1" 1A3E)" = "0001" ]; check cheats-off-cape-untouched $?
+[ "$(ram_byte "$CVB1" 022E)" = "0" ]; check cheats-off-lives-untouched $?
+[ "$(ram_byte "$CVB1" 023C)" = "0" ]; check cheats-off-ammo-untouched $?
+rm -f "$CVB1" "$CVB2"
 
 echo '== WS on census + receipt + route + dbg1 =='
 GENESIS_CYCLE_STATS=1 GENESIS_WIDESCREEN=1 "$E" "$U" --capture-out "$CAP/s149lc1" --capture-to 99 --capture-every 99 > "$CAP/s149lc1.log" 2>&1

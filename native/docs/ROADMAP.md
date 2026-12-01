@@ -47,7 +47,7 @@ verifiable much sooner.
 
 ## Milestones
 
-State as of session 149 (2026-12-01). Per-session evidence lives in
+State as of session 150 (2026-12-01). Per-session evidence lives in
 SESSIONS.md (indexed); the ordered open plan lives in Next Work below.
 s149 restructure: session history split out of this file; harness rules
 consolidated in HARNESS.md; user reports tracked in FEEDBACK.md; regression
@@ -81,9 +81,11 @@ constants in ../tests/ANCHORS.md.
   2c/2d labels.) Widescreen opt-in OFF; F-001 end-of-map residual open.
 - **M7 — launcher extensions (IN PROGRESS, user request 2026-11-30).**
   a saves management + b cheats DONE s148 (launcher SAVES/CHEATS screens;
-  in-game hotkeys documented in PLAY.txt). c level select NEXT (needs
-  spawn/config table RE). d/e local/online co-op research-heavy.
-  F-001 WS end-of-map fix deferred until M7 complete (Next Work item 6).
+  in-game hotkeys documented in PLAY.txt); cheat pin semantics corrected
+  s150 (F-005: byte-vs-word clobber + true cape counter FF1A3E). c level
+  select NEXT (needs spawn/config table RE). d/e local/online co-op
+  research-heavy. F-001 WS end-of-map fix deferred until M7 complete
+  (Next Work item 6).
 
 ## Next Work
 
@@ -102,7 +104,11 @@ s149 docs/harness restructure DONE (ROADMAP split: plan here, evidence in
 SESSIONS.md; HARNESS.md + canonical regression battery + ANCHORS.md;
 FEEDBACK.md user-report ledger + PLAY.txt reporting instructions; QWEN.md
 agent rules; RAM_MAP current-truth table; READMEs refreshed; .qwen/
-gitignored; s148 census scripts committed).
+gitignored; s148 census scripts committed);
+s150 F-005 cheat pin fix DONE (s148 word pins zeroed the lives/ammo BYTES;
+true health = cape hit counter FF1A3E, floored 1→2 keeping 3; byte pins +
+glue_peek conditions; poke+dump ON/OFF semantics in the canonical battery;
+Win 30/30 + Linux 23/23, off byte-identical; Next Work 7 comment fix closed).
 
 1. CLOSED s138: M6 stage 1 widescreen presentation — [widescreen] config
    in both profiles + engine adapter (M3 ram_layout refresh), launcher
@@ -152,21 +158,25 @@ gitignored; s148 census scripts committed).
       twice = delete. In-game saving unchanged (Shift+F1-F9 save, hold
       F1-F9 load, LB/RB pad, BACK+RB browser, BACK+R3 rewind) and now
       documented in PLAY.txt. Score-cheat variant not needed for a/b.
-   b. DONE s148: cheats — launcher CHEATS screen (INFINITE LIVES /
-      HEALTH / BURPS) persisted as [cheats] in settings.ini; engine
-      adapter boogerman_cheats_frame() pins at the frame-prep seam
-      (boogerman_video renderer_enabled, sampled unconditionally by
-      game_video_prepare_frame before machine_run_frame, every
-      mode/target): lives FF022E floored at 2, health FF023E / ammo
-      FF023C held at probe-measured full 0x20; FINAL = unconditional
-      per-frame pins (s149 correction: the "gated on mode word nonzero"
-      variant was intermediate; the boogerman_video.c comment still
-      carries the stale gate claim — engine untouched in s149); all off
-      ⇒ zero writes, untouched guest. First attempt (fixed V-int-entry
-      PC 004DF0 hook) REFUTED: boot/title handler is 004DF0 per cart
-      vector but gameplay delivers a different entry, so pins never
-      applied mid-level; the frame-prep seam is mode-independent.
-      Launcher ships only in the engine build.
+   b. DONE s148, pin semantics CORRECTED s150 (F-005): cheats — launcher
+      CHEATS screen (INFINITE LIVES / HEALTH / BURPS) persisted as
+      [cheats] in settings.ini; engine adapter boogerman_cheats_frame()
+      pins at the frame-prep seam (boogerman_video renderer_enabled,
+      sampled unconditionally by game_video_prepare_frame before
+      machine_run_frame, every mode/target); all off ⇒ zero writes,
+      untouched guest. s150: the s148 pins were WORD writes into BYTE
+      fields (lives HUD x0 / ammo 0) and "health" FF023E is the burp
+      meter, not the life counter. Corrected: lives FF022E BCD byte
+      floored at 2 (1-ups kept); health = cape hit counter WORD FF1A3E
+      (2 red / 1 yellow / 3 flicker / 0 death) floored 1→2, keep 3,
+      skipped during death fade (024A FE) / respawn (024A word FFFF);
+      ammo FF023C byte held 0x20. Conditions use side-effect-free
+      glue_peek (NOT m68k_read* — bus/scheduler side effects at the
+      seam). Proof: tools/cheats-verify.input poke+dump ON/OFF arms in
+      the canonical battery + ANCHORS. First attempt (fixed V-int-entry
+      PC 004DF0 hook) REFUTED s148: gameplay delivers a different entry;
+      the frame-prep seam is mode-independent. Launcher ships only in
+      the engine build.
    c. Level select — mode/flush-chain writes (FF0244/FF0254 staging +
       008832 flush chain, s91/s126); needs per-level spawn/config table
       RE (006EFE/09CBC4). NEXT.
@@ -188,9 +198,11 @@ gitignored; s148 census scripts committed).
    shake. Candidate fix: latch `switched` until level commit + at_right
    hysteresis. Evidence: captures-us/s148ws (f12600-13000) + dbg3 tails.
    Mid-level/backtrack unaffected (s147 0-mismatch probes).
-7. Housekeeping (s149 finding): boogerman_video.c's cheat comment still
-   claims a mode-word gate; the final s148 code pins unconditionally each
-   frame. Comment-only correction at the next engine touch + battery.
+7. CLOSED s150: housekeeping (s149 finding) — boogerman_video.c's stale
+   mode-word-gate comment corrected together with the F-005 pin fix;
+   the "read16 byte-lane-swapped" claim also retracted (the bus reads are
+   correct big-endian; the seam hazard is m68k_read* scheduler side
+   effects — use glue_peek).
 
 ## Toolchain notes (this machine)
 

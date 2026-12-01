@@ -22,12 +22,17 @@ level config), s75 (HUD), s91 (flush chain).
 | last-consumed / pre-ANDI snapshots | $FF0252 / $FF0256 | words | s126 |
 | VBlank counter | $FF0288 | word, +1/V-int ($004E14). Native title-idle rolls it back (V-int register-save window) — not a valid cross-title phase axis | s17/s134 |
 | title service timer | $FF0286 | word | s102 |
-| lives | $FF022E | byte BCD; inc 0035A2 / dec 0035C4 | s75/s79 |
-| health (visible bar) | $FF023E | byte, max 0x20; 0 = weakened pose, never kills alone | s75 |
-| burp ammo (twin meter) | $FF023C | byte, max 0x20; writes don't change the visible bar | s75/s148 |
-| score | $FF0230/0232/0234 | 3 BCD bytes | s75 |
+| lives | $FF022E | byte BCD; inc 0035A2 / dec 0035C4 (stores 0035BC/0035DC); game-over check 00A234 = `CMPI.W #0,(FF022E)` — a WORD compare (lives byte is the HIGH byte; s148's word pin 0x0002 kept it nonzero while the HUD byte read 0) | s75/s79/s150 |
+| cape hit counter (TRUE health) | $FF1A3E | player ctx+0x30 WORD: 2=red cape (2 hits), 1=yellow (1 hit), 3=flickering (extra cape, 3 hits), 0=death→respawn. Contact hits `SUB.W D0,(48,A0)` clamp 0 (0036E4/003734/003780, D0=1); reinit 007FD8=2; death fade reuses the word (003680 states 2/3; wipe 002F4A=FFFF). s148 "health" pin hit FF023E instead — inert (F-005) | s150 |
+| player hit flag | $FF0266 | word; set 1 on player contact (0036D8/00372E/00377A, gated by invuln 0248), cleared 00A040 (~2f pulse); dispatcher states TST it to branch hurt handling | s83/s84/s150 |
+| fade/respawn state | $FF024A | byte FE=death fade (003680), 01=hurt fade (00A062); word FFFF=respawn (00A17E). **Field steady state = FF00** (level reinit 005832 sets the FF byte; the field path never clears it — demo path clears via 0055FA) | s79/s150 |
+| burp meter (s75 "health" label corrected) | $FF023E | byte, max 0x20; enemy contact -1/-4 gated !=0 (00F2C8/00F40A/00F8C4/00FA0A/012380/012510); burp charge gate >=4 (009830/009AB2); pickup 003660 +8 BCD clamp 0x20; 0 = weakened pose, never kills alone — death is cape-counter-driven, not this bar | s75/s150 |
+| flag byte | $FF023F | bit7 tested at 009C50 (`CMPI.B #80`); purpose TBD; NOT health (s148's word pin stored 0x20 here) | s150 |
+| life-loss pending flag | $FF0230 | word; ==1 gates the respawn lives dec (007F9A → 007FA6 JSR 0035C4, cleared 007FAC); demo deaths never set it ⇒ no dec in attract | s150 |
+| burp ammo | $FF023C | byte, max 0x20; flick gate >0 (0089F8/008ABC/008B64/0091F4…), dec 00F0AE/00F1B0 (flick fired); pickup 003640 +8 clamp; writes don't change the visible bar | s75/s81/s150 |
+| score | $FF0237/0238/0239 (+carry word 023A) | BCD bytes; add routine 0037C0 (s75 "0230-34" mislabel corrected s82; 0232/0234 are respawn-cleared display bytes, 0230 word = life-loss flag above) | s82/s150 |
 | level counter | $FF0258 | word: 0 field / 1 sewers / 2 return; bumped by 00882A | s91/s126 |
-| flush fade gate | $FF0248 | word; fade-wait 008238 gated on it | s93 |
+| flush fade gate / hurt invuln | $FF0248 | word; fade-wait 008238 gated on it (s93); ALSO the hurt invuln timer (00A06A/00A07E set 0x40; hit routines 0036CC/003722/00376E TST it to skip hits) — do NOT pin it nonzero for cheats (breaks sewers flush) | s93/s150 |
 | HUD per-load fade flag | $FF0212 | never cleared natively pre-s98 assist retirement | s95 |
 | processed joy | $FF050C/050E | words (title reads these, not raw pad) | s35 |
 | title warm-up / gate flags | $FF05D4/05D6, $FF02BA, $FF0284 | words; dispatcher gates s57/s99 | s57/s99 |
@@ -49,7 +54,7 @@ level config), s75 (HUD), s91 (flush chain).
 | flush chain | 00882A counter++ / 008832 mode←(0A98) / 00883C 284\|=5; head 008848 → 00CAD0 chunks → 008238 fade-wait | s91/s93 |
 | coroutine yields | 49B0 / 31E0 / 3A14 (`move.l (a7)+,(slot,a4); rts`); resume 014CC2 | s104/s119 |
 | object create | 011104 | s77 |
-| damage / death | 0037C0 damage → 003680 death handler | s75/s79 |
+| damage / death | contact hit routines 0036BA/0036F4/003744 → 0266=1 + `SUB.W D0,(48,A0)` cape counter (0036E4/003734/003780); death handler 003680 (fade states); 0037C0 = score BCD add, NOT damage (s77 mislabel corrected s150); 003790 = word table lookup FF028C→FF02A0 (SFX), NOT health-setter | s75/s79/s150 |
 | sound-driver interp excursion | 014AF0 (dispatch @098A30) | s115/s118 |
 
 ### EU specifics
@@ -249,6 +254,12 @@ Minimal 68k disassembler: `native/tools/s70-disasm.html` + `s70-disasm.ps1`
 - Tooling: s74-{death,hit,exit,kill}.input.
 
 ## Gameplay-phase findings (s75, 2026-11-27, US) — health/lives pinned + HUD/death RE
+
+**s150 CORRECTION (F-005):** the "health (visible bar)" FF023E label below is
+the BURP METER; the true health (cape color / hits-to-die) is the WORD counter
+at FF1A3E (player ctx+0x30): 2 red / 1 yellow / 3 flicker / 0 death. The s75
+"score 0230-34" was corrected s82 (real score 0237-0239); 0230 word is the
+life-loss pending flag. See the current-truth table for the full s150 map.
 
 | Field | Address | Shape | Evidence |
 |---|---|---|---|

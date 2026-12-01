@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>s150 abs-operand scan</title></head>
+<body>
+<pre id="out">waiting</pre>
+<script>document.write('<script src="../../web/rom/' + (new URLSearchParams(location.search).get('rom') === 'eu' ? 'boogerman.gen.js' : 'boogerman_us.gen.js') + '"><\/script>');</script>
+<script src="../../web/js/util.js"></script>
+<script>
+(function () {
+  const rom = BP.util.b64ToBytes(window.BP_ROM_B64);
+  const q = new URLSearchParams(location.search);
+  const hx = (v, n) => v.toString(16).toUpperCase().padStart(n, '0');
+  const w = a => (rom[a] << 8) | rom[a + 1];
+  const l = a => (w(a) << 16) | w(a + 2);
+  const want = (q.get('addrs') || '023E,023F,0266,1A3E,022F').split(',')
+    .map(s => parseInt(s, 16) & 0xFFFF);
+  const out = [];
+  for (let a = 0; a < rom.length - 6; a += 2) {
+    if (w(a) !== 0x00FF) continue;
+    const lo = w(a + 2);
+    if (!want.includes(lo)) continue;
+    const op = a >= 2 ? w(a - 2) : 0;
+    out.push(hx(a - 2, 6) + ': op=' + hx(op, 4) + ' addr=00FF' + hx(lo, 4) +
+      ' next=' + hx(w(a + 4), 4));
+  }
+  document.getElementById('out').textContent =
+    'SCAN ' + want.map(x => hx(x, 4)).join(',') + ' hits=' + out.length + '\n' + out.join('\n');
+  document.title = 'SCAN DONE';
+})();
+</script>
+</body>
+</html>
