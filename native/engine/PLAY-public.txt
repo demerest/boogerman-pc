@@ -28,6 +28,12 @@ interpreter runs your own cartridge dump at runtime.
    CHEATS (all OFF by default): infinite lives, infinite health (cape
    hits), infinite throws (A attack), infinite burps (C attack). Opt-in
    mods applied by the engine; with everything off the game is untouched.
+   LEVEL SELECT: the game's own password resume points (25 stages). Pick a
+   stage and press A to boot straight into that level, skipping the title
+   and intro. Stages are labelled by password-table index + mode word; the
+   list follows the cartridge's password table, so a stage is the same
+   place the matching password would warp you to. US dump only for now.
+   Normal PLAY still boots to the title.
    WIDESCREEN (OFF by default): true 16:9 view (400x224) during levels -
    extra background on each side and actors drawn out to the wider edge;
    menus stay centered 4:3 with black bars; HUD keeps its original

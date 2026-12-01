@@ -1,0 +1,8 @@
+# s152: capture a save state at the interactive-title window (mode 34 attract,
+# V-int routine 160) so level-select probes can LOAD_STATE and skip the boot.
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+SAVE_STATE s152-title.bin
+WAIT 2
+EXIT

@@ -112,6 +112,35 @@ Checks:
 - The old `pc=004DF0` count check is INVALID for the seam: OBJ-TL reports
   the current guest PC, which is only 004DF0 during attract.
 
+## Level select (s152 M7c)
+
+One-shot title injection armed by `GENESIS_LEVEL_SELECT=<mode word hex>`
+(launcher LEVEL SELECT row putenv handoff, like GENESIS_BOOT_STATE; never
+persisted to settings.ini). At the interactive-title window (0244=0034 &&
+1506=0160, held +300 frames) the engine replicates the guest password-match
+success writes (015EC4-015F24) verbatim, in order: 0244=mode, 022E=2,
+0230/0236/0240/0241/0232/0234=0, 0258=0, 0242=0, 0284=(0284&2)|5. The level
+then loads through the normal commit chain (005062 -> 00515A config
+decompress). Mode words are the game's password table (ROM 005EC4, 10-byte
+entries: 4 icon words + mode word) = 25 resume points; the mode word IS the
+level identity (006EFE[mode*2] -> 09CBC4[N*4] -> config FF0A50). US only
+(EU password table untested; injection gated off for PAL).
+
+Checks (Win + Linux):
+- ON (`GENESIS_LEVEL_SELECT=10`, `tools/level-verify.input`, NO measurement
+  pokes): log `[BOOGERMAN-LEVEL] injected mode=10`; dump word [0244]=0010
+  and byte [022E]=02. Reaching field mode 0x10 without START proves the
+  injection committed (the attract cycle is 34-37, never 0x10).
+- OFF (env unset): no `BOOGERMAN-LEVEL` log line at all; the f13000
+  byte-identity anchor above remains the off ⇒ untouched-guest guarantee.
+- Launcher (Win only): menu idx6 LEVEL SELECT, `a` opens, `a` plays row0 ⇒
+  `[BOOGERMAN-LEVEL] armed mode=1B`. Menu is now 8 rows (QUIT moved 6→7);
+  the cheats-persist / SAVES-delete event scripts gained one extra `down`.
+
+Password loads skip the level intro card, so rows are labelled by
+password-table stage index + mode word; human-readable world names are a
+follow-up (captures in captures-us/s152cards).
+
 ## HD redraw (s145, Windows OpenGL only)
 
 `[video] internal_scale = 2` (or 4/8), `GENESIS_HD_VERIFY_AT=10000`:

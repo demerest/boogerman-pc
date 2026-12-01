@@ -86,6 +86,7 @@
 #include "app_config.h"
 #include "game_layout.h"
 #include "genesis_runtime.h"
+#include "genesis_machine.h"
 #include "genesis_host_mem.h"
 #include "genesis_vdp.h"
 #include "genesis_dac.h"
@@ -230,8 +231,57 @@ void boogerman_cheats_frame(void) {
     if (g_app_config.cheat_burps) m68k_write8(0x00FF023E, 0x20);
 }
 
+/* s152 M7c: opt-in level select. The launcher hands off
+ * GENESIS_LEVEL_SELECT=<mode word, hex> via in-process putenv (same handoff
+ * style as GENESIS_BOOT_STATE); consumed once per process, never persisted.
+ * At the interactive-title window the guest's OWN password-match success
+ * sequence (015EC4-015F24) is replicated verbatim, so the chosen level loads
+ * through the normal commit/load chain (005062 -> 00515A config decompress).
+ * The password table (ROM 005EC4, 10-byte entries: 4 icon words + mode word)
+ * maps icon combinations to these mode words; the mode word IS the level
+ * identity (006EFE[mode*2] -> 09CBC4[N*4] -> decompressed config FF0A50).
+ * Env absent => zero writes, guest untouched (byte-identical guarantee).
+ * US-only for now: the password table / mode words are US RE; EU untested. */
+static int s_lvl_mode = -1;   /* -1 = unparsed, 0 = off, >0 = mode word */
+static int s_lvl_wait;
+static int s_lvl_done;
+
+void boogerman_level_select_frame(void) {
+    if (s_lvl_done) return;
+    if (s_lvl_mode < 0) {
+        const char *e = getenv("GENESIS_LEVEL_SELECT");
+        s_lvl_mode = (e && *e) ? (int)strtol(e, NULL, 16) : 0;
+        if (s_lvl_mode <= 0 || s_lvl_mode > 0xFF || g_genesis_pal) {
+            s_lvl_mode = 0;
+            s_lvl_done = 1;
+            return;
+        }
+        fprintf(stderr, "[BOOGERMAN-LEVEL] armed mode=%02X\n", s_lvl_mode);
+    }
+    if (!s_lvl_mode) { s_lvl_done = 1; return; }
+    /* interactive-title window (the proven probe prefix gate) */
+    if (glue_peek16(0x00FF0244) != 0x0034 ||
+        glue_peek16(0x00FF1506) != 0x0160) { s_lvl_wait = 0; return; }
+    if (++s_lvl_wait < 300) return;
+    /* guest password-match success writes, 015EC4..015F24, in order */
+    m68k_write16(0x00FF0244, (uint16_t)s_lvl_mode);
+    m68k_write8(0x00FF022E, 2);
+    m68k_write16(0x00FF0230, 0);
+    m68k_write16(0x00FF0236, 0);
+    m68k_write8(0x00FF0240, 0);
+    m68k_write8(0x00FF0241, 0);
+    m68k_write8(0x00FF0232, 0);
+    m68k_write8(0x00FF0234, 0);
+    m68k_write16(0x00FF0258, 0);
+    m68k_write16(0x00FF0242, 0);
+    m68k_write16(0x00FF0284, (uint16_t)((glue_peek16(0x00FF0284) & 2) | 5));
+    s_lvl_done = 1;
+    fprintf(stderr, "[BOOGERMAN-LEVEL] injected mode=%02X\n", s_lvl_mode);
+}
+
 static int bv_renderer_enabled(void) {
     boogerman_cheats_frame();   /* s148 M7b: per-frame seam, all modes */
+    boogerman_level_select_frame();   /* s152 M7c: one-shot title injection */
     return s_on;
 }
 static int bv_raster_enabled(const GVDP *v) { (void)v; return 1; }

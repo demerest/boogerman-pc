@@ -31,7 +31,7 @@ enum { C_BG = 0xFF14181C, C_SEL = 0xFF2E4A62, C_TXT = 0xFFFFFFFF,
 
 enum { NAV_NONE = -1, NAV_UP, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_A, NAV_B, NAV_START, NAV_X };
 
-enum { SCR_MENU, SCR_ROM, SCR_CTL, SCR_SET, SCR_SAVES, SCR_CHEATS };
+enum { SCR_MENU, SCR_ROM, SCR_CTL, SCR_SET, SCR_SAVES, SCR_CHEATS, SCR_LEVEL };
 
 /* s148 M7a: the runner's local_states infra owns native_save_N.bin (+ .thumb)
  * next to settings.ini; the launcher browses, loads (boot-state handoff) and
@@ -47,6 +47,7 @@ typedef struct {
 static SavSlot s_slots[SAV_SLOT_COUNT];
 static char s_save_dir[600];
 static int s_sav_sel, s_cht_sel, s_del_arm = -1;
+static int s_lvl_sel, s_lvl_top;
 
 typedef struct { char name[280]; int is_dir; } RomEntry;
 
@@ -295,8 +296,8 @@ static void draw_menu(void)
             (s_rom[0] ? s_rom_info : "PICK YOUR OWN BOOGERMAN DUMP (.GEN/.BIN/.MD)"),
             s_msg[0] ? C_YEL : C_DIM, 1);
     static const char *rows[] = { "PLAY", "CHOOSE ROM", "CONTROLS", "SETTINGS",
-                                  "SAVES", "CHEATS", "QUIT" };
-    for (int i = 0; i < 7; i++)
+                                  "SAVES", "CHEATS", "LEVEL SELECT", "QUIT" };
+    for (int i = 0; i < 8; i++)
         draw_row(100 + i * 26, i == s_menu_sel, rows[i]);
     draw_footer("UP/DOWN MOVE  A/ENTER SELECT  B/ESC BACK  START PLAY");
 }
@@ -492,6 +493,37 @@ static void draw_cheats(void)
     draw_footer("LEFT/RIGHT/A TOGGLE  B BACK");
 }
 
+/* s152 M7c: level select over the game's own password resume points. Each row
+ * is a password-table mode word (ROM 005EC4, 10-byte entries: 4 icon words +
+ * mode word); picking one hands off GENESIS_LEVEL_SELECT and the engine
+ * replicates the guest password-match success state (015EC4-015F24) at the
+ * title, loading that level through the normal commit chain. Rows are labelled
+ * by password-table stage index + mode word; password loads skip the level
+ * card, so human-readable world names are a follow-up (s152cards captures).
+ * US dumps only (EU password table untested). */
+static const int s_level_modes[] = {
+    0x1B, 0x1C, 0x1D, 0x1E, 0x07, 0x10, 0x11, 0x12, 0x13, 0x06,
+    0x0B, 0x0C, 0x0D, 0x0E, 0x09, 0x15, 0x18, 0x16, 0x19, 0x08,
+    0x20, 0x21, 0x22, 0x23, 0x0A,
+};
+#define LVL_COUNT ((int)(sizeof s_level_modes / sizeof s_level_modes[0]))
+#define LVL_VISIBLE 11
+
+static void draw_level(void)
+{
+    draw_header("LEVEL SELECT");
+    for (int i = 0; i < LVL_VISIBLE; i++) {
+        int idx = s_lvl_top + i;
+        if (idx >= LVL_COUNT) break;
+        char text[120];
+        snprintf(text, sizeof text, "STAGE %02d  (MODE %02X)",
+                 idx + 1, s_level_modes[idx]);
+        draw_row(64 + i * 24, idx == s_lvl_sel, text);
+    }
+    ui_text(16, 300, "GAME PASSWORD RESUME POINTS - BOOTS INTO THE LEVEL (US)", C_DIM, 1);
+    draw_footer("UP/DOWN MOVE  A PLAY LEVEL  B BACK");
+}
+
 static void draw_rebind(void)
 {
     gen_ovl_fill_rect(s_fb, LW, LH, 80, 140, 480, 80, C_SEL);
@@ -511,6 +543,7 @@ static void draw(void)
     case SCR_SET:  draw_set(); break;
     case SCR_SAVES: draw_saves(); break;
     case SCR_CHEATS: draw_cheats(); break;
+    case SCR_LEVEL: draw_level(); break;
     }
     if (s_rebind >= 0) draw_rebind();
 }
@@ -559,6 +592,7 @@ static void try_play(const char *settings_ini, const char *rom_cfg_path,
         list_dir();
         return;
     }
+    putenv("GENESIS_LEVEL_SELECT=");   /* normal PLAY boots to the title */
     exit_launcher(0, settings_ini, rom_cfg_path, rom_out, rom_cap);
 }
 
@@ -637,6 +671,24 @@ static void sav_load_play(int slot, const char *settings_ini, const char *rom_cf
     static char env[768];
     snprintf(env, sizeof env, "GENESIS_BOOT_STATE=%s", path);
     putenv(env);
+    putenv("GENESIS_LEVEL_SELECT=");   /* a save boot is not a level select */
+    exit_launcher(0, settings_ini, rom_cfg_path, rom_out, rom_cap);
+}
+
+/* s152 M7c: boot straight into the chosen password level (one-shot handoff,
+ * mirrors sav_load_play). The engine consumes GENESIS_LEVEL_SELECT once. */
+static void lvl_play(int idx, const char *settings_ini, const char *rom_cfg_path,
+                     char *rom_out, size_t rom_cap)
+{
+    if (!s_rom[0]) {
+        s_screen = SCR_ROM;
+        snprintf(s_msg, sizeof s_msg, "SELECT A ROM FIRST");
+        list_dir();
+        return;
+    }
+    static char env[64];
+    snprintf(env, sizeof env, "GENESIS_LEVEL_SELECT=%02X", s_level_modes[idx]);
+    putenv(env);
     exit_launcher(0, settings_ini, rom_cfg_path, rom_out, rom_cap);
 }
 
@@ -647,8 +699,8 @@ static void handle_nav(int nav, const char *settings_ini, const char *rom_cfg_pa
     s_msg[0] = 0;
     switch (s_screen) {
     case SCR_MENU:
-        if (nav == NAV_UP) s_menu_sel = (s_menu_sel + 6) % 7;
-        else if (nav == NAV_DOWN) s_menu_sel = (s_menu_sel + 1) % 7;
+        if (nav == NAV_UP) s_menu_sel = (s_menu_sel + 7) % 8;
+        else if (nav == NAV_DOWN) s_menu_sel = (s_menu_sel + 1) % 8;
         else if (nav == NAV_B) exit_launcher(1, settings_ini, rom_cfg_path, rom_out, rom_cap);
         else if (nav == NAV_START) try_play(settings_ini, rom_cfg_path, rom_out, rom_cap);
         else if (nav == NAV_A) {
@@ -659,9 +711,16 @@ static void handle_nav(int nav, const char *settings_ini, const char *rom_cfg_pa
             case 3: s_screen = SCR_SET; s_set_sel = 0; break;
             case 4: s_screen = SCR_SAVES; s_sav_sel = 0; s_del_arm = -1; sav_refresh(); break;
             case 5: s_screen = SCR_CHEATS; s_cht_sel = 0; break;
-            case 6: exit_launcher(1, settings_ini, rom_cfg_path, rom_out, rom_cap); break;
+            case 6: s_screen = SCR_LEVEL; s_lvl_sel = 0; s_lvl_top = 0; break;
+            case 7: exit_launcher(1, settings_ini, rom_cfg_path, rom_out, rom_cap); break;
             }
         }
+        break;
+    case SCR_LEVEL:
+        if (nav == NAV_UP) scroll_sel(&s_lvl_sel, &s_lvl_top, LVL_COUNT, -1, LVL_VISIBLE);
+        else if (nav == NAV_DOWN) scroll_sel(&s_lvl_sel, &s_lvl_top, LVL_COUNT, 1, LVL_VISIBLE);
+        else if (nav == NAV_B) s_screen = SCR_MENU;
+        else if (nav == NAV_A) lvl_play(s_lvl_sel, settings_ini, rom_cfg_path, rom_out, rom_cap);
         break;
     case SCR_SAVES:
         if (nav == NAV_UP) { s_sav_sel = (s_sav_sel + SAV_SLOT_COUNT - 1) % SAV_SLOT_COUNT; s_del_arm = -1; }
@@ -773,6 +832,8 @@ int boogerman_launcher_run(const char *initial_rom, char *rom_out, size_t rom_ca
     s_sav_sel = 0;
     s_cht_sel = 0;
     s_del_arm = -1;
+    s_lvl_sel = 0;
+    s_lvl_top = 0;
     /* local_states stores slots beside settings.ini (exe dir / GENESIS_USER_DIR). */
     path_parent(s_save_dir, sizeof s_save_dir, settings_ini);
     norm_dir(s_save_dir);

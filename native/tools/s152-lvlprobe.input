@@ -1,0 +1,25 @@
+# s152 M7c level-select RE probe: replicate the password-match success state
+# (guest 015EC4-015F30) at the interactive title, then let the guest's own
+# commit/load chain run. Mode word is edited per run (see s152-lvlprobe.ps1).
+# Boot prefix = cheats-verify.input (proven title window).
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+# password-success RAM state (015EC4..015F24): mode word -> 0244, lives=2,
+# score/flags cleared, 0258=0, 0242=0, 0284=(0284&2)|5.
+WRITE_RAM16 0xFF0244 0x0010
+WRITE_RAM16 0xFF0258 0x0000
+WRITE_RAM16 0xFF0242 0x0000
+WRITE_RAM8  0xFF022E 0x02
+WRITE_RAM16 0xFF0230 0x0000
+WRITE_RAM16 0xFF0236 0x0000
+WRITE_RAM8  0xFF0240 0x00
+WRITE_RAM8  0xFF0241 0x00
+WRITE_RAM8  0xFF0232 0x00
+WRITE_RAM8  0xFF0234 0x00
+WRITE_RAM16 0xFF0284 0x0005
+WAIT 2500
+SCREENSHOT s152-lvlprobe.png
+DUMP_RAM s152-lvlprobe.bin
+WAIT 2
+EXIT

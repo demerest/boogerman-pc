@@ -85,9 +85,12 @@ constants in ../tests/ANCHORS.md.
   in-game hotkeys documented in PLAY.txt); cheat pin semantics corrected
   s150 (F-005: byte-vs-word clobber + true cape counter FF1A3E); s151
   split throws/burps (F-006: 4 knobs LIVES/HEALTH/THROWS/BURPS). c level
-  select NEXT (needs spawn/config table RE). d/e local/online co-op
-  research-heavy. F-001 WS end-of-map fix deferred until M7 complete
-  (Next Work item 6).
+  select DONE s152 (launcher LEVEL SELECT over the 25 password-table resume
+  points; engine one-shot title injection = the guest password-match state;
+  engine Win+Linux battery-proven, off byte-identical). d/e local/online
+  co-op research-heavy. F-001 WS end-of-map fix deferred until M7 complete
+  (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
+  (Next Work item 8), not caused by level select.
 
 ## Next Work
 
@@ -193,9 +196,14 @@ cheats semantics on the published Win binary).
       (drain 009C5A restored per frame; FF023F cadence flag untouched).
       CHEATS screen = 4 rows; battery covers 023E poke+dump ON/OFF +
       burp pin count + launcher burps persist.
-   c. Level select — mode/flush-chain writes (FF0244/FF0254 staging +
-      008832 flush chain, s91/s126); needs per-level spawn/config table
-      RE (006EFE/09CBC4). NEXT.
+   c. DONE s152: level select — launcher LEVEL SELECT lists the 25
+      password-table mode words (ROM 005EC4, 10-byte entries: 4 icon words +
+      mode word); A hands off GENESIS_LEVEL_SELECT and the engine replicates
+      the guest password-match success state (015EC4-015F24) at the title
+      window, loading through the normal commit chain. Engine Win+Linux
+      battery-proven (level-verify.input, no pokes), off byte-identical.
+      Password loads skip the level card => rows labelled stage index + mode
+      word; human-readable world names are a follow-up.
    d. Local co-op mod — second player object via guest-code injection
       (object create 011104, pad-2 pipeline); research-heavy.
    e. Online co-op mod — netplay/rollback over the runner's rollback
@@ -219,6 +227,18 @@ cheats semantics on the published Win binary).
    the "read16 byte-lane-swapped" claim also retracted (the bus reads are
    correct big-endian; the seam hazard is m68k_read* scheduler side
    effects — use glue_peek).
+8. OPEN (discovered s152; PRE-EXISTING before any s152 edit): hybrid
+   census/EU anchors drift — US f100 insns=1193038 chunk_yields=61808 (vs
+   anchor 1194159/61816), EU f2024 pc=000079 (vs 005158) — while the SAME
+   hybrid with GENESIS_FORCE_INTERP=1 matches the engine census EXACTLY
+   (1194153/61816). So runtime/glue/audio are correct and the drift is
+   isolated to the emitted-C / m68k-recomp-core codegen path. Present in the
+   session-start build before s152; clean-first rebuild + idempotent patch
+   re-apply did not cure it. Core worktree sits at local s140 checkpoint
+   030ffdd (submem emission + abs.L addmem) beyond its recorded gitlink
+   6b31838; recompiler v0.1.3 skips the 'submem' widescreen site. Do NOT
+   retune the anchors; bisect core/recompiler/game.toml separately. The
+   engine (public-safe) build and the s152 level select are unaffected.
 
 ## Toolchain notes (this machine)
 

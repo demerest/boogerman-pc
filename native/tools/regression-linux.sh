@@ -108,6 +108,23 @@ echo "off: cape1=$(ram_word "$CVB1" 1A3E) lives1=$(ram_byte "$CVB1" 022E) ammo1=
 [ "$(ram_byte "$CVB1" 023E)" = "0" ]; check cheats-off-burp-untouched $?
 rm -f "$CVB1" "$CVB2"
 
+echo '== level select ON: title injection loads mode 10 (no pokes) =='
+# s152 M7c: GENESIS_LEVEL_SELECT arms the one-shot title injection; the guest
+# never enters field mode 0x10 without START, so reaching it proves the load.
+LVINP=$R/native/tools/level-verify.input
+LVB=$R/native/build-linux/level-verify.bin
+rm -f "$LVB"
+GENESIS_LEVEL_SELECT=10 "$E" "$U" --input-script "$LVINP" --capture-out "$CAP/s152llv" --capture-to 6000 --capture-every 6000 > "$CAP/s152llv.log" 2>&1
+grep 'BOOGERMAN-LEVEL' "$CAP/s152llv.log" | head -3
+grep -q '\[BOOGERMAN-LEVEL\] injected mode=10' "$CAP/s152llv.log"; check level-select-injected $?
+[ "$(ram_word "$LVB" 0244)" = "0010" ]; check level-select-mode10 $?
+[ "$(ram_byte "$LVB" 022E)" = "2" ]; check level-select-lives2 $?
+rm -f "$LVB"
+
+echo '== level select OFF: seam inert (no injection log) =='
+"$E" "$U" --input-script "$INP" --capture-out "$CAP/s152llv0" --capture-to 3200 --capture-every 3200 > "$CAP/s152llv0.log" 2>&1
+grep -q 'BOOGERMAN-LEVEL' "$CAP/s152llv0.log"; [ $? -ne 0 ]; check level-select-off-inert $?
+
 echo '== WS on census + receipt + route + dbg1 =='
 GENESIS_CYCLE_STATS=1 GENESIS_WIDESCREEN=1 "$E" "$U" --capture-out "$CAP/s149lc1" --capture-to 99 --capture-every 99 > "$CAP/s149lc1.log" 2>&1
 grep -E 'CYC-STATS|BOOGERMAN-VIDEO' "$CAP/s149lc1.log"

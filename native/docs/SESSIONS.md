@@ -4388,3 +4388,58 @@ RETRACTED/SUPERSEDED markers.
   * => Next: user re-test of v0.5.2 cheats; M7 c level select (spawn-table
     RE); F-001 after M7.
 
+- **Session 152 (2026-12-01): M7c LEVEL SELECT DONE — launcher LEVEL SELECT
+  over the game's own password resume points; engine one-shot title injection
+  replicates the guest password-match success state. Engine Win+Linux
+  battery-proven, off byte-identical. Hybrid codegen drift found PRE-EXISTING
+  (Next Work 8), not caused by this change.**
+  * RE (password system = level identity): title "Pass" toilet -> password
+    screen, 4 icon slots FF020A/020C/020E/0210 (0..9; LEFT/RIGHT select slot,
+    UP/DOWN cycle, START validate). Validator 015E6E compares the slots
+    against the password table ROM 005EC4 (10-byte entries: 4 icon words +
+    mode word; FFFF sentinel @005FBE; 25 entries). On match 015EC4 writes the
+    entry's mode word straight to FF0244, then 022E=2, 0230/0236/0240/0241/
+    0232/0234=0, 0258=0, 0242=0, 0284=(0284&2)|5 -> normal commit 005062 ->
+    00515A config decompress (006EFE[mode*2] -> 09CBC4[N*4] -> FF0A50). The
+    mode word IS the level. Self-consistency: config+7 (FF0A57) =
+    -(password index+1) feeds the password DISPLAY routine 005E7E; mode 10
+    cfg+7=FA -> entry 5 -> mode 10. Mode words (table order): 1B 1C 1D 1E 07
+    10 11 12 13 06 0B 0C 0D 0E 09 15 18 16 19 08 20 21 22 23 0A.
+  * FEATURE: launcher LEVEL SELECT (menu idx6; menu now 8 rows, QUIT 6->7)
+    lists the 25 modes as STAGE nn (MODE xx); A hands off
+    GENESIS_LEVEL_SELECT=<hex> via in-process putenv (GENESIS_BOOT_STATE
+    style, never persisted). Engine boogerman_level_select_frame() at the
+    frame-prep seam (bv_renderer_enabled) waits for the interactive-title
+    window (0244=0034 && 1506=0160, +300f) then replicates 015EC4-015F24
+    verbatim once; US-only (g_genesis_pal gate). Normal PLAY and SAVES
+    load+play clear the env so they still boot to title / the save.
+  * PROOF: tools/level-verify.input (NO measurement pokes) with
+    GENESIS_LEVEL_SELECT=10 reaches field mode 0x10 WITHOUT START (attract
+    cycles 34-37, never 0x10) => the injection committed; dump 0244=0010,
+    022E=02. OFF => no BOOGERMAN-LEVEL log line; f13000 hash unchanged
+    85BE2764…7978c. Launcher row0 pick => "[BOOGERMAN-LEVEL] armed mode=1B".
+    Added to the canonical battery Win+Linux (level-select-injected /
+    -mode10 / -lives2 / -off-inert; Win launcher-level-handoff). Menu-index
+    shift fixed the cheats-persist / SAVES-delete event scripts (+1 down).
+  * ENUMERATION: tools/s152-lvlenum.ps1 fresh-boot injection per mode +
+    gameplay capture (captures-us/s152cards, 25 shots). Password loads SKIP
+    the level intro card, so world names are NOT readable from captures;
+    rows labelled stage index + mode word, world naming = follow-up.
+    LOAD_STATE shortcut REFUTED: it shifts the commit phase (title still
+    shown at +800/+1200, fade only ~+2000) — use fresh boot for injection.
+  * HYBRID DRIFT (PRE-EXISTING, Next Work 8): Win battery hybrid checks FAIL
+    (US f100 insns=1193038/61808 vs anchor 1194159/61816; EU f2024 pc=000079
+    vs 005158) but the SAME hybrid with GENESIS_FORCE_INTERP=1 == engine
+    census EXACT (1194153/61816) => runtime/glue correct, drift isolated to
+    emitted-C/core codegen. Present in the session-start build BEFORE any
+    s152 edit; clean-first rebuild + apply-engine-patch (both already
+    applied) did not cure. Core worktree at local s140 checkpoint 030ffdd
+    (submem/addmem) beyond recorded gitlink 6b31838; recompiler v0.1.3 skips
+    the 'submem' site. Anchors NOT retuned. Engine/public build unaffected.
+  * REGRESSION: engine Win 35 checks PASS incl. all 4 level-select + launcher
+    handoff; Linux **30/30 ALL PASS** incl. level select; OFF f13000
+    byte-identical Win=Linux. Win hybrid 4 checks FAIL = the pre-existing
+    drift above (35/39), reported honestly, not retuned.
+  * => Next: user play-test of LEVEL SELECT; world-name labels; hybrid
+    codegen drift bisect (Next Work 8); M7 d/e co-op; F-001 after M7.
+

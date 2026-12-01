@@ -240,8 +240,9 @@ echo '== launcher SAVES UI shot + CHEATS toggle persist (no capture flags!) =='
 $env:GENESIS_LAUNCHER_TEST_ROM = $U
 $env:GENESIS_LAUNCHER_SHOT = "$cap\s149ui"
 # menu idx4 SAVES; back; idx5 CHEATS; toggle lives (row0); down x3 to burps
-# (row3, s151 4-row screen); toggle; back; idx6 QUIT (persist)
-$env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,a,b,down,a,a,down,down,down,a,b,down,a'
+# (row3, s151 4-row screen); toggle; back; idx7 QUIT (persist). s152 inserted
+# LEVEL SELECT at idx6, so QUIT moved 6->7 (one extra down before the final a).
+$env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,a,b,down,a,a,down,down,down,a,b,down,down,a'
 RunBounded $E '' "$cap\s149ui.log" 30000
 $persist = Select-String -Path $ini -Pattern 'lives = 1' -ErrorAction SilentlyContinue
 $persistBurp = Select-String -Path $ini -Pattern 'burps = 1' -ErrorAction SilentlyContinue
@@ -267,9 +268,36 @@ ClearGenesisEnv
 echo '== launcher SAVES delete (x twice) removes slot =='
 $slotBefore = Test-Path $slot
 $env:GENESIS_LAUNCHER_TEST_ROM = $U
-$env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,a,x,x,b,down,down,a'
+$env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,a,x,x,b,down,down,down,a'
 RunBounded $E '' "$cap\s149dl.log" 30000
 Check 'launcher-delete-slot' ($slotBefore -and -not (Test-Path $slot))
+Remove-Item $ini -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
+echo '== engine level select ON: title injection loads mode 10 (no pokes) =='
+# s152 M7c: GENESIS_LEVEL_SELECT arms the one-shot title injection; the guest
+# never enters field mode 0x10 without START, so reaching it proves the load.
+$env:GENESIS_LEVEL_SELECT = '10'
+& $E $U --input-script "$nat\tools\level-verify.input" --capture-out "$cap\s152lv" --capture-to 6000 --capture-every 6000 > "$cap\s152lv.log" 2>&1
+Show "$cap\s152lv.log" 'BOOGERMAN-LEVEL' 3
+$lvbin = "$nat\build\Release\level-verify.bin"
+Check 'level-select-injected' ([bool](Select-String -Path "$cap\s152lv.log" -Pattern '\[BOOGERMAN-LEVEL\] injected mode=10'))
+Check 'level-select-mode10' ((RamWord $lvbin 0x0244) -eq 0x10)
+Check 'level-select-lives2' ((RamByte $lvbin 0x022E) -eq 2)
+Remove-Item $lvbin -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
+echo '== engine level select OFF: seam inert (no injection log) =='
+& $E $U --input-script $inp --capture-out "$cap\s152lv0" --capture-to 3200 --capture-every 3200 > "$cap\s152lv0.log" 2>&1
+Check 'level-select-off-inert' (-not (Select-String -Path "$cap\s152lv0.log" -Pattern 'BOOGERMAN-LEVEL'))
+ClearGenesisEnv
+
+echo '== launcher LEVEL SELECT: row pick hands off GENESIS_LEVEL_SELECT =='
+# menu idx6 LEVEL SELECT (s152); a opens, a plays row0 = mode 1B.
+$env:GENESIS_LAUNCHER_TEST_ROM = $U
+$env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,down,down,a,a'
+RunBounded $E '' "$cap\s152ll.log" 15000
+Check 'launcher-level-handoff' ([bool](Select-String -Path "$cap\s152ll.log" -Pattern '\[BOOGERMAN-LEVEL\] armed mode=1B'))
 Remove-Item $ini -ErrorAction SilentlyContinue
 ClearGenesisEnv
 

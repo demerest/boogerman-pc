@@ -8,4 +8,7 @@ extern const GameVideo boogerman_video;
 /* s148 M7b: opt-in cheat pins, applied once per guest frame at frame prep
  * (renderer_enabled seam); defined in boogerman_engine_adapter.c. */
 void boogerman_cheats_frame(void);
+/* s152 M7c: one-shot level-select injection at the same seam; armed by
+ * GENESIS_LEVEL_SELECT=<mode word hex> (launcher putenv handoff). */
+void boogerman_level_select_frame(void);
 #endif

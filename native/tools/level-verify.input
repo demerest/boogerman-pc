@@ -1,0 +1,10 @@
+# s152 M7c: engine one-shot level select (GENESIS_LEVEL_SELECT=10 set by the
+# battery). NO measurement pokes: the guest boots to the attract/title cycle
+# (modes 34-37) and never enters field mode 0x10 without START, so reaching
+# 0x10 here proves the engine's title-window injection committed and loaded.
+# WAIT 1200 lets the level settle (player spawn + HUD) before the dump.
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 1200
+DUMP_RAM level-verify.bin
+WAIT 2
+EXIT
