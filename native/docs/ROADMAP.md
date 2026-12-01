@@ -4113,8 +4113,16 @@ Sessions section; the ordered open plan lives in Next Work.
     s148-diag.ps1, s148-vint-probe.ps1. Carrier diff regenerated
     (app_config.[ch] + main.c boot-state hunk); reverse-check RC=0.
     Gitlinks stay 9907e77f40 / 6f705f2.
+  * RELEASE v0.5.0 PUBLISHED (user-approved):
+    github.com/demerest/boogerman-pc/releases/tag/v0.5.0, assets
+    boogerman-engine-win64.zip + boogerman-engine-linux64.tar.gz. Fresh
+    no-dumps clone (pubclone148, gitlinks 9907e77f40/6f705f2) builds
+    Win+Linux; census EXACT 1194153/61816/81/11 on extracted zip/tarball
+    AND clone-built binaries (Win+Linux), 400px WS receipt on extracted
+    zip. Linux working-tree battery: OFF byte-identical (sha 85be2764…),
+    WS-on EXACT + dbg1 0/320, EU EXACT, cheats pins, boot-state fallback.
   * => Next: M7 c level select (spawn-table RE), then d/e co-op; WS
-    end-of-map fix after M7 (item 6); public v0.5.0 release this session.
+    end-of-map fix after M7 (item 6).
 
 ## Next Work
 
@@ -4126,7 +4134,9 @@ private v0.1.2 stays current for the ROM-derived hybrid profiles);
 s143 public-safe v0.3.0 PUBLISHED (M6 widescreen; user-approved);
 s146 public-safe v0.4.0 PUBLISHED (HD redraw + high refresh; user-approved);
 s147 deferred widescreen polish DONE (true 16:9 400x224 + margin-continuity
-root cause; M6 complete; no new release — next public upload needs approval).
+root cause; M6 complete); s148 M7 easy items (SAVES management + CHEATS)
+DONE + public-safe v0.5.0 PUBLISHED (user-approved; WS end-of-map
+flicker/shake documented, fix deferred until M7 complete).
 
 1. CLOSED s138: M6 stage 1 widescreen presentation — [widescreen] config
    in both profiles + engine adapter (M3 ram_layout refresh), launcher
