@@ -5,4 +5,7 @@
 #define BOOGERMAN_VIDEO_H
 #include "game_video.h"
 extern const GameVideo boogerman_video;
+/* s148 M7b: opt-in cheat pins, applied once per guest frame at frame prep
+ * (renderer_enabled seam); defined in boogerman_engine_adapter.c. */
+void boogerman_cheats_frame(void);
 #endif

@@ -147,6 +147,64 @@ index 12b26b0..cce5599 100644
  /* Returns true if addr is a known instruction-start per the disasm code-addr
   * oracle. If no code_addrs_file was loaded (code_addr_count == 0) this returns
   * true for every address (gating disabled — prior behavior). */
+diff --git a/runner/app_config.c b/runner/app_config.c
+index 1f3f7f8..e25d99f 100644
+--- a/runner/app_config.c
++++ b/runner/app_config.c
+@@ -46,6 +46,9 @@ void app_config_defaults(void)
+     g_app_config.rewind_depth     = 60;
+     g_app_config.rewind_interval  = 6;
+     g_app_config.replay_diagnostics = 1;
++    g_app_config.cheat_lives      = 0;
++    g_app_config.cheat_health     = 0;
++    g_app_config.cheat_ammo       = 0;
+ }
+ 
+ /* ---- tiny ini helpers ---------------------------------------------------- */
+@@ -117,6 +120,7 @@ int app_config_load(const char *path)
+             else if (!strcmp(name, "mods.widescreen")) section = 3;
+             else if (!strcmp(name, "rewind"))   section = 4;
+             else if (!strcmp(name, "mods.diagnostics")) section = 5;
++            else if (!strcmp(name, "cheats"))   section = 6;
+             else if (!strcmp(name, "input.p1")) section = 10;
+             else if (!strcmp(name, "input.p2")) section = 11;
+             else if (!strcmp(name, "input.p3")) section = 12;
+@@ -173,6 +177,10 @@ int app_config_load(const char *path)
+             else if (!strcmp(key, "interval")) g_app_config.rewind_interval = atoi(val);
+         } else if (section == 5) {
+             if (!strcmp(key,"enabled")) g_app_config.replay_diagnostics=atoi(val)!=0;
++        } else if (section == 6) {
++            if (!strcmp(key, "lives"))  g_app_config.cheat_lives  = atoi(val) != 0;
++            else if (!strcmp(key, "health")) g_app_config.cheat_health = atoi(val) != 0;
++            else if (!strcmp(key, "ammo"))   g_app_config.cheat_ammo   = atoi(val) != 0;
+         } else if (section >= 10 && section < 10 + INPUT_MAX_PLAYERS) {
+             PlayerInput *pi = &g_input_map.p[section - 10];
+             if      (!strcmp(key, "device"))   pi->device       = atoi(val);
+@@ -247,6 +255,9 @@ int app_config_save(const char *path)
+     fprintf(f, "[mods.widescreen]\nenabled = %d\naspect = %s\n\n",
+             g_app_config.custom_widescreen, app_config_aspect_mode(g_app_config.custom_aspect));
+     fprintf(f,"[mods.diagnostics]\nenabled = %d\n\n",g_app_config.replay_diagnostics);
++    fprintf(f, "[cheats]\nlives = %d\nhealth = %d\nammo = %d\n\n",
++            g_app_config.cheat_lives, g_app_config.cheat_health,
++            g_app_config.cheat_ammo);
+ 
+     for (int p = 0; p < INPUT_MAX_PLAYERS; ++p) write_player(f, p);
+ 
+diff --git a/runner/app_config.h b/runner/app_config.h
+index 6babc61..d423eb9 100644
+--- a/runner/app_config.h
++++ b/runner/app_config.h
+@@ -40,6 +40,10 @@ typedef struct AppConfig {
+     int rewind_depth;       /* snapshot slots */
+     int rewind_interval;    /* guest frames between snapshots */
+     int replay_diagnostics; /* default-on replayable player feedback */
++    /* cheats (M7b s148): opt-in guest RAM pins, engine V-int hook; off = untouched */
++    int cheat_lives;
++    int cheat_health;
++    int cheat_ammo;
+ } AppConfig;
+ 
+ extern AppConfig g_app_config;
 diff --git a/runner/audio.c b/runner/audio.c
 index c2b8857..6333982 100644
 --- a/runner/audio.c
@@ -1661,7 +1719,7 @@ index dc913ac..d14282b 100644
  /* Per-run diagnostics (the manifest/floor layers read these). */
  extern uint32_t g_m68ki_bad_pc;      /* PC of the offending instruction (UNIMPL) */
 diff --git a/runner/main.c b/runner/main.c
-index 771b446..9dd9249 100644
+index 771b446..bbe1d73 100644
 --- a/runner/main.c
 +++ b/runner/main.c
 @@ -259,6 +259,11 @@ static int run_picker_cmd(const char *cmd, char *out, size_t max_len)
@@ -1908,7 +1966,26 @@ index 771b446..9dd9249 100644
      fprintf(stderr, "[pacer] target frame rate: %.4f fps\n", target_fps);
      int debug_port = debug_port_cli ? debug_port_cli :
                       (debug_port_from_ini ? debug_port_from_ini :
-@@ -3976,6 +4120,7 @@ session_begin:;
+@@ -3491,6 +3635,18 @@ int main(int argc, char *argv[])
+             fprintf(stderr, "[MEM-WRITE-LOG] failed to arm (spec=%s)\n", mem_write_log_spec);
+     }
+ 
++    /* s148 M7a: the launcher's SAVES screen hands a slot over in-process via
++     * GENESIS_BOOT_STATE (putenv); load it like --load-state but fall back to
++     * a normal boot on failure instead of aborting the play session. */
++    if (!capture_state) {
++        const char *bs = getenv("GENESIS_BOOT_STATE");
++        if (bs && *bs) {
++            if (runner_load_state_file(bs))
++                fprintf(stderr, "[launcher] boot state %s\n", bs);
++            else
++                fprintf(stderr, "[launcher] boot state failed: %s\n", bs);
++        }
++    }
+     if (capture_state && !runner_load_state_file(capture_state)) {
+         fprintf(stderr, "[capture] --load-state failed: %s\n", capture_state);
+         return 2;
+@@ -3976,6 +4132,7 @@ session_begin:;
            else
  #endif
            collect_sim_input(&sim_in);
@@ -1916,7 +1993,7 @@ index 771b446..9dd9249 100644
            GenesisSimAudio sim_audio = {
                (int16_t *)s_fm_accum,  FM_ACCUM_FRAMES,  &s_fm_count,
                (int16_t *)s_psg_accum, PSG_ACCUM_FRAMES, &s_psg_count };
-@@ -4189,6 +4334,23 @@ session_begin:;
+@@ -4189,6 +4346,23 @@ session_begin:;
  
          if (g_game_spec.state_size) host_state_tick();
  
@@ -1940,7 +2017,7 @@ index 771b446..9dd9249 100644
          /* Tick the input script (if loaded). RAM read helpers route
           * through clownmdemu's main RAM via emu_read8/16 â€” same
           * accessors the cmd_server uses. Auto-exit if the script
-@@ -4211,6 +4373,8 @@ session_begin:;
+@@ -4211,6 +4385,8 @@ session_begin:;
                      runner_dump_ram_file(state_path);
                  if (input_script_take_vram_dump(state_path, sizeof(state_path)))
                      runner_dump_vram_file(state_path);
@@ -1949,7 +2026,7 @@ index 771b446..9dd9249 100644
                  if (input_script_take_screenshot(state_path, sizeof(state_path)))
                      runner_write_screenshot_file(state_path);
              }
-@@ -4237,6 +4401,20 @@ session_begin:;
+@@ -4237,6 +4413,20 @@ session_begin:;
                  if(!genesis_host_stream_flush_all())fprintf(stderr,"[capture] final write failed\n");
                  genesis_replay_shutdown();
                  report_z80_sync();
@@ -1970,7 +2047,7 @@ index 771b446..9dd9249 100644
                  return input_script_exit_code();
              }
          }
-@@ -4711,6 +4889,7 @@ session_begin:;
+@@ -4711,6 +4901,7 @@ session_begin:;
                (unsigned long long)g_cvblank_fires_total,
                g_dbg_b64_count, g_dbg_b5e_count, g_dbg_b88_count); }
      report_z80_sync();

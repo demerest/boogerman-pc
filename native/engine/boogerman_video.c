@@ -83,6 +83,7 @@
  * byte-identical 4:3.
  */
 #include "boogerman_video.h"
+#include "app_config.h"
 #include "game_layout.h"
 #include "genesis_runtime.h"
 #include "genesis_host_mem.h"
@@ -177,7 +178,37 @@ static int bv_width(int dw, int dh, int nw, int nh) {
     return BV_CANVAS;
 }
 
-static int bv_renderer_enabled(void) { return s_on; }
+/* s148 M7b: opt-in cheats, applied once per guest frame at frame preparation
+ * (renderer_enabled is sampled unconditionally by game_video_prepare_frame
+ * before machine_run_frame, in every mode/target). A fixed V-int-entry PC hook
+ * was tried first and refuted: the boot/title handler is 004DF0 (cart vector)
+ * but gameplay delivers a different entry, so pins never applied mid-level.
+ * Pins from the M3 RAM map: lives FF022E floored at the starting 2 (extra
+ * lives kept), health FF023E and burp ammo FF023C held at the probe-measured
+ * full 0x20. Writes only while the matching [cheats] knob is on and the guest
+ * is past boot (mode word nonzero); all off => zero writes, guest untouched.
+ * Defined here (not the engine adapter) so every target that links this
+ * adapter resolves the symbol. */
+static int bv_cheats_on(void) {
+    return g_app_config.cheat_lives || g_app_config.cheat_health ||
+           g_app_config.cheat_ammo;
+}
+
+/* Unconditional pin writes each frame (the pre-raster bus read16 helper is
+ * byte-lane-swapped, so no read-back condition; m68k_write16 stores correctly,
+ * proven by OBJ-TL). Pinning to the starting/full value is exactly the
+ * "infinite" cheat semantics. All knobs off => zero writes, guest untouched. */
+void boogerman_cheats_frame(void) {
+    if (!bv_cheats_on()) return;
+    if (g_app_config.cheat_lives)  m68k_write16(0x00FF022E, 2);
+    if (g_app_config.cheat_health) m68k_write16(0x00FF023E, 0x20);
+    if (g_app_config.cheat_ammo)   m68k_write16(0x00FF023C, 0x20);
+}
+
+static int bv_renderer_enabled(void) {
+    boogerman_cheats_frame();   /* s148 M7b: per-frame seam, all modes */
+    return s_on;
+}
 static int bv_raster_enabled(const GVDP *v) { (void)v; return 1; }
 
 /* Packed plane index identical to fetch_plane_span's attr|nib|opaque lane:

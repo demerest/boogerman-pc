@@ -17,6 +17,9 @@
 #include "boogerman_video.h"
 #include <stdio.h>
 
+/* s148 M7b cheat pins live in boogerman_video.c (boogerman_cheats_frame),
+ * linked by every target; the adapter only keeps the widescreen hooks. */
+
 /* s139 M6 stage 2: runtime equivalent of the profiles' [[widescreen_site]]
  * addreg/subreg cull-window widening (same eight PCs in US and EU). The
  * interpreter invokes the hook BEFORE the site instruction; pre-adjust D0

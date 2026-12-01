@@ -14,12 +14,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <time.h>
 
 #ifdef _WIN32
 #include <windows.h>
 #else
 #include <dirent.h>
-#include <sys/stat.h>
 #endif
 
 #define LW 640
@@ -28,9 +29,24 @@
 enum { C_BG = 0xFF14181C, C_SEL = 0xFF2E4A62, C_TXT = 0xFFFFFFFF,
        C_DIM = 0xFF9AA7B4, C_GRN = 0xFF59D867, C_YEL = 0xFFE8C84A };
 
-enum { NAV_NONE = -1, NAV_UP, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_A, NAV_B, NAV_START };
+enum { NAV_NONE = -1, NAV_UP, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_A, NAV_B, NAV_START, NAV_X };
 
-enum { SCR_MENU, SCR_ROM, SCR_CTL, SCR_SET };
+enum { SCR_MENU, SCR_ROM, SCR_CTL, SCR_SET, SCR_SAVES, SCR_CHEATS };
+
+/* s148 M7a: the runner's local_states infra owns native_save_N.bin (+ .thumb)
+ * next to settings.ini; the launcher browses, loads (boot-state handoff) and
+ * deletes them. In-game saving stays on the runner hotkeys. */
+#define SAV_SLOT_COUNT 9
+#define SAV_THUMB_W 128
+#define SAV_THUMB_H 90
+typedef struct {
+    int exists, has_thumb;
+    char when[24];
+    uint32_t thumb[SAV_THUMB_W * SAV_THUMB_H];
+} SavSlot;
+static SavSlot s_slots[SAV_SLOT_COUNT];
+static char s_save_dir[600];
+static int s_sav_sel, s_cht_sel, s_del_arm = -1;
 
 typedef struct { char name[280]; int is_dir; } RomEntry;
 
@@ -278,8 +294,9 @@ static void draw_menu(void)
     ui_text(16, 66, s_msg[0] ? s_msg :
             (s_rom[0] ? s_rom_info : "PICK YOUR OWN BOOGERMAN DUMP (.GEN/.BIN/.MD)"),
             s_msg[0] ? C_YEL : C_DIM, 1);
-    static const char *rows[] = { "PLAY", "CHOOSE ROM", "CONTROLS", "SETTINGS", "QUIT" };
-    for (int i = 0; i < 5; i++)
+    static const char *rows[] = { "PLAY", "CHOOSE ROM", "CONTROLS", "SETTINGS",
+                                  "SAVES", "CHEATS", "QUIT" };
+    for (int i = 0; i < 7; i++)
         draw_row(100 + i * 26, i == s_menu_sel, rows[i]);
     draw_footer("UP/DOWN MOVE  A/ENTER SELECT  B/ESC BACK  START PLAY");
 }
@@ -391,6 +408,86 @@ static void draw_set(void)
     draw_footer("LEFT/RIGHT ADJUST  A TOGGLE  B BACK");
 }
 
+/* ---- saves / cheats (s148 M7) ------------------------------------------ */
+
+static void sav_path(int slot, int thumb, char *out, size_t cap)
+{
+    snprintf(out, cap, "%s/native_save_%d.bin%s", s_save_dir, slot + 1,
+             thumb ? ".thumb" : "");
+}
+
+static void sav_refresh(void)
+{
+    for (int i = 0; i < SAV_SLOT_COUNT; i++) {
+        SavSlot *sl = &s_slots[i];
+        char path[700];
+        sl->exists = sl->has_thumb = 0;
+        sl->when[0] = 0;
+        sav_path(i, 0, path, sizeof path);
+        struct stat st;
+        if (stat(path, &st) == 0) {
+            sl->exists = 1;
+            struct tm *tm = localtime(&st.st_mtime);
+            if (tm) strftime(sl->when, sizeof sl->when, "%m-%d %H:%M", tm);
+        }
+        sav_path(i, 1, path, sizeof path);
+        FILE *f = fopen(path, "rb");
+        if (f) {
+            char magic[8];
+            if (fread(magic, 1, 8, f) == 8 && !memcmp(magic, "GTHUMB1", 8) &&
+                fread(sl->thumb, sizeof(uint32_t), SAV_THUMB_W * SAV_THUMB_H, f)
+                    == SAV_THUMB_W * SAV_THUMB_H)
+                sl->has_thumb = 1;
+            fclose(f);
+        }
+    }
+}
+
+static void draw_saves(void)
+{
+    draw_header("SAVES");
+    for (int i = 0; i < SAV_SLOT_COUNT; i++) {
+        char text[120];
+        if (s_slots[i].exists)
+            snprintf(text, sizeof text, "SLOT %d: USED %s", i + 1, s_slots[i].when);
+        else
+            snprintf(text, sizeof text, "SLOT %d: EMPTY", i + 1);
+        if (i == s_sav_sel) gen_ovl_fill_rect(s_fb, LW, LH, 8, 61 + i * 24, 440, 22, C_SEL);
+        ui_text(16, 64 + i * 24, text, i == s_sav_sel ? C_TXT : C_DIM, 2);
+    }
+    gen_ovl_stroke_rect(s_fb, LW, LH, 468, 62, SAV_THUMB_W + 4, SAV_THUMB_H + 4, C_DIM);
+    if (s_slots[s_sav_sel].has_thumb) {
+        for (int y = 0; y < SAV_THUMB_H; y++)
+            memcpy(&s_fb[(64 + y) * LW + 470],
+                   &s_slots[s_sav_sel].thumb[y * SAV_THUMB_W],
+                   SAV_THUMB_W * sizeof(uint32_t));
+    } else {
+        gen_ovl_fill_rect(s_fb, LW, LH, 470, 64, SAV_THUMB_W, SAV_THUMB_H, C_BG);
+        ui_text(478, 100, s_slots[s_sav_sel].exists ? "NO PREVIEW" : "EMPTY", C_DIM, 1);
+    }
+    ui_text(16, 288, "IN-GAME: SHIFT+F1-F9 SAVE  HOLD F1-F9 LOAD", C_DIM, 1);
+    ui_text(16, 302, "PAD: LB SAVE  RB HOLD LOAD  BACK+RB BROWSER", C_DIM, 1);
+    draw_footer("A LOAD+PLAY  X/DEL DELETE  B BACK");
+}
+
+enum { CHT_LIVES, CHT_HEALTH, CHT_AMMO, CHT_COUNT };
+
+static void draw_cheats(void)
+{
+    draw_header("CHEATS");
+    const int on[CHT_COUNT] = { g_app_config.cheat_lives, g_app_config.cheat_health,
+                                g_app_config.cheat_ammo };
+    static const char *name[CHT_COUNT] = { "INFINITE LIVES", "INFINITE HEALTH", "INFINITE BURPS" };
+    for (int i = 0; i < CHT_COUNT; i++) {
+        char text[120];
+        snprintf(text, sizeof text, "%s: %s", name[i], on[i] ? "ON" : "OFF");
+        draw_row(64 + i * 24, i == s_cht_sel, text);
+    }
+    ui_text(16, 160, "OPT-IN MODS - ALL OFF KEEPS THE GUEST UNTOUCHED", C_DIM, 1);
+    ui_text(16, 174, "PINS APPLY AT EACH V-INT WHILE PLAYING", C_DIM, 1);
+    draw_footer("LEFT/RIGHT/A TOGGLE  B BACK");
+}
+
 static void draw_rebind(void)
 {
     gen_ovl_fill_rect(s_fb, LW, LH, 80, 140, 480, 80, C_SEL);
@@ -408,6 +505,8 @@ static void draw(void)
     case SCR_ROM:  draw_rom(); break;
     case SCR_CTL:  draw_ctl(); break;
     case SCR_SET:  draw_set(); break;
+    case SCR_SAVES: draw_saves(); break;
+    case SCR_CHEATS: draw_cheats(); break;
     }
     if (s_rebind >= 0) draw_rebind();
 }
@@ -520,6 +619,23 @@ static void scroll_sel(int *sel, int *top, int count, int d, int visible)
     if (*sel >= *top + visible) *top = *sel - visible + 1;
 }
 
+static void sav_load_play(int slot, const char *settings_ini, const char *rom_cfg_path,
+                          char *rom_out, size_t rom_cap)
+{
+    if (!s_rom[0]) {
+        s_screen = SCR_ROM;
+        snprintf(s_msg, sizeof s_msg, "SELECT A ROM FIRST");
+        list_dir();
+        return;
+    }
+    char path[700];
+    sav_path(slot, 0, path, sizeof path);
+    static char env[768];
+    snprintf(env, sizeof env, "GENESIS_BOOT_STATE=%s", path);
+    putenv(env);
+    exit_launcher(0, settings_ini, rom_cfg_path, rom_out, rom_cap);
+}
+
 static void handle_nav(int nav, const char *settings_ini, const char *rom_cfg_path,
                        char *rom_out, size_t rom_cap)
 {
@@ -527,8 +643,8 @@ static void handle_nav(int nav, const char *settings_ini, const char *rom_cfg_pa
     s_msg[0] = 0;
     switch (s_screen) {
     case SCR_MENU:
-        if (nav == NAV_UP) s_menu_sel = (s_menu_sel + 4) % 5;
-        else if (nav == NAV_DOWN) s_menu_sel = (s_menu_sel + 1) % 5;
+        if (nav == NAV_UP) s_menu_sel = (s_menu_sel + 6) % 7;
+        else if (nav == NAV_DOWN) s_menu_sel = (s_menu_sel + 1) % 7;
         else if (nav == NAV_B) exit_launcher(1, settings_ini, rom_cfg_path, rom_out, rom_cap);
         else if (nav == NAV_START) try_play(settings_ini, rom_cfg_path, rom_out, rom_cap);
         else if (nav == NAV_A) {
@@ -537,8 +653,44 @@ static void handle_nav(int nav, const char *settings_ini, const char *rom_cfg_pa
             case 1: s_screen = SCR_ROM; list_dir(); break;
             case 2: s_screen = SCR_CTL; s_ctl_sel = 0; s_ctl_top = 0; break;
             case 3: s_screen = SCR_SET; s_set_sel = 0; break;
-            case 4: exit_launcher(1, settings_ini, rom_cfg_path, rom_out, rom_cap); break;
+            case 4: s_screen = SCR_SAVES; s_sav_sel = 0; s_del_arm = -1; sav_refresh(); break;
+            case 5: s_screen = SCR_CHEATS; s_cht_sel = 0; break;
+            case 6: exit_launcher(1, settings_ini, rom_cfg_path, rom_out, rom_cap); break;
             }
+        }
+        break;
+    case SCR_SAVES:
+        if (nav == NAV_UP) { s_sav_sel = (s_sav_sel + SAV_SLOT_COUNT - 1) % SAV_SLOT_COUNT; s_del_arm = -1; }
+        else if (nav == NAV_DOWN) { s_sav_sel = (s_sav_sel + 1) % SAV_SLOT_COUNT; s_del_arm = -1; }
+        else if (nav == NAV_B) s_screen = SCR_MENU;
+        else if (nav == NAV_A) {
+            if (s_slots[s_sav_sel].exists)
+                sav_load_play(s_sav_sel, settings_ini, rom_cfg_path, rom_out, rom_cap);
+            else snprintf(s_msg, sizeof s_msg, "SLOT %d IS EMPTY", s_sav_sel + 1);
+        }
+        else if (nav == NAV_X && s_slots[s_sav_sel].exists) {
+            if (s_del_arm == s_sav_sel) {
+                char p[700];
+                sav_path(s_sav_sel, 0, p, sizeof p); remove(p);
+                sav_path(s_sav_sel, 1, p, sizeof p); remove(p);
+                snprintf(s_msg, sizeof s_msg, "SLOT %d DELETED", s_sav_sel + 1);
+                s_del_arm = -1;
+                sav_refresh();
+            } else {
+                s_del_arm = s_sav_sel;
+                snprintf(s_msg, sizeof s_msg, "PRESS X AGAIN TO DELETE SLOT %d", s_sav_sel + 1);
+            }
+        }
+        break;
+    case SCR_CHEATS:
+        if (nav == NAV_UP) s_cht_sel = (s_cht_sel + CHT_COUNT - 1) % CHT_COUNT;
+        else if (nav == NAV_DOWN) s_cht_sel = (s_cht_sel + 1) % CHT_COUNT;
+        else if (nav == NAV_B) s_screen = SCR_MENU;
+        else if (nav == NAV_LEFT || nav == NAV_RIGHT || nav == NAV_A) {
+            int *v = s_cht_sel == CHT_LIVES ? &g_app_config.cheat_lives :
+                     s_cht_sel == CHT_HEALTH ? &g_app_config.cheat_health :
+                     &g_app_config.cheat_ammo;
+            *v = !*v;
         }
         break;
     case SCR_ROM:
@@ -613,6 +765,13 @@ int boogerman_launcher_run(const char *initial_rom, char *rom_out, size_t rom_ca
     s_msg[0] = 0;
     s_rebind = -1;
     s_result = -1;
+    s_sav_sel = 0;
+    s_cht_sel = 0;
+    s_del_arm = -1;
+    /* local_states stores slots beside settings.ini (exe dir / GENESIS_USER_DIR). */
+    path_parent(s_save_dir, sizeof s_save_dir, settings_ini);
+    norm_dir(s_save_dir);
+    if (!s_save_dir[0]) snprintf(s_save_dir, sizeof s_save_dir, ".");
 
     const char *test_rom = getenv("GENESIS_LAUNCHER_TEST_ROM");
     if (test_rom && *test_rom) {
@@ -652,6 +811,7 @@ int boogerman_launcher_run(const char *initial_rom, char *rom_out, size_t rom_ca
             else if (!strcmp(tok, "a")) n = NAV_A;
             else if (!strcmp(tok, "b")) n = NAV_B;
             else if (!strcmp(tok, "start")) n = NAV_START;
+            else if (!strcmp(tok, "x")) n = NAV_X;
             else if (!strncmp(tok, "key:", 4)) s_syn_key[s_syn_n] = atoi(tok + 4);
             else if (!strncmp(tok, "padbtn:", 7)) s_syn_pad[s_syn_n] = atoi(tok + 7);
             if (n != NAV_NONE || s_syn_key[s_syn_n] >= 0 || s_syn_pad[s_syn_n] >= 0)
@@ -729,6 +889,7 @@ int boogerman_launcher_run(const char *initial_rom, char *rom_out, size_t rom_ca
                 case SDLK_RETURN: case SDLK_SPACE: nav = NAV_A; break;
                 case SDLK_ESCAPE: case SDLK_BACKSPACE: nav = NAV_B; break;
                 case SDLK_p: nav = NAV_START; break;
+                case SDLK_x: case SDLK_DELETE: nav = NAV_X; break;
                 }
             } else if (e.type == SDL_CONTROLLERBUTTONDOWN) {
                 switch (e.cbutton.button) {
@@ -739,6 +900,7 @@ int boogerman_launcher_run(const char *initial_rom, char *rom_out, size_t rom_ca
                 case SDL_CONTROLLER_BUTTON_A: nav = NAV_A; break;
                 case SDL_CONTROLLER_BUTTON_B: nav = NAV_B; break;
                 case SDL_CONTROLLER_BUTTON_START: nav = NAV_START; break;
+                case SDL_CONTROLLER_BUTTON_X: nav = NAV_X; break;
                 }
             } else if (e.type == SDL_CONTROLLERAXISMOTION) {
                 int v = e.caxis.value;

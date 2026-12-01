@@ -93,9 +93,15 @@ Sessions section; the ordered open plan lives in Next Work.
   root cause (RAM map complete both scroll directions; phase-matched
   backtrack self-check 0 mismatches both modes); EXPERIMENTAL label
   dropped, widescreen still opt-in OFF. M6 complete.
-- **M7 — launcher extensions (planned, user request 2026-11-30).**
-  Saves management, cheats, level select, local/online co-op mod.
-  Feasibility notes in Next Work item 3.
+- **M7 — launcher extensions (IN PROGRESS s148, user request 2026-11-30).**
+  a saves management + b cheats DONE s148: launcher SAVES screen (browse /
+  load+play / delete the runner's nine local_states slots, date + picture
+  preview) and CHEATS screen (infinite lives / health / burps, engine
+  frame-prep pins, opt-in OFF); in-game save hotkeys documented in
+  PLAY.txt. c level select next (needs spawn/config table RE), d/e co-op
+  research-heavy. WS end-of-map flicker/shake reported by user s148; fix
+  DEFERRED until M7 complete (Next Work item 6). Feasibility notes in
+  Next Work item 3.
 
 ## Sessions
 
@@ -4060,6 +4066,56 @@ Sessions section; the ordered open plan lives in Next Work.
     9907e77f40 / 6f705f2; carrier reverse-check RC=0.
   * => Next: M7 launcher extensions.
 
+- **Session 148 (2026-12-01): M7 easy items — launcher SAVES management +
+  CHEATS; WS end-of-map flicker/shake documented and DEFERRED (user).**
+  * M7a SAVES: launcher gains a SAVES screen over the runner's local_states
+    slot files (native_save_N.bin + GTHUMB1 .thumb beside settings.ini):
+    nine rows with mtime + 128x90 preview, A = load+play, X/Delete twice =
+    delete. Load+play hands the slot over in-process via putenv
+    GENESIS_BOOT_STATE; runner main.c loads it like --load-state with a
+    normal-boot fallback on failure. In-game save hotkeys (Shift+F1-F9 save,
+    hold F1-F9 load, LB/RB pad, BACK+RB browser, BACK+R3 rewind) documented
+    in PLAY-public.txt. Main menu now 7 rows (SAVES/CHEATS inserted before
+    QUIT; SETTINGS stays index 3 so prior event scripts still work).
+  * M7b CHEATS: launcher CHEATS screen (INFINITE LIVES / HEALTH / BURPS)
+    persisted as [cheats] lives/health/ammo in settings.ini (app_config).
+    Engine applies pins once per guest frame at the frame-prep seam
+    (boogerman_video renderer_enabled, sampled unconditionally by
+    game_video_prepare_frame before machine_run_frame, every mode/target).
+    Pins are UNCONDITIONAL m68k_write16 (lives FF022E=2, health FF023E=0x20,
+    ammo FF023C=0x20): the pre-raster bus read16 helper is byte-lane-swapped
+    so no read-back condition is used; write16 stores correctly (OBJ-TL
+    proven). All knobs off => zero writes, guest untouched.
+    - Refuted seams: fixed V-int-entry PC 004DF0 hook fired only at
+      boot/title (gameplay delivers a different entry); read-conditioned
+      pins failed mid-level due to the swapped read16. Unconditional
+      write16 pins verified: 27003 per-frame writes over 9000 frames incl.
+      mid-level (f5000) and f9000; cheats-on RUN_DONE c149d6b82fc38286
+      (differs from OFF by design).
+  * WS bug (user report, DEFERRED until M7 complete, Next Work item 6):
+    WS-on flicker + screen "shake" at the far end of level maps (sewers
+    unfinishable). Mechanism: at_right / 3-probe `switched` vote have no
+    hysteresis; during exit preload the map RAM re-decompresses so
+    `switched` flips frame-to-frame and margins alternate edge-repeat vs
+    foreign-map synthesis. Evidence captures-us/s148ws (f12600-13000:
+    bounds edge-repeat stripes + exit fade). Mid-level/backtrack unaffected
+    (s147 0-mismatch probes). PLAY-public.txt notes the known issue.
+  * VERIFIED Win (working-tree exe): OFF f100 census EXACT
+    1194153/61816/81/11; OFF route 8 markers + RUN_DONE ac12533fd6cbdff4 +
+    f13000 SHA-256 BYTE-IDENTICAL (85BE2764…); cheats-off hook inert (0
+    writes); WS-on 400px receipt + census EXACT + route 8 markers + RUN_DONE
+    3d1313d20c834738 + EU f2024 EXACT + dbg1 A=0/320 B=0/320; GL HD=2
+    [HD_VERIFY] mismatches=0; hybrid US 1194159 OFF+WS, EU f2024 OFF+WS
+    EXACT. CHEATS UI toggles + persists [cheats] lives=1 on exit. SAVES
+    slot create/load+play/delete exercised (tools/s148-saves-ui.ps1).
+  * Tooling: tools/s148-win-test.ps1, s148-final-win.ps1, s148-linux-test.sh,
+    s148-saves-retest.ps1, s148-saves-ui.ps1, s148-cheats-verify.ps1,
+    s148-diag.ps1, s148-vint-probe.ps1. Carrier diff regenerated
+    (app_config.[ch] + main.c boot-state hunk); reverse-check RC=0.
+    Gitlinks stay 9907e77f40 / 6f705f2.
+  * => Next: M7 c level select (spawn-table RE), then d/e co-op; WS
+    end-of-map fix after M7 (item 6); public v0.5.0 release this session.
+
 ## Next Work
 
 Anticipated, in order. Closed items kept as one-line history.
@@ -4112,14 +4168,29 @@ root cause; M6 complete; no new release — next public upload needs approval).
       widescreen stays opt-in OFF. M6 complete.
 3. M7 launcher extensions (user request 2026-11-30), in feasibility
    order:
-   a. Saves management — save-state slots UI over the runner's rewind
-      snapshot infra (local_states.c); slot files + thumbnails.
-   b. Cheats — launcher menu poking the M3 RAM map (lives FF022E,
-      health FF023E, score FF0230-34, ammo FF023C); writes only while
-      enabled, off ⇒ untouched guest.
+   a. DONE s148: saves management — launcher SAVES screen over the
+      runner's local_states slot files (native_save_N.bin + GTHUMB1
+      .thumb beside settings.ini): nine rows with mtime + 128x90 preview,
+      A = load+play (in-process GENESIS_BOOT_STATE putenv handoff, runner
+      loads it like --load-state with normal-boot fallback), X/Delete
+      twice = delete. In-game saving unchanged (Shift+F1-F9 save, hold
+      F1-F9 load, LB/RB pad, BACK+RB browser, BACK+R3 rewind) and now
+      documented in PLAY.txt. Score-cheat variant not needed for a/b.
+   b. DONE s148: cheats — launcher CHEATS screen (INFINITE LIVES /
+      HEALTH / BURPS) persisted as [cheats] in settings.ini; engine
+      adapter boogerman_cheats_frame() pins at the frame-prep seam
+      (boogerman_video renderer_enabled, sampled unconditionally by
+      game_video_prepare_frame before machine_run_frame, every
+      mode/target): lives FF022E floored at 2, health FF023E / ammo
+      FF023C held at probe-measured full 0x20; gated on mode word
+      nonzero; all off ⇒ zero writes, untouched guest. First attempt
+      (fixed V-int-entry PC 004DF0 hook) REFUTED: boot/title handler is
+      004DF0 per cart vector but gameplay delivers a different entry,
+      so pins never applied mid-level; the frame-prep seam is
+      mode-independent. Launcher ships only in the engine build.
    c. Level select — mode/flush-chain writes (FF0244/FF0254 staging +
       008832 flush chain, s91/s126); needs per-level spawn/config table
-      RE (006EFE/09CBC4).
+      RE (006EFE/09CBC4). NEXT.
    d. Local co-op mod — second player object via guest-code injection
       (object create 011104, pad-2 pipeline); research-heavy.
    e. Online co-op mod — netplay/rollback over the runner's rollback
@@ -4129,6 +4200,15 @@ root cause; M6 complete; no new release — next public upload needs approval).
    cosmetic offsets.
 5. Optional: user Deck play-test of boogerman-engine-linux64.tar.gz
    (same verified runner/SDL stack as the s129 Deck-prebuilt path).
+6. DEFERRED (user s148, fix only after M7 complete): WS-on flicker +
+   screen "shake" at the far end of level maps (sewers unfinishable per
+   user). Mechanism (boogerman_video.c): at_right / 3-probe `switched`
+   vote have no hysteresis; during exit preload the map RAM
+   re-decompresses progressively so `switched` flips frame-to-frame and
+   margins alternate edge-repeat vs foreign-map synthesis => flicker/
+   shake. Candidate fix: latch `switched` until level commit + at_right
+   hysteresis. Evidence: captures-us/s148ws (f12600-13000) + dbg3 tails.
+   Mid-level/backtrack unaffected (s147 0-mismatch probes).
 
 ## Toolchain notes (this machine)
 
