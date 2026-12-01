@@ -70,7 +70,8 @@ constants in ../tests/ANCHORS.md.
   s128–s134 (WSL gcc, GLIBC_2.34 floor, gamescope); GUI launcher +
   engine-only public-safe build s135–s137; public releases v0.2.0 (s137),
   v0.3.0 (s143), v0.4.0 (s146), v0.5.0 (s148, M7 saves+cheats),
-  v0.5.1 (s150, F-005 cheat fix), v0.5.2 (s151, F-006 throw/burp split).
+  v0.5.1 (s150, F-005 cheat fix), v0.5.2 (s151, F-006 throw/burp split),
+  v0.5.3 (s153, M7c level select).
 - **M6 ✓** Enhancements — all stages complete s147, each behind the
   fidelity guarantee (options off ⇒ byte-identical output):
   stage 1 host canvas + toggle (s138); 2a actor draw-cull widening (s139);
@@ -122,7 +123,14 @@ user re-test of v0.5.1: "burps" was the throw ammo; 4-knob CHEATS
 LIVES/HEALTH/THROWS/BURPS, new FF023E burp pin; carrier diff regenerated
 for app_config.[ch]; battery extended both platforms Win 34/34 + Linux
 26/26; fresh-clone census EXACT Win+Linux on extracted assets + 4-knob
-cheats semantics on the published Win binary).
+cheats semantics on the published Win binary);
+s153 M7c level select DONE (s152) + public v0.5.3 PUBLISHED (user-approved;
+launcher LEVEL SELECT over the 25 password-table resume points, engine
+one-shot title injection = guest password-match state; fresh no-dumps clone
+pubclone153 @ 4d0c90b builds Win+Linux engine-only, census EXACT
+1194153/61816/81/11; extracted published zip/tarball receipts: WS 400px +
+level-select mode 10/lives 2 + 4-knob cheats semantics on the published Win
+binary, census on the published Linux binary).
 
 1. CLOSED s138: M6 stage 1 widescreen presentation — [widescreen] config
    in both profiles + engine adapter (M3 ram_layout refresh), launcher

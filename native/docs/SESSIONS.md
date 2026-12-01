@@ -4443,3 +4443,30 @@ RETRACTED/SUPERSEDED markers.
   * => Next: user play-test of LEVEL SELECT; world-name labels; hybrid
     codegen drift bisect (Next Work 8); M7 d/e co-op; F-001 after M7.
 
+- **Session 153 (2026-12-01): public v0.5.3 PUBLISHED (user-approved) — M7c
+  level select assets boogerman-engine-win64.zip / linux64.tar.gz.**
+  * RELEASE: github.com/demerest/boogerman-pc/releases/tag/v0.5.3. Engine-only
+    public-safe package (BoogermanEngine + SDL2.dll + PLAY.txt win64;
+    BoogermanEngine + PLAY.txt linux64); forbidden-artifact gates clean
+    (.gen/.bin/.wav/captures/.input/Recomp_). Carries s152 LEVEL SELECT +
+    s151 4-knob cheats + s147 widescreen/HD/high-refresh.
+  * FRESH-CLONE PROOF: pubclone153 @ 4d0c90b (no dumps), submodules at public
+    bases 9907e77f40 / 6f705f2 (+ rbengine/recomp-net/z80-core/s1disasm
+    initialized), both carrier diffs apply --check rc=0; builds Win (MSVC) +
+    Linux (WSL gcc 15) engine-only (profiles auto-off); f100 census EXACT
+    insns=1194153 chunk_yields=61816 v0288=81 v0286=11 on BOTH clone builds.
+  * ON-ASSET RECEIPTS (downloaded + extracted published zip/tarball): Win
+    census EXACT; GENESIS_WIDESCREEN=1 => "[BOOGERMAN-VIDEO] ON (400px canvas,
+    BG margin synthesis ON)"; GENESIS_LEVEL_SELECT=10 + level-verify.input
+    (no pokes) => armed+injected mode=10, dump 0244=0010 lives 022E=02;
+    cheats-verify 4-knob semantics cape1=0002 lives1=02 ammo1=20 burp1=20
+    cape2=0003 lives2=05. Linux tarball census EXACT 1194153/61816/81/11.
+  * PITFALL: `cmake --build --clean-first` for the hybrid targets also removed
+    BoogermanEngine.exe (clean step is solution-wide) — rebuild the engine
+    target before packaging. PS method-call args need quoted/Join-Path paths
+    ($w\file.bin bare is a parse error).
+  * Hybrid codegen drift (s152 Next Work 8) remains OPEN and PRE-EXISTING; the
+    public engine package is unaffected (interpreter path, census EXACT).
+  * => Next: user play-test of v0.5.3 LEVEL SELECT; world-name labels; hybrid
+    codegen drift bisect (Next Work 8); M7 d/e co-op; F-001 after M7.
+
