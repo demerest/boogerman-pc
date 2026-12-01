@@ -47,6 +47,34 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-007 — LEVEL SELECT boots to the title, then START goes to level 1 as usual
+- **Reported:** 2026-12-01 (post-s153), v0.5.3, US, PC. User: "Level Select
+  just loads game title for me instead and I proceed to level 1 as usual
+  mode. Feature seems to not working properly." Logs in `tmp/logs`
+  (feedback replay + sidecars).
+- **Status:** fixed s154 (harness-proven Win 37/37 + Linux 31/31; user re-test
+  pending — clean playable build refreshed in `playable/`).
+- **Replay evidence (tmp/logs/Boogerman-feedback.replay):** US ROM
+  (CRC 1A7A2BEC), published v0.5.3 build (Dec 1 22:47). The reported session
+  has NO pad input until a single START press at f2871 (released f2882),
+  then idle to f5936 — i.e. the user waited at the title, pressed START, and
+  got level 1. The one-shot title injection (s152) did not load the chosen
+  mode before that START.
+- **Root cause (s154, two defects):**
+  1. The launcher LEVEL SELECT screen handled only A; **START was ignored**.
+     START is the confirm button on the main menu and the game title, so a
+     player who highlighted a stage and pressed START never fired the
+     GENESIS_LEVEL_SELECT handoff → normal title boot (the user's replay).
+  2. Even when armed, the s152 **+300-frame injection delay** let a START press
+     at the interactive title commit level 1 (005AAC) first; the injection only
+     caught a later attract title window.
+- **Fix (s154):** LEVEL SELECT plays on A **or START** (footer "A/START PLAY
+  LEVEL"); the engine injects on the first title-window frame and re-asserts
+  the mode word + commit bits until the load countdown begins, winning the
+  START race. Proof: tools/level-race.input (START@f2100 → mode 0x10) +
+  launcher START-handoff check in the canonical battery (Win+Linux); off
+  byte-identical unchanged.
+
 ### F-006 — INFINITE BURPS actually makes the THROW attack infinite; burp still finite
 - **Reported:** 2026-12-01 (post-s150), v0.5.1, US, PC. User re-test: lives
   and health cheats are good. INFINITE BURPS makes the throw (flick, A)

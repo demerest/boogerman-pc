@@ -240,6 +240,9 @@ Rules learned the hard way:
 ## 8. Persistent tool catalog (`native/tools/`)
 
 Canonical: `regression-win.ps1`, `regression-linux.sh`.
+User playable folder: `../make-playable.ps1` stages the engine build into
+`<repo>/playable/boogerman-engine-{win64,linux64}/` (gitignored, public-safe,
+no ROM). Standing rule (s154): refresh it after any session that changes code.
 Probes (TCP-based, read the debug-truth notes above): `probe-trail`,
 `probe-func-histogram`, `probe-joy`, `probe-objchain`, `probe-objtable`,
 `probe-start`, `probe-interp-state`, `probe-us-z80`.

@@ -287,6 +287,16 @@ Check 'level-select-lives2' ((RamByte $lvbin 0x022E) -eq 2)
 Remove-Item $lvbin -ErrorAction SilentlyContinue
 ClearGenesisEnv
 
+echo '== engine level select START-at-title race: chosen mode still loads (s154 F-007) =='
+# level-race.input presses START at f2100 (title is START-responsive from ~f2050).
+# The old +300f injection let that commit level 1; the s154 fix must keep mode 10.
+$env:GENESIS_LEVEL_SELECT = '10'
+& $E $U --input-script "$nat\tools\level-race.input" --capture-out "$cap\s154lr" --capture-to 4200 --capture-every 4200 > "$cap\s154lr.log" 2>&1
+$lrbin = "$nat\build\Release\level-race.bin"
+Check 'level-select-start-race-mode10' ((RamWord $lrbin 0x0244) -eq 0x10)
+Remove-Item $lrbin -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
 echo '== engine level select OFF: seam inert (no injection log) =='
 & $E $U --input-script $inp --capture-out "$cap\s152lv0" --capture-to 3200 --capture-every 3200 > "$cap\s152lv0.log" 2>&1
 Check 'level-select-off-inert' (-not (Select-String -Path "$cap\s152lv0.log" -Pattern 'BOOGERMAN-LEVEL'))
@@ -298,6 +308,16 @@ $env:GENESIS_LAUNCHER_TEST_ROM = $U
 $env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,down,down,a,a'
 RunBounded $E '' "$cap\s152ll.log" 15000
 Check 'launcher-level-handoff' ([bool](Select-String -Path "$cap\s152ll.log" -Pattern '\[BOOGERMAN-LEVEL\] armed mode=1B'))
+Remove-Item $ini -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
+echo '== launcher LEVEL SELECT: START confirms too (s154 F-007) =='
+# s154: players press START to play (menu + game title both use START); the
+# LEVEL SELECT screen must hand off on START, not only A. row0 = mode 1B.
+$env:GENESIS_LAUNCHER_TEST_ROM = $U
+$env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,down,down,a,start'
+RunBounded $E '' "$cap\s154ls.log" 15000
+Check 'launcher-level-start-handoff' ([bool](Select-String -Path "$cap\s154ls.log" -Pattern '\[BOOGERMAN-LEVEL\] armed mode=1B'))
 Remove-Item $ini -ErrorAction SilentlyContinue
 ClearGenesisEnv
 

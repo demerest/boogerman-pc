@@ -157,6 +157,9 @@ RETRACTED/SUPERSEDED markers.
 - s149 (2026-12-01): docs/harness/report-protocol restructure — ROADMAP split, canonical battery + ANCHORS, HARNESS/FEEDBACK/QWEN...
 - s150 (2026-12-01): F-005 cheat fix — s148 word pins zeroed byte fields (lives HUD x0 / ammo 0); true health = cape counter FF1A3E; v0.5.1 PUBLISHED...
 - s151 (2026-12-01): F-006 throw/burp split — 4-knob CHEATS (LIVES/HEALTH/THROWS/BURPS); real burp pin = C-attack charge meter FF023E; v0.5.2 PUBLISHED...
+- s152 (2026-12-01): M7c LEVEL SELECT — launcher over the 25 password-table resume points; engine title injection = guest password-match state; hybrid codegen drift found PRE-EXISTING.
+- s153 (2026-12-01): public v0.5.3 PUBLISHED — M7c level select assets; fresh no-dumps clone census EXACT Win+Linux.
+- s154 (2026-12-01): F-007 LEVEL SELECT fix — START confirms the launcher row; injection re-asserts mode/commit bits to win the START-at-title race; clean playable build standing rule (playable/).
 
 ## Log
 
@@ -4469,4 +4472,58 @@ RETRACTED/SUPERSEDED markers.
     public engine package is unaffected (interpreter path, census EXACT).
   * => Next: user play-test of v0.5.3 LEVEL SELECT; world-name labels; hybrid
     codegen drift bisect (Next Work 8); M7 d/e co-op; F-001 after M7.
+
+- **Session 154 (2026-12-01): F-007 LEVEL SELECT fix — START now confirms the
+  launcher row, and the title injection wins the race against a START press.
+  Engine Win 37/37 + Linux 31/31 ALL PASS, off byte-identical. Standing rule
+  added: refresh a clean playable build in `playable/` after each session.**
+  * REPORT (F-007, v0.5.3 US PC): "Level Select just loads game title ... I
+    proceed to level 1 as usual." User replay (tmp/logs): US ROM CRC 1A7A2BEC,
+    NO pad input until a single START at f2871 (released f2882), idle to f5936
+    — a no-input boot that committed level 1. The s152 injection never fired.
+  * ROOT CAUSE (two defects, both proven by OBJ-TL mode/countdown taps):
+    1. Launcher SCR_LEVEL handled only NAV_A; NAV_START was ignored. START is
+       the confirm button on the main menu AND the game title, so a player who
+       highlighted a stage and pressed START never fired lvl_play => the
+       GENESIS_LEVEL_SELECT handoff never happened => normal title boot. This
+       is the user's exact replay (env unset => no injection).
+    2. Even when armed, the s152 +300f injection delay let a START press at the
+       interactive title commit level 1 first: title is START-responsive from
+       the first window frame (~f2050); START@f2100 wrote 0244=1 @f2103
+       (005AAC), and the one-shot injection only caught a LATER attract title
+       window (@f3767). Repro: tools/level-race.input.
+  * FIX: (1) boogerman_launcher.c SCR_LEVEL plays on NAV_A || NAV_START; footer
+    "A/START PLAY LEVEL"; PLAY-public.txt updated. (2) boogerman_video.c
+    injects on the FIRST title-window frame (0244=0034 && 1506=0160) and then
+    RE-ASSERTS only the mode word + 0284=(0284&2)|5 commit bits each frame
+    until the load countdown begins (1506 leaves 0x160), then stops; the
+    lives/score zeroing runs once, never per frame. The title START handler
+    stays live until the commit stages (~30f), so the re-assert wins the race.
+    PITFALL: a naive immediate ONE-SHOT injection is WORSE — START@f2103 still
+    overrode mode to 1 and consumed the one-shot (final mode 34). Re-assert is
+    required. Env absent => zero writes (off guarantee unchanged).
+  * PROOF: race repro START@f2100 now stays mode 0x10 (guest commit 00508E /
+    005B54 @f2120/2126, no mode-1 write), lives 2; level-verify mode10/lives2;
+    launcher events '...a,start' => armed mode=1B; the staged playable-folder
+    binary also passes the race (mode 0x10). Loaded screen = playable swamps
+    (lives x2). Battery additions: tools/level-race.input + checks
+    level-select-start-race-mode10 (Win+Linux) and launcher-level-start-handoff
+    (Win); ANCHORS level-select section rewritten (no +300f; re-assert).
+  * REGRESSION: engine Win **37/37 PASS** (41 total; the 4 FAILs are the
+    PRE-EXISTING hybrid codegen drift — hybrid-us-census-off/ws-on
+    insns=1193038/61808, hybrid-eu-f2024-off/ws-on pc=000079 — identical to
+    s152/s153, Next Work 8, NOT caused by this change). Linux **31/31 ALL
+    PASS**. OFF f13000 byte-identical 85BE2764…7978C Win=Linux; census
+    1194153/61816/81/11; route 8 markers + RUN_DONE; WS 400px + BV 0/320; EU
+    f2024 pc=005158; cheats 4-knob; saves; GL HD2 mismatches=0 — all unchanged.
+  * TOOLING / STANDING RULE (user request): native/make-playable.ps1 stages the
+    engine build into <repo>/playable/boogerman-engine-{win64,linux64}/
+    (gitignored, public-safe, NO ROM, forbidden-artifact gate). QWEN.md session
+    protocol step 7 + HARNESS §8: refresh it after any session that changes
+    code. Refreshed this session (both platforms).
+  * PITFALL: the feedback-replay .config.ini sidecar HARDCODES skip_launcher=1
+    (diagnostic_replay.c) — it is NOT the user's setting; don't infer launcher
+    skip from it. Replay pad masks: I-line f[2..7], GPAD_START=0x80.
+  * => Next: user re-test of LEVEL SELECT (playable/ folder); world-name labels;
+    hybrid codegen drift bisect (Next Work 8); M7 d/e co-op; F-001 after M7.
 

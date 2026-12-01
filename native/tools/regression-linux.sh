@@ -121,6 +121,15 @@ grep -q '\[BOOGERMAN-LEVEL\] injected mode=10' "$CAP/s152llv.log"; check level-s
 [ "$(ram_byte "$LVB" 022E)" = "2" ]; check level-select-lives2 $?
 rm -f "$LVB"
 
+echo '== level select START-at-title race: chosen mode still loads (s154 F-007) =='
+# level-race.input presses START at f2100; the s154 fix must keep mode 10.
+LRINP=$R/native/tools/level-race.input
+LRB=$R/native/build-linux/level-race.bin
+rm -f "$LRB"
+GENESIS_LEVEL_SELECT=10 "$E" "$U" --input-script "$LRINP" --capture-out "$CAP/s154llr" --capture-to 4200 --capture-every 4200 > "$CAP/s154llr.log" 2>&1
+[ "$(ram_word "$LRB" 0244)" = "0010" ]; check level-select-start-race-mode10 $?
+rm -f "$LRB"
+
 echo '== level select OFF: seam inert (no injection log) =='
 "$E" "$U" --input-script "$INP" --capture-out "$CAP/s152llv0" --capture-to 3200 --capture-every 3200 > "$CAP/s152llv0.log" 2>&1
 grep -q 'BOOGERMAN-LEVEL' "$CAP/s152llv0.log"; [ $? -ne 0 ]; check level-select-off-inert $?

@@ -47,7 +47,7 @@ verifiable much sooner.
 
 ## Milestones
 
-State as of session 151 (2026-12-01). Per-session evidence lives in
+State as of session 154 (2026-12-01). Per-session evidence lives in
 SESSIONS.md (indexed); the ordered open plan lives in Next Work below.
 s149 restructure: session history split out of this file; harness rules
 consolidated in HARNESS.md; user reports tracked in FEEDBACK.md; regression
@@ -87,9 +87,12 @@ constants in ../tests/ANCHORS.md.
   s150 (F-005: byte-vs-word clobber + true cape counter FF1A3E); s151
   split throws/burps (F-006: 4 knobs LIVES/HEALTH/THROWS/BURPS). c level
   select DONE s152 (launcher LEVEL SELECT over the 25 password-table resume
-  points; engine one-shot title injection = the guest password-match state;
-  engine Win+Linux battery-proven, off byte-identical). d/e local/online
-  co-op research-heavy. F-001 WS end-of-map fix deferred until M7 complete
+  points; engine title injection = the guest password-match state); F-007
+  fix s154 (LEVEL SELECT ignored START so the handoff never fired for
+  START-confirmers, and the +300f injection delay let a START-at-title press
+  commit level 1 first — now START confirms and the injection re-asserts the
+  mode/commit bits until the load countdown begins; engine Win+Linux
+  battery-proven, off byte-identical). d/e local/online co-op research-heavy. F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
   (Next Work item 8), not caused by level select.
 
@@ -130,7 +133,14 @@ one-shot title injection = guest password-match state; fresh no-dumps clone
 pubclone153 @ 4d0c90b builds Win+Linux engine-only, census EXACT
 1194153/61816/81/11; extracted published zip/tarball receipts: WS 400px +
 level-select mode 10/lives 2 + 4-knob cheats semantics on the published Win
-binary, census on the published Linux binary).
+binary, census on the published Linux binary);
+s154 F-007 LEVEL SELECT fix DONE (launcher LEVEL SELECT ignored START so the
+handoff never fired for START-confirmers; the +300f injection delay also let a
+START-at-title press commit level 1 first — now START confirms and the
+injection re-asserts the mode/commit bits until the load countdown begins;
+engine Win 37/37 + Linux 31/31, off byte-identical; battery gains
+level-race.input + START-race / START-handoff checks; clean playable build
+standing rule: native/make-playable.ps1 → playable/ after each session).
 
 1. CLOSED s138: M6 stage 1 widescreen presentation — [widescreen] config
    in both profiles + engine adapter (M3 ram_layout refresh), launcher
@@ -204,12 +214,16 @@ binary, census on the published Linux binary).
       (drain 009C5A restored per frame; FF023F cadence flag untouched).
       CHEATS screen = 4 rows; battery covers 023E poke+dump ON/OFF +
       burp pin count + launcher burps persist.
-   c. DONE s152: level select — launcher LEVEL SELECT lists the 25
-      password-table mode words (ROM 005EC4, 10-byte entries: 4 icon words +
-      mode word); A hands off GENESIS_LEVEL_SELECT and the engine replicates
-      the guest password-match success state (015EC4-015F24) at the title
-      window, loading through the normal commit chain. Engine Win+Linux
-      battery-proven (level-verify.input, no pokes), off byte-identical.
+   c. DONE s152, F-007 fix s154: level select — launcher LEVEL SELECT lists
+      the 25 password-table mode words (ROM 005EC4, 10-byte entries: 4 icon
+      words + mode word); A or START hands off GENESIS_LEVEL_SELECT and the
+      engine replicates the guest password-match success state (015EC4-015F24)
+      at the title window, loading through the normal commit chain. s154: the
+      screen ignored START (only A played) so START-confirmers never fired the
+      handoff, and the +300f delay let a START-at-title press commit level 1
+      first; now START confirms and the injection re-asserts the mode/commit
+      bits until the load countdown begins. Engine Win+Linux battery-proven
+      (level-verify.input + level-race.input, no pokes), off byte-identical.
       Password loads skip the level card => rows labelled stage index + mode
       word; human-readable world names are a follow-up.
    d. Local co-op mod — second player object via guest-code injection

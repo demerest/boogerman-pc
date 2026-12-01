@@ -521,7 +521,7 @@ static void draw_level(void)
         draw_row(64 + i * 24, idx == s_lvl_sel, text);
     }
     ui_text(16, 300, "GAME PASSWORD RESUME POINTS - BOOTS INTO THE LEVEL (US)", C_DIM, 1);
-    draw_footer("UP/DOWN MOVE  A PLAY LEVEL  B BACK");
+    draw_footer("UP/DOWN MOVE  A/START PLAY LEVEL  B BACK");
 }
 
 static void draw_rebind(void)
@@ -720,7 +720,10 @@ static void handle_nav(int nav, const char *settings_ini, const char *rom_cfg_pa
         if (nav == NAV_UP) scroll_sel(&s_lvl_sel, &s_lvl_top, LVL_COUNT, -1, LVL_VISIBLE);
         else if (nav == NAV_DOWN) scroll_sel(&s_lvl_sel, &s_lvl_top, LVL_COUNT, 1, LVL_VISIBLE);
         else if (nav == NAV_B) s_screen = SCR_MENU;
-        else if (nav == NAV_A) lvl_play(s_lvl_sel, settings_ini, rom_cfg_path, rom_out, rom_cap);
+        /* s154 (F-007): START confirms too — players press START to play (the
+         * menu and the game title both use START), so ignoring it here left the
+         * handoff unfired and the game booted to the title as usual. */
+        else if (nav == NAV_A || nav == NAV_START) lvl_play(s_lvl_sel, settings_ini, rom_cfg_path, rom_out, rom_cap);
         break;
     case SCR_SAVES:
         if (nav == NAV_UP) { s_sav_sel = (s_sav_sel + SAV_SLOT_COUNT - 1) % SAV_SLOT_COUNT; s_del_arm = -1; }

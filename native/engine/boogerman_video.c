@@ -243,7 +243,7 @@ void boogerman_cheats_frame(void) {
  * Env absent => zero writes, guest untouched (byte-identical guarantee).
  * US-only for now: the password table / mode words are US RE; EU untested. */
 static int s_lvl_mode = -1;   /* -1 = unparsed, 0 = off, >0 = mode word */
-static int s_lvl_wait;
+static int s_lvl_started;
 static int s_lvl_done;
 
 void boogerman_level_select_frame(void) {
@@ -259,24 +259,42 @@ void boogerman_level_select_frame(void) {
         fprintf(stderr, "[BOOGERMAN-LEVEL] armed mode=%02X\n", s_lvl_mode);
     }
     if (!s_lvl_mode) { s_lvl_done = 1; return; }
-    /* interactive-title window (the proven probe prefix gate) */
-    if (glue_peek16(0x00FF0244) != 0x0034 ||
-        glue_peek16(0x00FF1506) != 0x0160) { s_lvl_wait = 0; return; }
-    if (++s_lvl_wait < 300) return;
-    /* guest password-match success writes, 015EC4..015F24, in order */
-    m68k_write16(0x00FF0244, (uint16_t)s_lvl_mode);
-    m68k_write8(0x00FF022E, 2);
-    m68k_write16(0x00FF0230, 0);
-    m68k_write16(0x00FF0236, 0);
-    m68k_write8(0x00FF0240, 0);
-    m68k_write8(0x00FF0241, 0);
-    m68k_write8(0x00FF0232, 0);
-    m68k_write8(0x00FF0234, 0);
-    m68k_write16(0x00FF0258, 0);
-    m68k_write16(0x00FF0242, 0);
-    m68k_write16(0x00FF0284, (uint16_t)((glue_peek16(0x00FF0284) & 2) | 5));
-    s_lvl_done = 1;
-    fprintf(stderr, "[BOOGERMAN-LEVEL] injected mode=%02X\n", s_lvl_mode);
+    uint16_t mode = glue_peek16(0x00FF0244);
+    uint16_t cnt  = glue_peek16(0x00FF1506);
+    if (!s_lvl_started) {
+        /* interactive-title window (the proven probe prefix gate). s154 (F-007):
+         * inject on the FIRST frame it holds, not +300f — the title is
+         * START-responsive from that frame, so a delay let a player's START
+         * commit level 1 (005AAC) before the injection ran. */
+        if (mode != 0x0034 || cnt != 0x0160) return;
+        /* guest password-match success writes, 015EC4..015F24, in order */
+        m68k_write16(0x00FF0244, (uint16_t)s_lvl_mode);
+        m68k_write8(0x00FF022E, 2);
+        m68k_write16(0x00FF0230, 0);
+        m68k_write16(0x00FF0236, 0);
+        m68k_write8(0x00FF0240, 0);
+        m68k_write8(0x00FF0241, 0);
+        m68k_write8(0x00FF0232, 0);
+        m68k_write8(0x00FF0234, 0);
+        m68k_write16(0x00FF0258, 0);
+        m68k_write16(0x00FF0242, 0);
+        m68k_write16(0x00FF0284, (uint16_t)((glue_peek16(0x00FF0284) & 2) | 5));
+        s_lvl_started = 1;
+        fprintf(stderr, "[BOOGERMAN-LEVEL] injected mode=%02X\n", s_lvl_mode);
+        return;
+    }
+    /* s154 (F-007): the title's START handler stays live until the commit stages
+     * (~30f after the writes), so a START press at the title can re-commit level
+     * 1 over the injected mode. Re-assert the mode word + commit bits until the
+     * load countdown begins (1506 leaves the 0x160 title idle); then the level is
+     * loading and the guest owns it. Only the mode/commit bits are re-asserted —
+     * the lives/score zeroing above runs once, never per frame. */
+    if (mode == (uint16_t)s_lvl_mode && cnt != 0x0160) { s_lvl_done = 1; return; }
+    if (mode != (uint16_t)s_lvl_mode)
+        m68k_write16(0x00FF0244, (uint16_t)s_lvl_mode);
+    uint16_t c284 = glue_peek16(0x00FF0284);
+    if ((c284 & 5) != 5)
+        m68k_write16(0x00FF0284, (uint16_t)((c284 & 2) | 5));
 }
 
 static int bv_renderer_enabled(void) {

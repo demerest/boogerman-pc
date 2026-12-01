@@ -51,6 +51,12 @@ the harness, not by inspection.**
 5. Commit message style: `sNNN: <summary> — <evidence>`. Push
    `demerest/boogerman-pc` after each completed step (user standing rule).
 6. Report honestly: a check that didn't run is "not run", not "pass".
+7. **Clean playable build (user standing rule, s154):** after any session that
+   changes code, refresh the user's playable folder by running
+   `native\make-playable.ps1` (Win; stages `playable/boogerman-engine-win64/`
+   and, if the WSL build exists, `boogerman-engine-linux64/`). Engine-only,
+   public-safe, NO ROM; `playable/` is gitignored. Tell the user the folder is
+   refreshed. Skip only if nothing changed.
 
 ## Build & test quick reference
 
@@ -70,6 +76,8 @@ Play entry points: `native/BoogermanRecomp-US.bat` (hybrid),
 (input recording + RAM taps). Engine build: `build/Release/BoogermanEngine.exe`
 (launcher; public-safe). Packaging: `package-public.ps1` /
 `package-public-linux.sh` (publishable), `package-release*.ps1/.sh` (private).
+User playable folder: `make-playable.ps1` → `playable/` (refresh after each
+session that changes code; engine-only, no ROM).
 
 ## Machine facts
 

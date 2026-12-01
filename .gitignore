@@ -39,6 +39,10 @@ auth-config.json
 # --- ROM-derived binaries and copyrighted game state - never commit) ---
 .qwen/
 
+# --- User's clean playable build (s154 standing rule; engine-only, refreshed
+# --- after each session that changes code via native/make-playable.ps1) ---
+playable/
+
 # --- OS / editor noise ---
 Thumbs.db
 Desktop.ini

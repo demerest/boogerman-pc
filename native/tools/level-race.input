@@ -1,0 +1,11 @@
+# s154 F-007: level select must win the race against a START press at the title.
+# GENESIS_LEVEL_SELECT=10 is set by the battery. The interactive title becomes
+# START-responsive at ~f2050; pressing START at f2100 used to commit level 1
+# (005AAC) before the old +300f injection ran. With the s154 fix (inject on the
+# first window frame + re-assert the mode/commit bits until the load countdown
+# begins) the chosen mode 0x10 must still load. NO measurement pokes.
+WAIT 2100
+PRESS START 12
+WAIT 2000
+DUMP_RAM level-race.bin
+EXIT
