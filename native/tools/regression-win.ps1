@@ -90,23 +90,26 @@ Check 'engine-off-byte-identical' ($h0 -eq $BASE_HASH)
 ClearGenesisEnv
 
 echo '== engine OFF cheats seam inert: no f0/f1 pin writes (guest first writes f2) =='
-$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '22E,23C,1A3E'
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '22E,23C,23E,1A3E'
 & $E $U --input-script $inp --capture-out "$cap\s149ci" --capture-to 3200 --capture-every 3200 > "$cap\s149ci.log" 2>&1
 $n = (Select-String -Path "$cap\s149ci.log" -Pattern '^\[OBJ-TL\] f=[01] ').Count
 "seam-writes-off=$n (expect 0)"
 Check 'cheats-off-inert' ($n -eq 0)
 ClearGenesisEnv
 
-echo '== engine cheats ON: per-frame ammo byte pin + route survives to 13000 =='
-Set-Content -Path $ini -Value "[cheats]`nlives = 1`nhealth = 1`nammo = 1`n" -Encoding ASCII
-$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '22E,23C,1A3E'
+echo '== engine cheats ON: per-frame throw+burp byte pins + route survives to 13000 =='
+Set-Content -Path $ini -Value "[cheats]`nlives = 1`nhealth = 1`nammo = 1`nburps = 1`n" -Encoding ASCII
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '22E,23C,23E,1A3E'
 $env:GENESIS_RUN_DONE = '1'
 & $E $U --input-script $inp --capture-out "$cap\s149ch" --capture-to 13000 --capture-every 13000 > "$cap\s149ch.log" 2>&1
 Show "$cap\s149ch.log" 'a=FF023C v=000020 s=1' 2
 $non = (Select-String -Path "$cap\s149ch.log" -Pattern 'a=FF023C v=000020 s=1').Count
-"restore-writes-on=$non (expect ~13000)"
+"throw-restore-writes-on=$non (expect ~13000)"
+$nburp = (Select-String -Path "$cap\s149ch.log" -Pattern 'a=FF023E v=000020 s=1').Count
+"burp-restore-writes-on=$nburp (expect ~13000)"
 Show "$cap\s149ch.log" 'RUN_DONE'
 Check 'cheats-on-pins' ($non -gt 1000)
+Check 'cheats-on-burp-pins' ($nburp -gt 1000)
 Check 'cheats-on-route-done' (DoneOk "$cap\s149ch.log")
 Remove-Item $ini -ErrorAction SilentlyContinue
 ClearGenesisEnv
@@ -127,14 +130,15 @@ function RamWord([string]$bin, [int]$off) {
     $b = [IO.File]::ReadAllBytes($bin)
     return ([int]$b[$off] -shl 8) -bor [int]$b[$off + 1]
 }
-echo '== engine cheats ON semantics: floor lives/cape/ammo, keep higher =='
-Set-Content -Path $ini -Value "[cheats]`nlives = 1`nhealth = 1`nammo = 1`n" -Encoding ASCII
+echo '== engine cheats ON semantics: floor lives/cape/throws/burps, keep higher =='
+Set-Content -Path $ini -Value "[cheats]`nlives = 1`nhealth = 1`nammo = 1`nburps = 1`n" -Encoding ASCII
 Remove-Item $cvbin1,$cvbin2 -ErrorAction SilentlyContinue
 & $E $U --input-script $cvinp --capture-out "$cap\s150cv1" --capture-to 9000 --capture-every 9000 > "$cap\s150cv1.log" 2>&1
-"on: cape1=$(RamWord $cvbin1 0x1A3E) lives1=$(RamByte $cvbin1 0x022E) ammo1=$(RamByte $cvbin1 0x023C) cape2=$(RamWord $cvbin2 0x1A3E) lives2=$(RamByte $cvbin2 0x022E)"
+"on: cape1=$(RamWord $cvbin1 0x1A3E) lives1=$(RamByte $cvbin1 0x022E) ammo1=$(RamByte $cvbin1 0x023C) burp1=$(RamByte $cvbin1 0x023E) cape2=$(RamWord $cvbin2 0x1A3E) lives2=$(RamByte $cvbin2 0x022E)"
 Check 'cheats-on-lives-floor' ((RamByte $cvbin1 0x022E) -eq 2)
 Check 'cheats-on-cape-floor' ((RamWord $cvbin1 0x1A3E) -eq 2)
 Check 'cheats-on-ammo-refill' ((RamByte $cvbin1 0x023C) -eq 0x20)
+Check 'cheats-on-burp-refill' ((RamByte $cvbin1 0x023E) -eq 0x20)
 Check 'cheats-on-cape-keep3' ((RamWord $cvbin2 0x1A3E) -eq 3)
 Check 'cheats-on-lives-keep5' ((RamByte $cvbin2 0x022E) -eq 5)
 Remove-Item $ini -ErrorAction SilentlyContinue
@@ -143,10 +147,11 @@ ClearGenesisEnv
 echo '== engine cheats OFF semantics: poked values persist (no pins) =='
 Remove-Item $cvbin1,$cvbin2 -ErrorAction SilentlyContinue
 & $E $U --input-script $cvinp --capture-out "$cap\s150cv0" --capture-to 9000 --capture-every 9000 > "$cap\s150cv0.log" 2>&1
-"off: cape1=$(RamWord $cvbin1 0x1A3E) lives1=$(RamByte $cvbin1 0x022E) ammo1=$(RamByte $cvbin1 0x023C)"
+"off: cape1=$(RamWord $cvbin1 0x1A3E) lives1=$(RamByte $cvbin1 0x022E) ammo1=$(RamByte $cvbin1 0x023C) burp1=$(RamByte $cvbin1 0x023E)"
 Check 'cheats-off-cape-untouched' ((RamWord $cvbin1 0x1A3E) -eq 1)
 Check 'cheats-off-lives-untouched' ((RamByte $cvbin1 0x022E) -eq 0)
 Check 'cheats-off-ammo-untouched' ((RamByte $cvbin1 0x023C) -eq 0)
+Check 'cheats-off-burp-untouched' ((RamByte $cvbin1 0x023E) -eq 0)
 Remove-Item $cvbin1,$cvbin2 -ErrorAction SilentlyContinue
 ClearGenesisEnv
 
@@ -234,11 +239,14 @@ Check 'tcp-save-slot-created' (Test-Path $slot)
 echo '== launcher SAVES UI shot + CHEATS toggle persist (no capture flags!) =='
 $env:GENESIS_LAUNCHER_TEST_ROM = $U
 $env:GENESIS_LAUNCHER_SHOT = "$cap\s149ui"
-# menu idx4 SAVES; back; idx5 CHEATS; toggle lives; back; idx6 QUIT (persist)
-$env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,a,b,down,a,a,b,down,a'
+# menu idx4 SAVES; back; idx5 CHEATS; toggle lives (row0); down x3 to burps
+# (row3, s151 4-row screen); toggle; back; idx6 QUIT (persist)
+$env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,a,b,down,a,a,down,down,down,a,b,down,a'
 RunBounded $E '' "$cap\s149ui.log" 30000
 $persist = Select-String -Path $ini -Pattern 'lives = 1' -ErrorAction SilentlyContinue
+$persistBurp = Select-String -Path $ini -Pattern 'burps = 1' -ErrorAction SilentlyContinue
 Check 'launcher-cheats-persist' ([bool]$persist)
+Check 'launcher-burps-persist' ([bool]$persistBurp)
 Remove-Item Env:GENESIS_LAUNCHER_SHOT
 Remove-Item $ini -ErrorAction SilentlyContinue
 ClearGenesisEnv

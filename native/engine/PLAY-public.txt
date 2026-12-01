@@ -25,9 +25,9 @@ interpreter runs your own cartridge dump at runtime.
    RB loads, BACK+RB opens the slot browser, BACK+R3 opens rewind.
    The launcher's SAVES screen lists the slots (date + preview), A loads
    a slot and plays, X or Delete twice deletes it.
-   CHEATS (all OFF by default): infinite lives, infinite health,
-   infinite burps. Opt-in mods applied by the engine; with everything
-   off the game is untouched.
+   CHEATS (all OFF by default): infinite lives, infinite health (cape
+   hits), infinite throws (A attack), infinite burps (C attack). Opt-in
+   mods applied by the engine; with everything off the game is untouched.
    WIDESCREEN (OFF by default): true 16:9 view (400x224) during levels -
    extra background on each side and actors drawn out to the wider edge;
    menus stay centered 4:3 with black bars; HUD keeps its original

@@ -68,37 +68,47 @@ Hybrid EU needs `GENESIS_LOCKSTEP=1` (bat env); engine EU uses its defaults.
   `om=0 cp=0 rp=0 sw=0` with `A=0/320` and `B=0/320` (0 mismatches both planes).
 - Census/route/EU anchors above unchanged.
 
-## Cheats (s148 seam; pin semantics corrected s150 / F-005)
+## Cheats (s148 seam; s150/F-005 pin fix; s151/F-006 throw/burp split)
 
-Taps `GENESIS_OBJ_TL_ADDRS=22E,23C,1A3E`. Pins apply per-frame at the
+Taps `GENESIS_OBJ_TL_ADDRS=22E,23C,23E,1A3E`. Pins apply per-frame at the
 frame-prep seam (`boogerman_cheats_frame` via `renderer_enabled`; no mode
 gate — the mode-gated variant and the fixed-004DF0 hook were intermediate
 s148 iterations). **s150 correction:** the s148 pins were WORD writes into
 BYTE fields (big-endian store zeroed the field byte: lives HUD x0 while the
 game-over check `CMPI.W #0,(FF022E)` saw 0x0002; ammo byte 0 ⇒ cannot flick),
-and "health" FF023E is the burp meter, not the life counter. Corrected pins:
+and "health" FF023E is the burp meter, not the life counter. **s151 split
+(F-006):** the FF023C pin is the THROW/flick (A) ammo — relabelled INFINITE
+THROWS (ini key `ammo` kept); the real burp (C) charge meter FF023E is a
+separate INFINITE BURPS knob (ini `burps`). Four knobs:
 - lives FF022E: BCD **byte** floored at 2 (1-ups kept);
 - health: cape hit counter **word FF1A3E** (player ctx+0x30; 2=red, 1=yellow,
   3=flickering extra cape, 0=death/respawn) — floor 1→2, keep 3, skipped while
-  fade byte FF024A is FE/FF (death fade reuses the word);
-- ammo FF023C: **byte** held 0x20.
+  fade byte FF024A is FE or word FFFF (death fade reuses the word; FF00 is the
+  normal field steady state);
+- throws FF023C: **byte** held 0x20 (flick gate >0, dec 00F0AE);
+- burps FF023E: **byte** held 0x20 (charge gate >=4 009830/009AB2; holding C
+  drains 1/tick 009C5A; FF023F bit7 charge-cadence flag NOT pinned).
 
 Checks:
 - ALL OFF ⇒ **zero** tap lines at f0/f1 (the seam would write there; the
   guest's own first writes to these addresses land at f2).
-- ON (`[cheats] lives/health/ammo = 1` in settings.ini) full route ⇒ ammo
-  byte pin `a=FF023C v=000020 s=1` ~13000× AND `RUN_DONE frames=13001`.
+- ON (`[cheats] lives/health/ammo/burps = 1` in settings.ini) full route ⇒
+  throw byte pin `a=FF023C v=000020 s=1` AND burp byte pin
+  `a=FF023E v=000020 s=1`, each ~13000×, AND `RUN_DONE frames=13001`.
 - ON/OFF semantics (`tools/cheats-verify.input`: measurement pokes at field
-  spawn + `DUMP_RAM`; bins exe-relative, raw bus-order WRAM; s150):
+  spawn + `DUMP_RAM`; bins exe-relative, raw bus-order WRAM; s150/s151):
 
   | Dump field | ON | OFF |
   |---|---|---|
   | phase1 byte [022E] | 02 (floored from poke 00) | 00 (persisted) |
   | phase1 word [1A3E] | 0002 (floored from poke 0001) | 0001 (persisted) |
   | phase1 byte [023C] | 20 (refilled from poke 00) | 00 (persisted) |
+  | phase1 byte [023E] | 20 (refilled from poke 00) | 00 (persisted) |
   | phase2 word [1A3E] | 0003 (kept) | 0003 (kept) |
   | phase2 byte [022E] | 05 (kept) | 05 (kept) |
 
+- Launcher CHEATS screen = 4 rows (LIVES/HEALTH/THROWS/BURPS); the persist
+  autotest toggles row0 (lives) AND row3 (burps) and checks both ini keys.
 - The old `pc=004DF0` count check is INVALID for the seam: OBJ-TL reports
   the current guest PC, which is only 004DF0 during attract.
 

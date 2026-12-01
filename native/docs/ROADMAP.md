@@ -47,7 +47,7 @@ verifiable much sooner.
 
 ## Milestones
 
-State as of session 150 (2026-12-01). Per-session evidence lives in
+State as of session 151 (2026-12-01). Per-session evidence lives in
 SESSIONS.md (indexed); the ordered open plan lives in Next Work below.
 s149 restructure: session history split out of this file; harness rules
 consolidated in HARNESS.md; user reports tracked in FEEDBACK.md; regression
@@ -83,7 +83,8 @@ constants in ../tests/ANCHORS.md.
 - **M7 — launcher extensions (IN PROGRESS, user request 2026-11-30).**
   a saves management + b cheats DONE s148 (launcher SAVES/CHEATS screens;
   in-game hotkeys documented in PLAY.txt); cheat pin semantics corrected
-  s150 (F-005: byte-vs-word clobber + true cape counter FF1A3E). c level
+  s150 (F-005: byte-vs-word clobber + true cape counter FF1A3E); s151
+  split throws/burps (F-006: 4 knobs LIVES/HEALTH/THROWS/BURPS). c level
   select NEXT (needs spawn/config table RE). d/e local/online co-op
   research-heavy. F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6).
@@ -112,7 +113,11 @@ FF1A3E, floored 1→2 keeping 3; byte pins + glue_peek conditions; poke+dump
 ON/OFF semantics in the canonical battery; Win 30/30 + Linux 23/23, off
 byte-identical; fresh-clone census EXACT Win+Linux on extracted assets +
 cheats semantics on the published Win binary; Next Work 7 comment fix
-closed).
+closed);
+s151 F-006 throw/burp split DONE (user re-test of v0.5.1: "burps" was the
+throw ammo; 4-knob CHEATS LIVES/HEALTH/THROWS/BURPS, new FF023E burp pin;
+carrier diff regenerated for app_config.[ch]; battery extended both
+platforms).
 
 1. CLOSED s138: M6 stage 1 widescreen presentation — [widescreen] config
    in both profiles + engine adapter (M3 ram_layout refresh), launcher
@@ -180,7 +185,12 @@ closed).
       the canonical battery + ANCHORS. First attempt (fixed V-int-entry
       PC 004DF0 hook) REFUTED s148: gameplay delivers a different entry;
       the frame-prep seam is mode-independent. Launcher ships only in
-      the engine build.
+      the engine build. s151 (F-006): the FF023C pin is the THROW (A)
+      ammo — relabelled INFINITE THROWS (ini `ammo` kept); added real
+      INFINITE BURPS pinning the C-attack charge meter FF023E byte 0x20
+      (drain 009C5A restored per frame; FF023F cadence flag untouched).
+      CHEATS screen = 4 rows; battery covers 023E poke+dump ON/OFF +
+      burp pin count + launcher burps persist.
    c. Level select — mode/flush-chain writes (FF0244/FF0254 staging +
       008832 flush chain, s91/s126); needs per-level spawn/config table
       RE (006EFE/09CBC4). NEXT.

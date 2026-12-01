@@ -470,21 +470,25 @@ static void draw_saves(void)
     draw_footer("A LOAD+PLAY  X/DEL DELETE  B BACK");
 }
 
-enum { CHT_LIVES, CHT_HEALTH, CHT_AMMO, CHT_COUNT };
+/* s151 (F-006): CHT_AMMO = throw/flick ammo (A attack, FF023C) - relabelled
+ * INFINITE THROWS; the real burp (C attack, charge meter FF023E) is CHT_BURPS.
+ * ini keys stay lives/health/ammo/burps (ammo kept for settings continuity). */
+enum { CHT_LIVES, CHT_HEALTH, CHT_AMMO, CHT_BURPS, CHT_COUNT };
 
 static void draw_cheats(void)
 {
     draw_header("CHEATS");
     const int on[CHT_COUNT] = { g_app_config.cheat_lives, g_app_config.cheat_health,
-                                g_app_config.cheat_ammo };
-    static const char *name[CHT_COUNT] = { "INFINITE LIVES", "INFINITE HEALTH", "INFINITE BURPS" };
+                                g_app_config.cheat_ammo, g_app_config.cheat_burps };
+    static const char *name[CHT_COUNT] = { "INFINITE LIVES", "INFINITE HEALTH",
+                                           "INFINITE THROWS", "INFINITE BURPS" };
     for (int i = 0; i < CHT_COUNT; i++) {
         char text[120];
         snprintf(text, sizeof text, "%s: %s", name[i], on[i] ? "ON" : "OFF");
         draw_row(64 + i * 24, i == s_cht_sel, text);
     }
-    ui_text(16, 160, "OPT-IN MODS - ALL OFF KEEPS THE GUEST UNTOUCHED", C_DIM, 1);
-    ui_text(16, 174, "PINS APPLY AT EACH V-INT WHILE PLAYING", C_DIM, 1);
+    ui_text(16, 168, "OPT-IN MODS - ALL OFF KEEPS THE GUEST UNTOUCHED", C_DIM, 1);
+    ui_text(16, 182, "PINS APPLY EACH FRAME WHILE PLAYING", C_DIM, 1);
     draw_footer("LEFT/RIGHT/A TOGGLE  B BACK");
 }
 
@@ -689,7 +693,8 @@ static void handle_nav(int nav, const char *settings_ini, const char *rom_cfg_pa
         else if (nav == NAV_LEFT || nav == NAV_RIGHT || nav == NAV_A) {
             int *v = s_cht_sel == CHT_LIVES ? &g_app_config.cheat_lives :
                      s_cht_sel == CHT_HEALTH ? &g_app_config.cheat_health :
-                     &g_app_config.cheat_ammo;
+                     s_cht_sel == CHT_AMMO ? &g_app_config.cheat_ammo :
+                     &g_app_config.cheat_burps;
             *v = !*v;
         }
         break;

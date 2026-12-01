@@ -47,6 +47,24 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-006 — INFINITE BURPS actually makes the THROW attack infinite; burp still finite
+- **Reported:** 2026-12-01 (post-s150), v0.5.1, US, PC. User re-test: lives
+  and health cheats are good. INFINITE BURPS makes the throw (flick, A)
+  attack infinite — useful, but wanted as a SEPARATE option; the burp (C)
+  attack is still finite.
+- **Status:** fixed s151 (harness-proven; user re-test pending).
+- **Cause:** the s148/s150 "ammo" pin targets FF023C = throw/flick ammo
+  (s81: A=flick gated 023C>0, dec 00F0AE). The burp (C) charge runs on
+  FF023E (gate >=4, 009830/009AB2) — the meter s75 mislabeled "health" and
+  s150 identified as the burp meter.
+- **Fix (s151):** CHEATS screen now 4 rows — INFINITE LIVES / HEALTH /
+  THROWS / BURPS. The FF023C pin is relabelled INFINITE THROWS (ini key
+  `ammo` kept for settings continuity); new INFINITE BURPS pins FF023E
+  byte 0x20 (charge gate always passes; the per-tick drain 009C5A is
+  restored each frame; FF023F charge-cadence flag deliberately untouched).
+  Proof: battery poke+dump arms cover 023E ON/OFF, per-frame burp pin count
+  on the full route, and the launcher burps-toggle persist (Win+Linux).
+
 ### F-005 — Cheats: only infinite lives works (HUD shows 0); health inert; ammo zeroed
 - **Reported:** 2026-12-01 (post-s149), v0.5.0, US, PC. Manual play with the
   s148 CHEATS: INFINITE LIVES never game-overs but the HUD shows **x0**;

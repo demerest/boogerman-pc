@@ -188,7 +188,7 @@ static int bv_width(int dw, int dh, int nw, int nh) {
  * links this adapter resolves the symbol. */
 static int bv_cheats_on(void) {
     return g_app_config.cheat_lives || g_app_config.cheat_health ||
-           g_app_config.cheat_ammo;
+           g_app_config.cheat_ammo || g_app_config.cheat_burps;
 }
 
 /* s150 (F-005): the s148 pins were WORD writes into BYTE fields, so the
@@ -206,7 +206,12 @@ static int bv_cheats_on(void) {
  *    word FFFF). NB: 024A word FF00 is the NORMAL field steady state (s150:
  *    level reinit 005832 sets the FF byte and the field path never clears
  *    it), so a plain "024A != FF" gate would disable the pin in-level.
- *  - ammo FF023C: BYTE, held full 0x20 (flick gate is >0, dec 00F0AE).
+ *  - throws (ini "ammo") FF023C: BYTE, held full 0x20 — the A-attack
+ *    flick/throw ammo (gate >0, dec 00F0AE). s151 (F-006): relabelled
+ *    INFINITE THROWS; it is NOT the burp.
+ *  - burps FF023E: BYTE, held full 0x20 — the C-attack charge meter (start
+ *    gate >=4 at 009830/009AB2; holding C drains 1/tick at 009C5A; release
+ *    fires). FF023F bit7 is the charge-cadence flag (009C4E) — do NOT pin.
  * Conditions use glue_peek (side-effect-free host reads); m68k_read* must
  * not be called at this seam (bus/scheduler side effects would observe host
  * activity and change the schedule). FF022F/FF023D are unused by guest code
@@ -221,7 +226,8 @@ void boogerman_cheats_frame(void) {
             glue_peek16(0x00FF024A) != 0xFFFF)
             m68k_write16(0x00FF1A3E, 2);
     }
-    if (g_app_config.cheat_ammo) m68k_write8(0x00FF023C, 0x20);
+    if (g_app_config.cheat_ammo)  m68k_write8(0x00FF023C, 0x20);
+    if (g_app_config.cheat_burps) m68k_write8(0x00FF023E, 0x20);
 }
 
 static int bv_renderer_enabled(void) {

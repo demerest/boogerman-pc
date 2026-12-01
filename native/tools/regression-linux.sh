@@ -58,20 +58,23 @@ echo "hash=$H"
 [ "$H" = "$BASE_HASH" ]; check engine-off-byte-identical $?
 
 echo '== cheats seam inert off (no f0/f1 pin writes; guest first writes f2) =='
-GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=22E,23C,1A3E \
+GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=22E,23C,23E,1A3E \
   "$E" "$U" --input-script "$INP" --capture-out "$CAP/s149lci" --capture-to 3200 --capture-every 3200 > "$CAP/s149lci.log" 2>&1
 N=$(grep -c '^\[OBJ-TL\] f=[01] ' "$CAP/s149lci.log")
 echo "seam-writes-off=$N (expect 0)"
 [ "$N" = "0" ]; check cheats-off-inert $?
 
-echo '== cheats ON per-frame ammo byte pin + survives =='
-printf '[cheats]\nlives = 1\nhealth = 1\nammo = 1\n' > "$INI"
-GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=22E,23C,1A3E GENESIS_RUN_DONE=1 \
+echo '== cheats ON per-frame throw+burp byte pins + survives =='
+printf '[cheats]\nlives = 1\nhealth = 1\nammo = 1\nburps = 1\n' > "$INI"
+GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=22E,23C,23E,1A3E GENESIS_RUN_DONE=1 \
   "$E" "$U" --input-script "$INP" --capture-out "$CAP/s149lch" --capture-to 13000 --capture-every 13000 > "$CAP/s149lch.log" 2>&1
 grep 'a=FF023C v=000020 s=1' "$CAP/s149lch.log" | head -2
 N=$(grep -c 'a=FF023C v=000020 s=1' "$CAP/s149lch.log")
-echo "restore-writes-on=$N (expect ~13000)"
+echo "throw-restore-writes-on=$N (expect ~13000)"
 [ "$N" -gt 1000 ]; check cheats-on-pins $?
+NB=$(grep -c 'a=FF023E v=000020 s=1' "$CAP/s149lch.log")
+echo "burp-restore-writes-on=$NB (expect ~13000)"
+[ "$NB" -gt 1000 ]; check cheats-on-burp-pins $?
 grep -q 'RUN_DONE frames=13001' "$CAP/s149lch.log"; check cheats-on-route-done $?
 rm -f "$INI"
 
@@ -82,14 +85,15 @@ rm -f "$INI"
 CVINP=$R/native/tools/cheats-verify.input
 CVB1=$R/native/build-linux/cheats-verify-1.bin
 CVB2=$R/native/build-linux/cheats-verify-2.bin
-echo '== cheats ON semantics: floor lives/cape/ammo, keep higher =='
-printf '[cheats]\nlives = 1\nhealth = 1\nammo = 1\n' > "$INI"
+echo '== cheats ON semantics: floor lives/cape/throws/burps, keep higher =='
+printf '[cheats]\nlives = 1\nhealth = 1\nammo = 1\nburps = 1\n' > "$INI"
 rm -f "$CVB1" "$CVB2"
 "$E" "$U" --input-script "$CVINP" --capture-out "$CAP/s150lcv1" --capture-to 9000 --capture-every 9000 > "$CAP/s150lcv1.log" 2>&1
-echo "on: cape1=$(ram_word "$CVB1" 1A3E) lives1=$(ram_byte "$CVB1" 022E) ammo1=$(ram_byte "$CVB1" 023C) cape2=$(ram_word "$CVB2" 1A3E) lives2=$(ram_byte "$CVB2" 022E)"
+echo "on: cape1=$(ram_word "$CVB1" 1A3E) lives1=$(ram_byte "$CVB1" 022E) ammo1=$(ram_byte "$CVB1" 023C) burp1=$(ram_byte "$CVB1" 023E) cape2=$(ram_word "$CVB2" 1A3E) lives2=$(ram_byte "$CVB2" 022E)"
 [ "$(ram_byte "$CVB1" 022E)" = "2" ]; check cheats-on-lives-floor $?
 [ "$(ram_word "$CVB1" 1A3E)" = "0002" ]; check cheats-on-cape-floor $?
 [ "$(ram_byte "$CVB1" 023C)" = "32" ]; check cheats-on-ammo-refill $?
+[ "$(ram_byte "$CVB1" 023E)" = "32" ]; check cheats-on-burp-refill $?
 [ "$(ram_word "$CVB2" 1A3E)" = "0003" ]; check cheats-on-cape-keep3 $?
 [ "$(ram_byte "$CVB2" 022E)" = "5" ]; check cheats-on-lives-keep5 $?
 rm -f "$INI"
@@ -97,10 +101,11 @@ rm -f "$INI"
 echo '== cheats OFF semantics: poked values persist (no pins) =='
 rm -f "$CVB1" "$CVB2"
 "$E" "$U" --input-script "$CVINP" --capture-out "$CAP/s150lcv0" --capture-to 9000 --capture-every 9000 > "$CAP/s150lcv0.log" 2>&1
-echo "off: cape1=$(ram_word "$CVB1" 1A3E) lives1=$(ram_byte "$CVB1" 022E) ammo1=$(ram_byte "$CVB1" 023C)"
+echo "off: cape1=$(ram_word "$CVB1" 1A3E) lives1=$(ram_byte "$CVB1" 022E) ammo1=$(ram_byte "$CVB1" 023C) burp1=$(ram_byte "$CVB1" 023E)"
 [ "$(ram_word "$CVB1" 1A3E)" = "0001" ]; check cheats-off-cape-untouched $?
 [ "$(ram_byte "$CVB1" 022E)" = "0" ]; check cheats-off-lives-untouched $?
 [ "$(ram_byte "$CVB1" 023C)" = "0" ]; check cheats-off-ammo-untouched $?
+[ "$(ram_byte "$CVB1" 023E)" = "0" ]; check cheats-off-burp-untouched $?
 rm -f "$CVB1" "$CVB2"
 
 echo '== WS on census + receipt + route + dbg1 =='

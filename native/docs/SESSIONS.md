@@ -156,6 +156,7 @@ RETRACTED/SUPERSEDED markers.
 - s148 (2026-12-01): M7 easy items — launcher SAVES management + CHEATS; WS end-of-map flicker/shake documented and DEFERRED...
 - s149 (2026-12-01): docs/harness/report-protocol restructure — ROADMAP split, canonical battery + ANCHORS, HARNESS/FEEDBACK/QWEN...
 - s150 (2026-12-01): F-005 cheat fix — s148 word pins zeroed byte fields (lives HUD x0 / ammo 0); true health = cape counter FF1A3E; v0.5.1 PUBLISHED...
+- s151 (2026-12-01): F-006 throw/burp split — 4-knob CHEATS (LIVES/HEALTH/THROWS/BURPS); real burp pin = C-attack charge meter FF023E; Win 34/34 + Linux 26/26...
 
 ## Log
 
@@ -4344,4 +4345,37 @@ RETRACTED/SUPERSEDED markers.
     Win binary — the published asset carries the fix.
   * => Next: user re-test of v0.5.1 cheats; M7 c level select (spawn-table
     RE); F-001 after M7.
+
+- **Session 151 (2026-12-01): F-006 throw/burp split — 4-knob CHEATS; the
+  real INFINITE BURPS pins the C-attack charge meter FF023E.**
+  * User re-test of v0.5.1 (F-006): lives + health good; INFINITE BURPS
+    made the THROW (A) attack infinite — useful, but wanted as a separate
+    option; the burp (C) attack was still finite.
+  * Cause: the s148 "burps" label was on the wrong attack. FF023C =
+    throw/flick ammo (A; gate >0, dec 00F0AE). The burp (C) charge meter is
+    FF023E: start gate >=4 (009830/009AB2); holding C drains 1 per alternate
+    tick (009C5A `SUBI.B #1`); FF023F bit7 = charge-tick parity, toggled by
+    009C4E `SUBI.B #80` (the s150 scan row "009C50 CMPI.B #80" was that SUBI
+    immediate — corrected); release fires (009C6A → resume AACE).
+  * FIX: CHEATS screen = 4 rows — INFINITE LIVES / HEALTH / THROWS / BURPS.
+    The FF023C pin is relabelled THROWS (ini key `ammo` kept for settings
+    continuity); new cheat_burps (ini `burps`) pins FF023E byte 0x20
+    unconditionally — the per-tick drain is restored each frame; the FF023F
+    cadence flag is deliberately NOT pinned. app_config.[ch] (submodule) +
+    boogerman_launcher.c + boogerman_video.c; carrier diff regenerated vs
+    the public base (reverse-check RC=0); gitlinks stay 9907e77f40/6f705f2.
+    PLAY-public.txt cheat labels updated.
+  * PROOF: cheats-verify.input phase 1 now pokes 023E too — ON refill
+    00->20, OFF persists 00; full-route ON burp byte pin 13008× (s=1) +
+    throw 13006× + RUN_DONE 13001 (digest == OFF, survival route); launcher
+    event script toggles row0 (lives) AND row3 (burps) on the 4-row screen,
+    both ini keys persist.
+  * VERIFIED Win **34/34 ALL PASS** (30 + burp-pins / burp-refill /
+    burp-untouched / burps-persist), Linux (WSL rebuild) **26/26 ALL PASS**
+    (23 + 3): OFF f13000 hash BYTE-IDENTICAL 85BE2764…7978c Win=Linux;
+    census 1194153/61816/81/11 (hybrid 1194159), route 8 markers + RUN_DONE,
+    WS 400px + BV 0/320, EU f2024 pc=005158 engine+hybrid OFF/WS, saves TCP
+    + load+play + delete, GL HD2 mismatches=0 — all unchanged.
+  * => Next: user re-test (v0.5.2 release if approved); M7 c level select
+    (spawn-table RE); F-001 after M7.
 

@@ -148,20 +148,21 @@ index 12b26b0..cce5599 100644
   * oracle. If no code_addrs_file was loaded (code_addr_count == 0) this returns
   * true for every address (gating disabled — prior behavior). */
 diff --git a/runner/app_config.c b/runner/app_config.c
-index 1f3f7f8..e25d99f 100644
+index 1f3f7f8..6c7c5bc 100644
 --- a/runner/app_config.c
 +++ b/runner/app_config.c
-@@ -46,6 +46,9 @@ void app_config_defaults(void)
+@@ -46,6 +46,10 @@ void app_config_defaults(void)
      g_app_config.rewind_depth     = 60;
      g_app_config.rewind_interval  = 6;
      g_app_config.replay_diagnostics = 1;
 +    g_app_config.cheat_lives      = 0;
 +    g_app_config.cheat_health     = 0;
 +    g_app_config.cheat_ammo       = 0;
++    g_app_config.cheat_burps      = 0;
  }
  
  /* ---- tiny ini helpers ---------------------------------------------------- */
-@@ -117,6 +120,7 @@ int app_config_load(const char *path)
+@@ -117,6 +121,7 @@ int app_config_load(const char *path)
              else if (!strcmp(name, "mods.widescreen")) section = 3;
              else if (!strcmp(name, "rewind"))   section = 4;
              else if (!strcmp(name, "mods.diagnostics")) section = 5;
@@ -169,7 +170,7 @@ index 1f3f7f8..e25d99f 100644
              else if (!strcmp(name, "input.p1")) section = 10;
              else if (!strcmp(name, "input.p2")) section = 11;
              else if (!strcmp(name, "input.p3")) section = 12;
-@@ -173,6 +177,10 @@ int app_config_load(const char *path)
+@@ -173,6 +178,11 @@ int app_config_load(const char *path)
              else if (!strcmp(key, "interval")) g_app_config.rewind_interval = atoi(val);
          } else if (section == 5) {
              if (!strcmp(key,"enabled")) g_app_config.replay_diagnostics=atoi(val)!=0;
@@ -177,31 +178,35 @@ index 1f3f7f8..e25d99f 100644
 +            if (!strcmp(key, "lives"))  g_app_config.cheat_lives  = atoi(val) != 0;
 +            else if (!strcmp(key, "health")) g_app_config.cheat_health = atoi(val) != 0;
 +            else if (!strcmp(key, "ammo"))   g_app_config.cheat_ammo   = atoi(val) != 0;
++            else if (!strcmp(key, "burps"))  g_app_config.cheat_burps  = atoi(val) != 0;
          } else if (section >= 10 && section < 10 + INPUT_MAX_PLAYERS) {
              PlayerInput *pi = &g_input_map.p[section - 10];
              if      (!strcmp(key, "device"))   pi->device       = atoi(val);
-@@ -247,6 +255,9 @@ int app_config_save(const char *path)
+@@ -247,6 +257,9 @@ int app_config_save(const char *path)
      fprintf(f, "[mods.widescreen]\nenabled = %d\naspect = %s\n\n",
              g_app_config.custom_widescreen, app_config_aspect_mode(g_app_config.custom_aspect));
      fprintf(f,"[mods.diagnostics]\nenabled = %d\n\n",g_app_config.replay_diagnostics);
-+    fprintf(f, "[cheats]\nlives = %d\nhealth = %d\nammo = %d\n\n",
++    fprintf(f, "[cheats]\nlives = %d\nhealth = %d\nammo = %d\nburps = %d\n\n",
 +            g_app_config.cheat_lives, g_app_config.cheat_health,
-+            g_app_config.cheat_ammo);
++            g_app_config.cheat_ammo, g_app_config.cheat_burps);
  
      for (int p = 0; p < INPUT_MAX_PLAYERS; ++p) write_player(f, p);
  
 diff --git a/runner/app_config.h b/runner/app_config.h
-index 6babc61..d423eb9 100644
+index 6babc61..6ef1979 100644
 --- a/runner/app_config.h
 +++ b/runner/app_config.h
-@@ -40,6 +40,10 @@ typedef struct AppConfig {
+@@ -40,6 +40,13 @@ typedef struct AppConfig {
      int rewind_depth;       /* snapshot slots */
      int rewind_interval;    /* guest frames between snapshots */
      int replay_diagnostics; /* default-on replayable player feedback */
-+    /* cheats (M7b s148): opt-in guest RAM pins, engine V-int hook; off = untouched */
++    /* cheats (M7b s148; s151 split): opt-in guest RAM pins at the engine
++     * frame-prep seam; off = untouched. ammo = throw/flick ammo FF023C;
++     * burps = burp charge meter FF023E (s151, F-006). */
 +    int cheat_lives;
 +    int cheat_health;
 +    int cheat_ammo;
++    int cheat_burps;
  } AppConfig;
  
  extern AppConfig g_app_config;
