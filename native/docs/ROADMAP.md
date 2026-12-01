@@ -70,7 +70,7 @@ constants in ../tests/ANCHORS.md.
   s128–s134 (WSL gcc, GLIBC_2.34 floor, gamescope); GUI launcher +
   engine-only public-safe build s135–s137; public releases v0.2.0 (s137),
   v0.3.0 (s143), v0.4.0 (s146), v0.5.0 (s148, M7 saves+cheats),
-  v0.5.1 (s150, F-005 cheat fix).
+  v0.5.1 (s150, F-005 cheat fix), v0.5.2 (s151, F-006 throw/burp split).
 - **M6 ✓** Enhancements — all stages complete s147, each behind the
   fidelity guarantee (options off ⇒ byte-identical output):
   stage 1 host canvas + toggle (s138); 2a actor draw-cull widening (s139);
@@ -114,10 +114,12 @@ ON/OFF semantics in the canonical battery; Win 30/30 + Linux 23/23, off
 byte-identical; fresh-clone census EXACT Win+Linux on extracted assets +
 cheats semantics on the published Win binary; Next Work 7 comment fix
 closed);
-s151 F-006 throw/burp split DONE (user re-test of v0.5.1: "burps" was the
-throw ammo; 4-knob CHEATS LIVES/HEALTH/THROWS/BURPS, new FF023E burp pin;
-carrier diff regenerated for app_config.[ch]; battery extended both
-platforms).
+s151 F-006 throw/burp split DONE + public v0.5.2 PUBLISHED (user-approved;
+user re-test of v0.5.1: "burps" was the throw ammo; 4-knob CHEATS
+LIVES/HEALTH/THROWS/BURPS, new FF023E burp pin; carrier diff regenerated
+for app_config.[ch]; battery extended both platforms Win 34/34 + Linux
+26/26; fresh-clone census EXACT Win+Linux on extracted assets + 4-knob
+cheats semantics on the published Win binary).
 
 1. CLOSED s138: M6 stage 1 widescreen presentation — [widescreen] config
    in both profiles + engine adapter (M3 ram_layout refresh), launcher

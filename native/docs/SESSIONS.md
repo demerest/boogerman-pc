@@ -156,7 +156,7 @@ RETRACTED/SUPERSEDED markers.
 - s148 (2026-12-01): M7 easy items — launcher SAVES management + CHEATS; WS end-of-map flicker/shake documented and DEFERRED...
 - s149 (2026-12-01): docs/harness/report-protocol restructure — ROADMAP split, canonical battery + ANCHORS, HARNESS/FEEDBACK/QWEN...
 - s150 (2026-12-01): F-005 cheat fix — s148 word pins zeroed byte fields (lives HUD x0 / ammo 0); true health = cape counter FF1A3E; v0.5.1 PUBLISHED...
-- s151 (2026-12-01): F-006 throw/burp split — 4-knob CHEATS (LIVES/HEALTH/THROWS/BURPS); real burp pin = C-attack charge meter FF023E; Win 34/34 + Linux 26/26...
+- s151 (2026-12-01): F-006 throw/burp split — 4-knob CHEATS (LIVES/HEALTH/THROWS/BURPS); real burp pin = C-attack charge meter FF023E; v0.5.2 PUBLISHED...
 
 ## Log
 
@@ -4376,6 +4376,15 @@ RETRACTED/SUPERSEDED markers.
     census 1194153/61816/81/11 (hybrid 1194159), route 8 markers + RUN_DONE,
     WS 400px + BV 0/320, EU f2024 pc=005158 engine+hybrid OFF/WS, saves TCP
     + load+play + delete, GL HD2 mismatches=0 — all unchanged.
-  * => Next: user re-test (v0.5.2 release if approved); M7 c level select
-    (spawn-table RE); F-001 after M7.
+  * RELEASE v0.5.2 PUBLISHED (user-approved):
+    github.com/demerest/boogerman-pc/releases/tag/v0.5.2, assets
+    boogerman-engine-win64.zip + boogerman-engine-linux64.tar.gz. Fresh
+    no-dumps clone (pubclone151 @ a5c604c, gitlinks 9907e77f40/6f705f2)
+    builds Win+Linux engine-only — the REGENERATED carrier diff applies
+    cleanly to the public base; census EXACT 1194153/61816/81/11 on the
+    extracted zip (Win) AND tarball (Linux); 400px WS receipt + 4-knob
+    cheats semantics (cape1=2 lives1=2 ammo1=32 burp1=32 cape2=3 lives2=5)
+    on the extracted Win binary.
+  * => Next: user re-test of v0.5.2 cheats; M7 c level select (spawn-table
+    RE); F-001 after M7.
 

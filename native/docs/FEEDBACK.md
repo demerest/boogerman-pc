@@ -52,7 +52,8 @@ Keep ROMs out of report zips.
   and health cheats are good. INFINITE BURPS makes the throw (flick, A)
   attack infinite — useful, but wanted as a SEPARATE option; the burp (C)
   attack is still finite.
-- **Status:** fixed s151 (harness-proven; user re-test pending).
+- **Status:** fixed s151, shipped **v0.5.2** (harness-proven on the published
+  assets; user re-test pending).
 - **Cause:** the s148/s150 "ammo" pin targets FF023C = throw/flick ammo
   (s81: A=flick gated 023C>0, dec 00F0AE). The burp (C) charge runs on
   FF023E (gate >=4, 009830/009AB2) — the meter s75 mislabeled "health" and
