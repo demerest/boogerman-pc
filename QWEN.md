@@ -24,12 +24,15 @@ the harness, not by inspection.**
 - **Public repo `demerest/boogerman-pc`**: engine-only code + docs.
   ROM-derived hybrid binaries go ONLY to the private releases repo
   (`demerest/boogerman-pc-releases`) as release assets, never as commits.
-- **Never push the submodule** `native/segagenesisrecomp` (mstan's repo).
-  Engine work is carried as `native/segagenesisrecomp.diff` +
-  `native/m68k-recomp-core-pea-rts.diff` against the PUBLIC base; gitlink
-  stays `9907e77f40` / core `6f705f2`. Apply: `native/apply-engine-patch.ps1`
-  (idempotent). Regenerate diffs after submodule edits; don't commit the
-  gitlink change.
+- **Vendored framework (s159):** `native/segagenesisrecomp/` is a trimmed
+  in-tree snapshot of mstan/segagenesisrecomp @ `9907e77f40` + m68k-recomp-core
+  @ `6f705f2` (z80-core `4dfc5fc`, rbengine `b29bdde`) with all Boogerman
+  engine work applied — ordinary tracked files, NO submodule, NO carrier
+  diffs, NO patch step. Edit it directly; commit with the project. **Never
+  push to upstream repos.** Upstream LICENSE files travel with the code
+  (PolyForm Noncommercial 1.0.0; root `LICENSE` + `NOTICE.md` carry the
+  attribution). Pre-vendoring delta vs upstream: retired carrier diffs in
+  git history (before s159).
 - Public-safe guarantee: with all enhancement options OFF, output must stay
   **byte-identical** to the baseline (f13000 hash in ANCHORS.md). Every change
   runs the regression battery before it is reported done.

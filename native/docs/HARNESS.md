@@ -35,19 +35,17 @@ Binaries land in `native/build/Release/` (+ SDL2.dll copied post-build).
 **Verify the link actually happened** (exe timestamp / build tail) — filtered
 build output can hide failures and leave a stale exe.
 
-### Engine patches (diff-carrier workflow)
+### Vendored framework (s159)
 
-The submodule gitlink stays at the PUBLIC upstream base (engine `9907e77f40`,
-core `6f705f2`) so a fresh clone fetches cleanly. All per-game engine work is
-carried in-repo as `native/segagenesisrecomp.diff` (+
-`native/m68k-recomp-core-pea-rts.diff`) and applied idempotently:
-
-```
-powershell -File native\apply-engine-patch.ps1
-```
-
-After editing submodule code: regenerate the diffs **against the public
-base**, never push the submodule, keep the gitlink unchanged.
+`native/segagenesisrecomp/` is ordinary tracked source: a trimmed snapshot of
+the PUBLIC upstream bases (engine `9907e77f40`, m68k-recomp-core `6f705f2`,
+z80-core `4dfc5fc`, rbengine `b29bdde`) with all Boogerman engine work
+applied. **No submodule init, no carrier diffs, no patch step** — a fresh
+clone builds directly. Edit the vendored code in place; never push to the
+upstream repos. Attribution/licenses: root `LICENSE` + `NOTICE.md`, upstream
+LICENSE files in the vendored tree. The pre-vendoring delta vs upstream is
+in git history (retired `segagenesisrecomp.diff` /
+`m68k-recomp-core-pea-rts.diff`, last regenerated s151/s158).
 
 ### Linux / Steam Deck (WSL2 Ubuntu)
 
@@ -55,8 +53,9 @@ base**, never push the submodule, keep the gitlink unchanged.
 cd native && ./build-linux.sh        # Ninja tree in build-linux/
 ```
 
-Initializes submodules, applies both diffs, finds system SDL2. Headless runs
-need `SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy`
+Finds system SDL2 and builds the vendored in-tree framework (s159: no
+submodule or patch steps). Headless runs need
+`SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy`
 (dummy video has no render driver of its own). The `/mnt/s` 9P mount is slow:
 always use capture-mode (turbo) for parity runs, bounded OBJ-TL addr lists,
 and keep logs on `/tmp` if throughput matters (s134).
@@ -275,6 +274,11 @@ local reproduction path is the `.input` recorder (`GENESIS_INPUT_RECORD`,
   `Check 'name' ([bool]$x)`.
 - `Compress-Archive` writes backslash zip entries (breaks Linux/itch
   extraction) — use `tar -a -c -f` (bsdtar).
+- `Enum` is a reserved keyword — `function Enum` is a parse error (s159).
+- `Remove-Item -Force` on a directory with children PROMPTS (hangs headless
+  runs) — add `-Recurse`. Moving a hidden dir (e.g. an in-worktree `.git`)
+  fails while an editor git-watcher holds it, even with `-Force`; cmd `move`
+  can't move hidden dirs at all. `robocopy /E /MOVE` works bottom-up (s159).
 
 **Runner/measurement:**
 - Capture mode exits at `capture_to+1`; `--exit-at-frame` inert outside it;

@@ -18,28 +18,9 @@ else
     echo "no owned dumps at repo root - engine-only public build (profiles off)"
 fi
 
-# Fresh clones initialize submodules here. A shared checkout (Windows via
-# /mnt/s) already has them plus the engine patches; resetting it to the base
-# gitlink would abort on CRLF worktree "local changes" under Linux git.
-if [ ! -f segagenesisrecomp/runner/glue.c ] ||
-   [ ! -f segagenesisrecomp/external/rbengine/CMakeLists.txt ] ||
-   [ ! -f segagenesisrecomp/external/m68k-recomp-core/CMakeLists.txt ]; then
-    git submodule update --init --recursive
-fi
-
-# Idempotent engine patches (same semantics as apply-engine-patch.ps1).
-# --ignore-whitespace: Windows checkouts are CRLF, the carried diffs LF.
-if ! git -C segagenesisrecomp apply --ignore-whitespace --reverse --check "$(pwd)/segagenesisrecomp.diff" 2>/dev/null; then
-    git -C segagenesisrecomp apply --ignore-whitespace --check "$(pwd)/segagenesisrecomp.diff"
-    git -C segagenesisrecomp apply --ignore-whitespace "$(pwd)/segagenesisrecomp.diff"
-    echo "engine patch applied"
-fi
-core=segagenesisrecomp/external/m68k-recomp-core
-if ! git -C "$core" apply --ignore-whitespace --reverse --check "$(pwd)/m68k-recomp-core-pea-rts.diff" 2>/dev/null; then
-    git -C "$core" apply --ignore-whitespace --check "$(pwd)/m68k-recomp-core-pea-rts.diff"
-    git -C "$core" apply --ignore-whitespace "$(pwd)/m68k-recomp-core-pea-rts.diff"
-    echo "core codegen patch applied"
-fi
+# s159: the framework is vendored in-tree (segagenesisrecomp/ = trimmed snapshot
+# of the public upstream bases with all Boogerman engine work applied). No
+# submodule init or patch steps; edit the vendored sources directly.
 
 cmake -S . -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build-linux --parallel "$(nproc)"

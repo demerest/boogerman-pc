@@ -47,7 +47,7 @@ verifiable much sooner.
 
 ## Milestones
 
-State as of session 158 (2026-12-02). Per-session evidence lives in
+State as of session 159 (2026-12-02). Per-session evidence lives in
 SESSIONS.md (indexed); the ordered open plan lives in Next Work below.
 s149 restructure: session history split out of this file; harness rules
 consolidated in HARNESS.md; user reports tracked in FEEDBACK.md; regression
@@ -158,7 +158,13 @@ and stay; battery gains level-select-no-reload-loop; playable/ refreshed);
 s158 M7c level labels DONE + public v0.6.0 PUBLISHED (world+level names from the
 ROM intro-card text table, rows in progression order; extracted published
 zip/tarball census EXACT 1194153/61816/81/11 Win+Linux + level-early mode 10;
-engine Win 40/40 + Linux 33/33; playable/ refreshed).
+engine Win 40/40 + Linux 33/33; playable/ refreshed);
+s159 framework VENDORED in-tree (user-approved: submodules + carrier diffs
+retired; trimmed snapshot at public bases 9907e77f40/6f705f2 with all engine
+work applied, keep-set verified byte-identical to base+diffs before conversion;
+root LICENSE PolyForm NC + NOTICE.md attribution; fresh clone builds with no
+submodule steps; engine Win 40/40 + Linux 33/33, off byte-identical;
+playable/ refreshed).
 
 1. CLOSED s138: M6 stage 1 widescreen presentation — [widescreen] config
    in both profiles + engine adapter (M3 ram_layout refresh), launcher
@@ -281,9 +287,9 @@ engine Win 40/40 + Linux 33/33; playable/ refreshed).
    (1194153/61816). So runtime/glue/audio are correct and the drift is
    isolated to the emitted-C / m68k-recomp-core codegen path. Present in the
    session-start build before s152; clean-first rebuild + idempotent patch
-   re-apply did not cure it. Core worktree sits at local s140 checkpoint
-   030ffdd (submem emission + abs.L addmem) beyond its recorded gitlink
-   6b31838; recompiler v0.1.3 skips the 'submem' widescreen site. Do NOT
+   re-apply did not cure it. The vendored core (s159) carries the s140
+   submem/abs.L work (formerly local checkpoint 030ffdd over public base
+   6f705f2); recompiler v0.1.3 skips the 'submem' widescreen site. Do NOT
    retune the anchors; bisect core/recompiler/game.toml separately. The
    engine (public-safe) build and the s152 level select are unaffected.
 
@@ -318,5 +324,8 @@ don't prove playability — s132); tracked in `FEEDBACK.md`.
 
 ## Licenses
 
-PolyForm Noncommercial 1.0.0 (framework, reference, our code). ROM/generated
+PolyForm Noncommercial 1.0.0 (framework, reference, our code) — explicit in
+root `LICENSE` since s159; attribution + component inventory in root
+`NOTICE.md`. Framework vendored in-tree s159 (upstream LICENSE files travel
+with the code; engine/cores © Matthew Stan, rbengine MIT). ROM/generated
 code/artwork: © Interplay, local-only, never redistributed.

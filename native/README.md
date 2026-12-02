@@ -13,7 +13,7 @@ The web port in `../web/` is kept as a reference oracle for validation.
 Playable native port: US/EU boot + validated 13001-frame route; M6
 enhancements complete (widescreen / high refresh / HD redraw — all opt-in,
 OFF = pixel-identical); M7 launcher extensions in progress (saves + cheats
-done s148). Public engine-only release v0.5.0.
+done s148, level select s152–s158). Public engine-only release v0.6.0.
 
 Docs: `docs/ROADMAP.md` (current plan, Next Work), `docs/SESSIONS.md`
 (numbered evidence log), `docs/HARNESS.md` (build/run/measure rules),
@@ -48,7 +48,7 @@ native/
 ├── profiles/{us,eu}/       game.toml + spec.c per region (RE-complete)
 ├── engine/                 Boogerman adapter: video/launcher/cheats + PLAY-public.txt
 ├── generated/              emitted hybrid C (regenerate; never hand-edit; gitignored)
-├── segagenesisrecomp/      framework submodule (pinned at public base; see below)
+├── segagenesisrecomp/      framework vendored in-tree (s159; see below)
 ├── reference-top-gear-2/   shipped per-game recomp used as build-layout reference
 ├── tools/                  harness: regression batteries, probes, diffs, recompiler/
 ├── tests/                  ANCHORS.md (regression constants) + boot-route.txt
@@ -56,23 +56,24 @@ native/
 └── .recomp.json            recomp.fyi project metadata
 ```
 
-Framework pin: submodule `mstan/segagenesisrecomp` gitlink at the PUBLIC
-upstream base `9907e77f40` (m68k-recomp-core `6f705f2`); per-game engine
-work travels as diffs (next section), never as submodule commits.
+## Vendored framework (s159)
 
-## Engine patches (per-game work, kept in THIS repo)
+`segagenesisrecomp/` is a **trimmed in-tree snapshot** of the public upstream
+bases — `mstan/segagenesisrecomp` `9907e77f40`, m68k-recomp-core `6f705f2`,
+z80-recomp-core `4dfc5fc`, rbengine `b29bdde` — with all Boogerman per-game
+engine work (68K/Z80 lockstep, bus-ack, scheduler, traces, level-select
+injection, widescreen/HD presentation) already applied. Since s159 it is
+ordinary tracked source: **no submodules, no carrier diffs, no patch step**;
+a fresh clone builds directly. Edit the vendored code in place and commit it
+with the rest of the project.
 
-The submodule gitlink stays at the **public upstream base** so a fresh clone
-fetches cleanly. The Boogerman engine work (boot-assist, 68K/Z80 lockstep,
-immediate bus-ack, `[BOOT-TL]`/`[JOY-TL]`/Z80 traces) is carried as
-`segagenesisrecomp.diff` and applied to the submodule with:
-
-```
-powershell -File native\apply-engine-patch.ps1
-```
-
-Idempotent (skips if already applied). These patches are **never pushed to the
-upstream `mstan/segagenesisrecomp` repo** — only this repo is published.
+Upstream is credited in the root `README.md` / `NOTICE.md`; the upstream
+LICENSE files travel with the code (PolyForm Noncommercial 1.0.0 for the
+engine/cores, MIT for rbengine). **Never push to the upstream repositories** —
+only this repo is published. Other-game material (Sonic/Puyo/RKA), upstream
+docs/tests/CI and the optional netplay stack were excluded from the snapshot;
+the pre-vendoring delta vs upstream is preserved in git history (the retired
+`segagenesisrecomp.diff` / `m68k-recomp-core-pea-rts.diff` carriers).
 
 ## Regenerate the C
 
@@ -122,9 +123,9 @@ gamescope -f -- ./build-linux/BoogermanRecomp_us
 
 The engine is cross-platform (POSIX fibers/sockets, SDL2 + optional OpenGL
 video); on non-Windows the CMake finds system SDL2 instead of the vendored
-VC tree. `build-linux.sh` initializes submodules, applies both engine diffs
-idempotently (same semantics as `apply-engine-patch.ps1`), and configures a
-separate `build-linux/` Ninja tree so the Windows `build/` tree is untouched.
+VC tree. `build-linux.sh` configures a separate `build-linux/` Ninja tree so
+the Windows `build/` tree is untouched (the framework is vendored in-tree
+since s159 — no submodule or patch steps).
 ROMs and generated C stay local (gitignored) — a remote CI cannot build the
 game without them. Headless parity runs use
 `SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy`
@@ -201,7 +202,10 @@ exact on Windows and Linux (`docs/ROADMAP.md` s133).
 
 ## License
 
-Framework + reference: **PolyForm Noncommercial 1.0.0**. Our adapter/config:
-same intent (personal, non-commercial). The ROM, generated game code and
-Interplay artwork are **not** covered by any project license — keep them local,
-never commit or redistribute them.
+Whole project: **PolyForm Noncommercial 1.0.0** (root `LICENSE`), matching the
+vendored framework's license; attribution and the component inventory live in
+the root `NOTICE.md` (framework/cores (c) Matthew Stan, rbengine MIT, SDL2
+zlib, ymfm BSD-3, superzazu MIT, clowncommon ISC, minicoro Unlicense/MIT-0,
+xxHash BSD-2, tomlc99 MIT). The ROM, generated game code and Interplay artwork
+are **not** covered by any project license — keep them local, never commit or
+redistribute them.

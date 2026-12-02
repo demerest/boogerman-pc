@@ -164,6 +164,7 @@ RETRACTED/SUPERSEDED markers.
 - s156 (2026-12-02): F-007 true root cause — level only loaded at the ~34s title so players quit first; injection moved to boot (~f300), level loads ~f335 skipping boot/title/intro; supersedes s154/s155 "fixed".
 - s157 (2026-12-02): F-007 reload loop — s156 unbounded re-assert re-committed most levels every ~217f; bounded to ~60f, all 25 modes stable; battery level-select-no-reload-loop.
 - s158 (2026-12-02): M7c level labels (world+level from ROM intro-card table) in progression order; public v0.6.0 released (extracted-asset census EXACT Win+Linux).
+- s159 (2026-12-02): framework VENDORED in-tree — submodules + carrier diffs retired; trimmed snapshot at public bases, PolyForm NC LICENSE + NOTICE.md attribution; keep-set verified == base+diffs before conversion; Win 40/40 + Linux 33/33, off byte-identical both platforms.
 
 ## Log
 
@@ -4647,4 +4648,57 @@ RETRACTED/SUPERSEDED markers.
     https://github.com/demerest/boogerman-pc/releases/tag/v0.6.0 (tag at ceb27fc).
   * => Next: user play-test of v0.6.0 labels; hybrid drift bisect (Next Work 8);
     M7 d/e co-op; F-001 after M7.
+
+- **Session 159 (2026-12-02): Framework vendored in-tree — submodules and
+  carrier diffs retired; trimmed upstream snapshot is now ordinary tracked
+  source (user-approved).**
+  * MOTIVATION (user): the submodule + carrier-diff setup is hard to maintain;
+    asked whether the upstream code could live in this repo with author credit.
+    License check first: engine + m68k/z80 cores are **PolyForm Noncommercial
+    1.0.0** (Copyright 2026 Matthew Stan), rbengine MIT — copying/modifying/
+    redistributing is permitted for this noncommercial hobby port PROVIDED the
+    license texts + copyright notices travel with the code (README credit
+    alone is insufficient). User approved the trimmed-vendoring plan.
+  * PRE-CONVERSION PROOF (nothing lost): keep-set of 541 files compared
+    worktree vs scratch checkout of public base 9907e77f40 +
+    segagenesisrecomp.diff, core 6f705f2 + m68k-recomp-core-pea-rts.diff:
+    **518 byte-identical + 1 identical modulo CRLF/LF, 0 content mismatches**;
+    rbengine b29bdde / z80-core 4dfc5fc clean at their recorded gitlinks (the
+    22 "worktree-only" files = those nested public cores). The carrier diffs
+    fully reproduced the tested worktree. Latent hazards confirmed: submodule
+    HEAD sat on never-pushed local checkpoints (engine f47ea49, core 030ffdd)
+    with a dirty tree, and the engine diff bumps the core gitlink to
+    local-only 030ffdd — a post-patch `submodule update` would try to fetch a
+    commit that does not exist publicly.
+  * CHANGE: `native/segagenesisrecomp/` = trimmed in-tree snapshot, 540 files
+    (~13 MB): runner/ (incl. ymfm/superzazu/clowncommon/minicoro/xxhash/SDL2
+    x64), cmake/, recompiler/, external/{m68k-recomp-core,z80-recomp-core,
+    rbengine}, tools/replay_diagnostic.py, root README/LICENSE files.
+    Excluded: sonicthehedgehog/ (incl. the Sonic 1 disasm — ROM-derived),
+    puyo/, rka/, ghidra/, docs/, tests/, .github/, release/, scratch/,
+    external/recomp-net/ (netplay option OFF), upstream tools except
+    replay_diagnostic.py, SDL2 x86 libs + redundant SDL2-VC.zip. Retired:
+    .gitmodules, apply-engine-patch.ps1, both carrier diffs (preserved in git
+    history). build-linux.sh drops submodule-init + diff-apply. Root LICENSE
+    (PolyForm NC 1.0.0 — makes the ROADMAP's declared intent explicit) +
+    NOTICE.md (component inventory, snapshot bases, copyrights); vendored
+    README gains a provenance banner; QWEN.md/HARNESS.md/ROADMAP.md/READMEs
+    updated. Submodule git history (555 files, 39 MB) backed up to
+    .qwen/tmp/vendor-git-backup during the session.
+  * PROOF: Win engine **40/40 PASS** (44 total; 4 FAILs = PRE-EXISTING hybrid
+    drift, Next Work 8, values unchanged: 1193038/61808, EU pc=000079);
+    Linux **33/33 ALL PASS** (sequential runs, s156 rule). OFF f13000
+    byte-identical **85BE2764…7978C on BOTH platforms** (Linux sha256sum
+    re-verified on captures-us/s149lr0/frame_000001.png); census/route/WS/
+    EU/cheats/saves/HD/level-select anchors unchanged. Fresh-clone proof
+    (no submodule steps) follows the push — receipt appended below.
+  * PITFALLS (HARNESS §10 updated): PS 5.1 `Enum` is a reserved keyword
+    (function parse error); `Remove-Item -Force` on a dir with children
+    PROMPTS interactively (hangs headless tools — add -Recurse); the
+    submodule's in-worktree `.git` was a real hidden directory locked by an
+    editor git-watcher: Move-Item denied even with -Force, cmd `move` cannot
+    move hidden dirs at all; `robocopy /E /MOVE` succeeded bottom-up (watcher
+    released once contents were gone).
+  * => Next: hybrid drift bisect (Next Work 8); M7 d/e co-op; F-001 after M7;
+    user re-tests (v0.6.0 labels, F-007) still pending.
 
