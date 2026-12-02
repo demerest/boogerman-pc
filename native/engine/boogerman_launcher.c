@@ -496,15 +496,31 @@ static void draw_cheats(void)
 /* s152 M7c: level select over the game's own password resume points. Each row
  * is a password-table mode word (ROM 005EC4, 10-byte entries: 4 icon words +
  * mode word); picking one hands off GENESIS_LEVEL_SELECT and the engine
- * replicates the guest password-match success state (015EC4-015F24) at the
- * title, loading that level through the normal commit chain. Rows are labelled
- * by password-table stage index + mode word; password loads skip the level
- * card, so human-readable world names are a follow-up (s152cards captures).
+ * replicates the guest password-match success state (015EC4-015F24) during
+ * boot, loading that level through the normal commit chain. Rows are labelled
+ * with world/level names (s158) in game progression order, plus the mode word.
  * US dumps only (EU password table untested). */
 static const int s_level_modes[] = {
     0x1B, 0x1C, 0x1D, 0x1E, 0x07, 0x10, 0x11, 0x12, 0x13, 0x06,
     0x0B, 0x0C, 0x0D, 0x0E, 0x09, 0x15, 0x18, 0x16, 0x19, 0x08,
     0x20, 0x21, 0x22, 0x23, 0x0A,
+};
+/* s158: human-readable world/level labels, in game progression order (the
+ * password table already is). World names from the ROM intro-card text table
+ * (~007495+): BOOGERVILLE / FLATULENT SWAMPS / MUCOUS MOUNTAINS / NASAL CAVERNS
+ * / THE PITS / PUS PALACE / SEWER CITY; the password resume points cover the
+ * first six worlds (group sizes 5/5/3/3/4/5 match the card table). Spot-checked
+ * against loaded captures (mode 10 = swamps, mode 0A = Pus Palace throne). */
+static const char *const s_level_labels[] = {
+    "BOOGERVILLE 1", "BOOGERVILLE 2", "BOOGERVILLE 3", "BOOGERVILLE 4",
+    "BOOGERVILLE BONUS",
+    "FLATULENT SWAMPS 1", "FLATULENT SWAMPS 2", "FLATULENT SWAMPS 3",
+    "FLATULENT SWAMPS 4", "FLATULENT SWAMPS BONUS",
+    "MUCOUS MOUNTAINS 1", "MUCOUS MOUNTAINS 2", "MUCOUS MOUNTAINS BONUS",
+    "NASAL CAVERNS 1", "NASAL CAVERNS 2", "NASAL CAVERNS BONUS",
+    "THE PITS 1", "THE PITS 2", "THE PITS 3", "THE PITS 4",
+    "PUS PALACE 1", "PUS PALACE 2", "PUS PALACE 3", "PUS PALACE 4",
+    "PUS PALACE THRONE",
 };
 #define LVL_COUNT ((int)(sizeof s_level_modes / sizeof s_level_modes[0]))
 #define LVL_VISIBLE 11
@@ -516,11 +532,11 @@ static void draw_level(void)
         int idx = s_lvl_top + i;
         if (idx >= LVL_COUNT) break;
         char text[120];
-        snprintf(text, sizeof text, "STAGE %02d  (MODE %02X)",
-                 idx + 1, s_level_modes[idx]);
+        snprintf(text, sizeof text, "%-22s  MODE %02X",
+                 s_level_labels[idx], s_level_modes[idx]);
         draw_row(64 + i * 24, idx == s_lvl_sel, text);
     }
-    ui_text(16, 300, "GAME PASSWORD RESUME POINTS - BOOTS INTO THE LEVEL (US)", C_DIM, 1);
+    ui_text(16, 328, "GAME PASSWORD RESUME POINTS - BOOTS INTO THE LEVEL (US)", C_DIM, 1);
     draw_footer("UP/DOWN MOVE  A/START PLAY LEVEL  B BACK");
 }
 

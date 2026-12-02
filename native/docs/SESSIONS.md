@@ -163,6 +163,7 @@ RETRACTED/SUPERSEDED markers.
 - s155 (2026-12-02): F-007 residual — main-menu START was hardcoded to PLAY (highlight LEVEL SELECT + START = normal boot); menu START now activates the row like A; supersedes s154 "fixed".
 - s156 (2026-12-02): F-007 true root cause — level only loaded at the ~34s title so players quit first; injection moved to boot (~f300), level loads ~f335 skipping boot/title/intro; supersedes s154/s155 "fixed".
 - s157 (2026-12-02): F-007 reload loop — s156 unbounded re-assert re-committed most levels every ~217f; bounded to ~60f, all 25 modes stable; battery level-select-no-reload-loop.
+- s158 (2026-12-02): M7c level labels (world+level from ROM intro-card table) in progression order; public v0.6.0 released (extracted-asset census EXACT Win+Linux).
 
 ## Log
 
@@ -4622,4 +4623,27 @@ RETRACTED/SUPERSEDED markers.
     launcher handoff/menu-START checks PASS.
   * => Next: user re-test (playable/ refreshed; levels load ~5s and stay);
     world-name labels; hybrid drift bisect (Next Work 8); M7 d/e; F-001 after M7.
+
+- **Session 158 (2026-12-02): M7c level labels + progression order; public
+  v0.6.0 release. LEVEL SELECT rows now show world+level names in game order.**
+  * LABELS RE: the ROM intro-card text table (~007495+) holds the world names in
+    progression order: BOOGERVILLE / FLATULENT SWAMPS / MUCOUS MOUNTAINS / NASAL
+    CAVERNS / THE PITS / PUS PALACE / SEWER CITY, each with LEVEL n (+BONUS). The
+    25 password resume points cover the first six worlds; group sizes 5/5/3/3/4/5
+    match the card table. Spot-checked against loaded captures (mode 10 = swamps,
+    mode 0A = Pus Palace throne). Password loads skip the card, so names come
+    from the ROM table, not runtime text.
+  * CHANGE: boogerman_launcher.c s_level_labels[25] parallel to s_level_modes;
+    draw_level shows "<world> <level>  MODE xx" (was "STAGE nn (MODE xx)"); rows
+    already in password-table = progression order; dim note moved y300->328 (was
+    overlapping row 11). PLAY-public.txt LEVEL SELECT paragraph updated.
+  * PROOF: launcher UI shot (GENESIS_LAUNCHER_SHOT) shows readable labels in
+    order; engine Win **40/40 PASS** (44 total, 4 pre-existing hybrid drift),
+    Linux **33/33 ALL PASS** (sequential); off f13000 byte-identical unchanged.
+  * RELEASE v0.6.0 (public, user pre-approved): package-public.ps1 +
+    package-public-linux.sh; extracted published zip/tarball verified: census
+    EXACT 1194153/61816/81/11 Win+Linux, level-early mode 10/lives 2 on both.
+    Engine-only, no ROM. Assets on demerest/boogerman-pc releases.
+  * => Next: user play-test of v0.6.0 labels; hybrid drift bisect (Next Work 8);
+    M7 d/e co-op; F-001 after M7.
 

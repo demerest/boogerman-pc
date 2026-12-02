@@ -47,7 +47,7 @@ verifiable much sooner.
 
 ## Milestones
 
-State as of session 157 (2026-12-02). Per-session evidence lives in
+State as of session 158 (2026-12-02). Per-session evidence lives in
 SESSIONS.md (indexed); the ordered open plan lives in Next Work below.
 s149 restructure: session history split out of this file; harness rules
 consolidated in HARNESS.md; user reports tracked in FEEDBACK.md; regression
@@ -71,7 +71,8 @@ constants in ../tests/ANCHORS.md.
   engine-only public-safe build s135–s137; public releases v0.2.0 (s137),
   v0.3.0 (s143), v0.4.0 (s146), v0.5.0 (s148, M7 saves+cheats),
   v0.5.1 (s150, F-005 cheat fix), v0.5.2 (s151, F-006 throw/burp split),
-  v0.5.3 (s153, M7c level select).
+  v0.5.3 (s153, M7c level select), v0.6.0 (s158, F-007 level-select fix +
+  world labels).
 - **M6 ✓** Enhancements — all stages complete s147, each behind the
   fidelity guarantee (options off ⇒ byte-identical output):
   stage 1 host canvas + toggle (s138); 2a actor draw-cull widening (s139);
@@ -153,7 +154,11 @@ supersedes s154/s155 fixed claims; playable/ refreshed);
 s157 F-007 reload loop DONE (s156's unbounded re-assert re-committed most levels
 every ~217f because its stop condition watched a load countdown those modes
 never touch; re-assert bounded to ~60f after injection, all 25 modes load once
-and stay; battery gains level-select-no-reload-loop; playable/ refreshed).
+and stay; battery gains level-select-no-reload-loop; playable/ refreshed);
+s158 M7c level labels DONE + public v0.6.0 PUBLISHED (world+level names from the
+ROM intro-card text table, rows in progression order; extracted published
+zip/tarball census EXACT 1194153/61816/81/11 Win+Linux + level-early mode 10;
+engine Win 40/40 + Linux 33/33; playable/ refreshed).
 
 1. CLOSED s138: M6 stage 1 widescreen presentation — [widescreen] config
    in both profiles + engine adapter (M3 ram_layout refresh), launcher
@@ -243,8 +248,9 @@ and stay; battery gains level-select-no-reload-loop; playable/ refreshed).
       re-assert re-committed most levels every ~217f). Engine Win+Linux
       battery-proven (level-verify / level-race / level-early .input +
       no-reload-loop, no pokes), off byte-identical.
-      Password loads skip the level card => rows labelled stage index + mode
-      word; human-readable world names are a follow-up.
+      Password loads skip the level card, so world names come from the ROM
+      intro-card text table (~007495+); s158 labels rows "<world> <level>" in
+      progression order (Boogerville..Pus Palace) + mode word.
    d. Local co-op mod — second player object via guest-code injection
       (object create 011104, pad-2 pipeline); research-heavy.
    e. Online co-op mod — netplay/rollback over the runner's rollback
