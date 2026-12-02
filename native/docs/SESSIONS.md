@@ -4690,8 +4690,28 @@ RETRACTED/SUPERSEDED markers.
     Linux **33/33 ALL PASS** (sequential runs, s156 rule). OFF f13000
     byte-identical **85BE2764…7978C on BOTH platforms** (Linux sha256sum
     re-verified on captures-us/s149lr0/frame_000001.png); census/route/WS/
-    EU/cheats/saves/HD/level-select anchors unchanged. Fresh-clone proof
-    (no submodule steps) follows the push — receipt appended below.
+    EU/cheats/saves/HD/level-select anchors unchanged.
+  * FRESH-CLONE PROOF (receipt): pubclone159 @ 0496be1 — plain `git clone`
+    from GitHub, NO submodule steps (.gitmodules / apply-engine-patch.ps1
+    absent), no dumps at clone root => engine-only Win build from scratch.
+    f100 census EXACT 1194153/61816/81/11; route RUN_DONE frames=13001
+    state=ac12533fd6cbdff4; OBJ-TL stream bit-identical to the battery log
+    (9589 lines, 0 diffs); dummy-headless f13000 hash **85BE2764…7978C
+    EXACT** on the clone exe.
+  * WIN REAL-DEVICE HASH PHASE (s159 finding, PRE-EXISTING, NOT vendoring):
+    ad-hoc evening runs of BOTH the clone exe and the working-tree exe land
+    on EC84E552… — 780 pixels in the raster dither band (present y824-959),
+    while guest OBJ-TL/census/state digest stay identical; capture is
+    synchronous per-scanline (gvdp_capture_presented_scanline), so mid-frame
+    palette phase follows host scheduling. The SAME working-tree binary
+    produced 85BE2764… in the morning canonical battery; evening
+    canonical-equivalent cells (debug.ini moved aside, absolute capture dir,
+    PS env) still EC84 => host-state dependent (load/device state), not
+    source or binary. Deterministic headless path (SDL_VIDEODRIVER=dummy
+    SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy) matches 85BE2764…
+    EXACT on Win (captures-us/s159dummy) and Linux (battery). Anchor NOT
+    retuned; HARNESS §10 pitfall + Next Work 9 opened (battery hardening /
+    raster-phase determinism candidate).
   * PITFALLS (HARNESS §10 updated): PS 5.1 `Enum` is a reserved keyword
     (function parse error); `Remove-Item -Force` on a dir with children
     PROMPTS interactively (hangs headless tools — add -Recurse); the
@@ -4699,6 +4719,7 @@ RETRACTED/SUPERSEDED markers.
     editor git-watcher: Move-Item denied even with -Force, cmd `move` cannot
     move hidden dirs at all; `robocopy /E /MOVE` succeeded bottom-up (watcher
     released once contents were gone).
-  * => Next: hybrid drift bisect (Next Work 8); M7 d/e co-op; F-001 after M7;
-    user re-tests (v0.6.0 labels, F-007) still pending.
+  * => Next: hybrid drift bisect (Next Work 8); Next Work 9 raster-phase
+    hardening; M7 d/e co-op; F-001 after M7; user re-tests (v0.6.0 labels,
+    F-007) still pending.
 

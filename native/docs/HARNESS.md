@@ -279,6 +279,16 @@ local reproduction path is the `.input` recorder (`GENESIS_INPUT_RECORD`,
   runs) — add `-Recurse`. Moving a hidden dir (e.g. an in-worktree `.git`)
   fails while an editor git-watcher holds it, even with `-Force`; cmd `move`
   can't move hidden dirs at all. `robocopy /E /MOVE` works bottom-up (s159).
+- **Win f13000 hash on REAL video/audio is raster-phase sensitive to host
+  state** (s159): guest-identical runs (OBJ-TL/census/state digest exact)
+  can differ by ~780 dither-band pixels (alternate phase `EC84E552…`) when
+  machine load / device state differs — capture is synchronous per-scanline
+  (`gvdp_capture_presented_scanline`), so mid-frame palette phase follows
+  host scheduling. For ad-hoc parity hashes use the deterministic headless
+  path `SDL_VIDEODRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIODRIVER=dummy`
+  (matches the anchor on Win AND Linux). The canonical battery stays the
+  reference (its route OFF runs before debug.ini exists, machine idle);
+  never retune the anchor to an alternate phase (Next Work 9).
 
 **Runner/measurement:**
 - Capture mode exits at `capture_to+1`; `--exit-at-frame` inert outside it;

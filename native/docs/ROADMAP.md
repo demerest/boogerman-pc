@@ -292,6 +292,16 @@ playable/ refreshed).
    6f705f2); recompiler v0.1.3 skips the 'submem' widescreen site. Do NOT
    retune the anchors; bisect core/recompiler/game.toml separately. The
    engine (public-safe) build and the s152 level select are unaffected.
+9. OPEN (s159 observation, harness/fidelity residual): Win real-device
+   f13000 raster-phase host-state sensitivity — guest-identical evening runs
+   (vendored-clone AND working-tree exes) landed on alternate phase
+   EC84E552… (780 dither-band px, y824-959) while the morning canonical
+   battery and the dummy-headless path (Win s159dummy + Linux battery) match
+   85BE2764… exactly. Capture is synchronous per-scanline, so mid-frame
+   palette phase follows host scheduling/load. Do NOT retune the anchor;
+   re-run the canonical battery at idle to confirm; candidate hardening:
+   battery parity hashes on the dummy headless path and/or deterministic
+   raster-job scheduling. Evidence: SESSIONS s159 receipt.
 
 ## Toolchain notes (this machine)
 
