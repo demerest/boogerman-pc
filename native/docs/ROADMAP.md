@@ -47,7 +47,7 @@ verifiable much sooner.
 
 ## Milestones
 
-State as of session 156 (2026-12-02). Per-session evidence lives in
+State as of session 157 (2026-12-02). Per-session evidence lives in
 SESSIONS.md (indexed); the ordered open plan lives in Next Work below.
 s149 restructure: session history split out of this file; harness rules
 consolidated in HARNESS.md; user reports tracked in FEEDBACK.md; regression
@@ -149,7 +149,11 @@ s156 F-007 true root cause DONE (the level only loaded at the ~34s interactive
 title, so players saw boot+title and quit first — "always opens title" for both
 A and START; injection moved to BOOT ~f300, level loads ~f335 skipping
 boot/title/intro; battery gains level-early.input + level-select-early-mode10;
-supersedes s154/s155 fixed claims; playable/ refreshed).
+supersedes s154/s155 fixed claims; playable/ refreshed);
+s157 F-007 reload loop DONE (s156's unbounded re-assert re-committed most levels
+every ~217f because its stop condition watched a load countdown those modes
+never touch; re-assert bounded to ~60f after injection, all 25 modes load once
+and stay; battery gains level-select-no-reload-loop; playable/ refreshed).
 
 1. CLOSED s138: M6 stage 1 widescreen presentation — [widescreen] config
    in both profiles + engine adapter (M3 ram_layout refresh), launcher
@@ -235,8 +239,10 @@ supersedes s154/s155 fixed claims; playable/ refreshed).
       the highlighted row (was hardcoded to PLAY), so START alone reaches and
       plays a stage. s156: injection runs during BOOT (~f300), level loads ~f335
       skipping boot/title/intro (the ~34s title wait made players quit first).
-      Engine Win+Linux battery-proven (level-verify / level-race / level-early
-      .input, no pokes), off byte-identical.
+      s157: the mode/commit re-assert is bounded to ~60f then stops (unbounded
+      re-assert re-committed most levels every ~217f). Engine Win+Linux
+      battery-proven (level-verify / level-race / level-early .input +
+      no-reload-loop, no pokes), off byte-identical.
       Password loads skip the level card => rows labelled stage index + mode
       word; human-readable world names are a follow-up.
    d. Local co-op mod — second player object via guest-code injection

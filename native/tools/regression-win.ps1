@@ -297,6 +297,18 @@ Check 'level-select-early-mode10' ((RamWord $lebin 0x0244) -eq 0x10)
 Remove-Item $lebin -ErrorAction SilentlyContinue
 ClearGenesisEnv
 
+echo '== engine level select: no reload loop (s157 F-007) =='
+# Mode 1B never touches the 1506 load countdown; s156 re-asserted forever and
+# re-committed every ~217f. The bounded re-assert must leave the guest alone
+# after the first commit: zero mode-word writes after f400 (idle, no input).
+$env:GENESIS_LEVEL_SELECT = '1B'
+$env:GENESIS_OBJ_TL = '1'
+$env:GENESIS_OBJ_TL_ADDRS = '244'
+& $E $U --capture-out "$cap\s157lp" --capture-to 2500 --capture-every 2500 > "$cap\s157lp.log" 2>&1
+$late = @(Select-String -Path "$cap\s157lp.log" -Pattern 'a=FF0244' | Where-Object { $_.Line -match 'f=(\d+) ' -and [int]$matches[1] -gt 400 }).Count
+Check 'level-select-no-reload-loop' ($late -eq 0)
+ClearGenesisEnv
+
 echo '== engine level select START-at-title race: chosen mode still loads (s154 F-007) =='
 # level-race.input presses START at f2100 (title is START-responsive from ~f2050).
 # The old +300f injection let that commit level 1; the s154 fix must keep mode 10.

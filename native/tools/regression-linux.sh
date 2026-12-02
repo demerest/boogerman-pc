@@ -129,6 +129,12 @@ GENESIS_LEVEL_SELECT=10 "$E" "$U" --input-script "$LEINP" --capture-out "$CAP/s1
 [ "$(ram_word "$LEB" 0244)" = "0010" ]; check level-select-early-mode10 $?
 rm -f "$LEB"
 
+echo '== level select: no reload loop (s157 F-007) =='
+# Mode 1B: zero mode-word writes after f400 (bounded re-assert, idle no input).
+GENESIS_LEVEL_SELECT=1B GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=244 "$E" "$U" --capture-out "$CAP/s157llp" --capture-to 2500 --capture-every 2500 > "$CAP/s157llp.log" 2>&1
+late=$(grep 'a=FF0244' "$CAP/s157llp.log" | awk '{for(i=1;i<=NF;i++) if($i ~ /^f=/){split($i,a,"="); if(a[2]+0>400) c++}} END{print c+0}')
+[ "$late" = "0" ]; check level-select-no-reload-loop $?
+
 echo '== level select START-at-title race: chosen mode still loads (s154 F-007) =='
 # level-race.input presses START at f2100; the s154 fix must keep mode 10.
 LRINP=$R/native/tools/level-race.input

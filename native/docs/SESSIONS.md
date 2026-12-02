@@ -162,6 +162,7 @@ RETRACTED/SUPERSEDED markers.
 - s154 (2026-12-01): F-007 LEVEL SELECT fix — START confirms the launcher row; injection re-asserts mode/commit bits to win the START-at-title race; clean playable build standing rule (playable/).
 - s155 (2026-12-02): F-007 residual — main-menu START was hardcoded to PLAY (highlight LEVEL SELECT + START = normal boot); menu START now activates the row like A; supersedes s154 "fixed".
 - s156 (2026-12-02): F-007 true root cause — level only loaded at the ~34s title so players quit first; injection moved to boot (~f300), level loads ~f335 skipping boot/title/intro; supersedes s154/s155 "fixed".
+- s157 (2026-12-02): F-007 reload loop — s156 unbounded re-assert re-committed most levels every ~217f; bounded to ~60f, all 25 modes stable; battery level-select-no-reload-loop.
 
 ## Log
 
@@ -4594,5 +4595,31 @@ RETRACTED/SUPERSEDED markers.
     cross-talk). Re-run alone = 32/32. HARNESS §10 now says run the batteries
     sequentially.
   * => Next: user re-test (playable/ refreshed; level now loads in ~5s);
+    world-name labels; hybrid drift bisect (Next Work 8); M7 d/e; F-001 after M7.
+
+- **Session 157 (2026-12-02): F-007 reload loop — s156's unbounded re-assert
+  re-committed most levels every ~217f ("keep reloading after title appears").
+  Re-assert now bounded to ~60f after injection; all 25 modes stable.**
+  * REPORT (user re-test of s156): "I see levels now but most of them keep
+    reloading after title appears." Replay: no input, 1530f.
+  * ROOT CAUSE: s156 stopped re-asserting only when 1506 entered the load
+    countdown 00D1..00E8. Modes 10/11/12/13/15/16 touch it (stable), but MOST
+    (1B,1C,1D,1E,06,07,08,09,0A,0B,0C,0D,0E,18,19,20,21,22,23) never do, so the
+    re-assert ran forever: each time the guest changed 0284 in-level it re-forced
+    =5, re-triggering the commit chain (00586E clear -> 002F88/00508E/005B54) =>
+    reload every ~217f. OBJ-TL mode-write sweep over all 25 modes showed the
+    periodic re-commits vs the stable group.
+  * FIX: bound the re-assert to ~60 frames after injection (guest consumes the
+    commit by ~+30f), then s_lvl_done=1 permanently. Removed the 1506 condition.
+  * PROOF: 25-mode sweep to f2500: zero mode writes after f400 for 20 modes;
+    06/07/08/09/0A show only SPACED (~1100f) re-commits = guest death-respawn
+    when idle (lives 2->1 @f1508 for 06), not the injection. New battery check
+    level-select-no-reload-loop (Win+Linux, mode 1B, zero late mode writes).
+  * REGRESSION: engine Win **40/40 PASS** (44 total; 4 FAILs = PRE-EXISTING
+    hybrid drift, Next Work 8); Linux re-run alone (sequential, s156 pitfall).
+    OFF f13000 byte-identical 85BE2764…7978C unchanged; census/route/WS/EU/
+    cheats/saves/HD unchanged; level-select-early/no-reload-loop/start-race +
+    launcher handoff/menu-START checks PASS.
+  * => Next: user re-test (playable/ refreshed; levels load ~5s and stay);
     world-name labels; hybrid drift bisect (Next Work 8); M7 d/e; F-001 after M7.
 

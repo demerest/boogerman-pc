@@ -245,6 +245,7 @@ void boogerman_cheats_frame(void) {
 static int s_lvl_mode = -1;   /* -1 = unparsed, 0 = off, >0 = mode word */
 static int s_lvl_started;
 static int s_lvl_wait;
+static int s_lvl_hold;
 static int s_lvl_done;
 
 void boogerman_level_select_frame(void) {
@@ -261,7 +262,6 @@ void boogerman_level_select_frame(void) {
     }
     if (!s_lvl_mode) { s_lvl_done = 1; return; }
     uint16_t mode = glue_peek16(0x00FF0244);
-    uint16_t cnt  = glue_peek16(0x00FF1506);
     if (!s_lvl_started) {
         /* s156 (F-007): inject during BOOT (~f300, main loop up, after the
          * fill-loop/sound-init), NOT at the interactive title. Waiting for the
@@ -283,16 +283,18 @@ void boogerman_level_select_frame(void) {
         m68k_write16(0x00FF0242, 0);
         m68k_write16(0x00FF0284, (uint16_t)((glue_peek16(0x00FF0284) & 2) | 5));
         s_lvl_started = 1;
+        s_lvl_hold = 0;
         fprintf(stderr, "[BOOGERMAN-LEVEL] injected mode=%02X\n", s_lvl_mode);
         return;
     }
-    /* s154/s156 (F-007): re-assert the mode word + commit bits each frame until
-     * the guest's level-load countdown begins (1506 = 00D1..00E8, the 0072CC
-     * counter); then the level is loading and the guest owns it. The re-assert
-     * also wins any race where the guest re-writes the mode before the commit
-     * stages. Only mode/commit bits are re-asserted — the lives/score zeroing
-     * above runs once, never per frame. */
-    if (cnt >= 0x00D1 && cnt <= 0x00E8) { s_lvl_done = 1; return; }
+    /* s157 (F-007): re-assert mode + commit bits ONLY for a short window after
+     * injection (the guest consumes the commit by ~+30f), then STOP for good.
+     * s156 kept re-asserting until 1506 entered 00D1..00E8, but most modes never
+     * touch that countdown, so the re-assert ran forever and re-forced the
+     * commit bits every time the guest changed them in-level => the level
+     * re-committed (reloaded) every ~217f. Bounding the window fixes the loop
+     * for all modes; the lives/score zeroing above runs once, never per frame. */
+    if (++s_lvl_hold >= 60) { s_lvl_done = 1; return; }
     if (mode != (uint16_t)s_lvl_mode)
         m68k_write16(0x00FF0244, (uint16_t)s_lvl_mode);
     uint16_t c284 = glue_peek16(0x00FF0284);

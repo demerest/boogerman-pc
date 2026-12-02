@@ -134,11 +134,17 @@ s154 (F-007) corrected two defects that made the feature boot to the title:
    the handoff. START now confirms too (`A/START PLAY LEVEL` footer).
 2. The old +300-frame injection delay let a START press at the title commit
    level 1 (005AAC) first. The injection RE-ASSERTS only the mode word + 0284
-   commit bits each frame until the guest load countdown begins (1506 =
-   00D1..00E8), then stops (the lives/score zeroing runs once, never per frame).
+   commit bits for a BOUNDED window (~60f) after injection, then stops for good
+   (the lives/score zeroing runs once, never per frame).
 3. s156: even armed+correct, waiting for the title meant the level only appeared
    ~34s in; players saw boot+title and quit first ("always opens title"). The
    injection now runs during BOOT (~f300) so the level loads by ~f335.
+4. s157: s156's stop condition (1506 enters 00D1..00E8) never matched for most
+   modes, so the re-assert ran forever and re-forced the commit bits in-level =>
+   the level re-committed (reloaded) every ~217f ("keep reloading after title").
+   Bounding the re-assert to ~60f (guest consumes the commit by ~+30f) fixes all
+   modes. Residual spaced re-commits for 06/07/08/09/0A when IDLE are guest
+   death-respawn (lives 2->1), not the injection.
 
 Checks (Win + Linux):
 - ON (`GENESIS_LEVEL_SELECT=10`, `tools/level-verify.input`, NO measurement
@@ -148,6 +154,10 @@ Checks (Win + Linux):
 - Early load (`GENESIS_LEVEL_SELECT=10`, `tools/level-early.input`, dump at
   f1000, NO pokes): word [0244]=0010 — the level is loaded during boot, well
   before the ~f2050 title (s156).
+- No reload loop (`GENESIS_LEVEL_SELECT=1B`, OBJ-TL 244, idle to f2500, NO
+  pokes): ZERO mode-word writes after f400 — the bounded re-assert leaves the
+  guest alone after the first commit (s157; 1B never touches the 1506 load
+  countdown, so it exposes an unbounded re-assert).
 - START-at-title race (`GENESIS_LEVEL_SELECT=10`, `tools/level-race.input`,
   presses START at f2100, NO pokes): dump word [0244]=0010 — the chosen mode
   loads even though START was pressed at the interactive title (s154).

@@ -52,9 +52,9 @@ Keep ROMs out of report zips.
   just loads game title for me instead and I proceed to level 1 as usual
   mode. Feature seems to not working properly." Logs in `tmp/logs`
   (feedback replay + sidecars).
-- **Status:** fixed s156 (s154/s155 fixed real launcher/race defects but the
-  level still only loaded at the ~34s title, so the user quit first and saw
-  "always opens title"; s156 loads it during boot, ~5s). Harness-proven; user
+- **Status:** fixed s157 (s156 loaded levels during boot but its unbounded
+  re-assert re-committed most levels every ~217f = "keep reloading"; s157 bounds
+  the re-assert so all 25 modes load once and stay). Harness-proven; user
   re-test pending — clean playable build refreshed in `playable/`.
 - **Replay evidence (tmp/logs/Boogerman-feedback.replay):** US ROM
   (CRC 1A7A2BEC), published v0.5.3 build (Dec 1 22:47). The reported session
@@ -78,12 +78,17 @@ Keep ROMs out of report zips.
      player watched boot+title for ~34s and quit before the level appeared
      (replays end at ~25-32s). PLAY.txt promised "skip the title and intro"
      but the implementation waited for the title.
-- **Fix (s154 + s155 + s156):** LEVEL SELECT plays on A **or START**; main-menu
-  START activates the highlighted row like A (s155); and the engine injects the
+  5. (s157, "keep reloading after title appears") **s156's re-assert never
+     stopped for most modes** (its stop condition watched a load countdown
+     those modes never touch), so it re-forced the commit bits in-level and the
+     level re-committed every ~217f.
+- **Fix (s154..s157):** LEVEL SELECT plays on A **or START**; main-menu START
+  activates the highlighted row like A (s155); the engine injects the
   password-match state during **BOOT (~f300)** so the level loads by ~f335
-  (~5s), skipping boot/title/intro, re-asserting mode + commit bits until the
-  guest load countdown begins (s156). Proof: tools/level-early.input (mode
-  loaded at f1000 for 1B/0A/23/10) + level-race + launcher START-handoff and
+  (~5s), skipping boot/title/intro (s156); the mode/commit re-assert is
+  **bounded to ~60f** after injection then stops, so every mode loads once and
+  stays (s157). Proof: level-early.input (mode at f1000), a 25-mode stability
+  sweep, level-select-no-reload-loop + level-race + launcher START-handoff and
   menu-START-opens-level checks in the canonical battery; off byte-identical
   unchanged.
 
