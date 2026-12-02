@@ -4643,7 +4643,8 @@ RETRACTED/SUPERSEDED markers.
   * RELEASE v0.6.0 (public, user pre-approved): package-public.ps1 +
     package-public-linux.sh; extracted published zip/tarball verified: census
     EXACT 1194153/61816/81/11 Win+Linux, level-early mode 10/lives 2 on both.
-    Engine-only, no ROM. Assets on demerest/boogerman-pc releases.
+    Engine-only, no ROM. PUBLISHED (user pre-approved):
+    https://github.com/demerest/boogerman-pc/releases/tag/v0.6.0 (tag at ceb27fc).
   * => Next: user play-test of v0.6.0 labels; hybrid drift bisect (Next Work 8);
     M7 d/e co-op; F-001 after M7.
 
