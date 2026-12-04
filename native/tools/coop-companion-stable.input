@@ -1,0 +1,26 @@
+# s163 M7d d2 proof (STABLE entry): normal boot -> title -> START -> DOWN ->
+# crawl -> field mode 10 (~f6056, the replay-best proven prefix). After entry
+# P1 has NO further input; only P2 presses, so companion movement is P2-driven.
+# Avoids the GENESIS_LEVEL_SELECT boot churn (mode 10<->0 arena wipes) that
+# corrupts a companion created mid-load.
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+PLAYER 2
+HOLD RIGHT
+WAIT 150
+RELEASE
+WAIT 60
+HOLD LEFT
+WAIT 150
+RELEASE
+WAIT 60
+PRESS B 12
+WAIT 150
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints (battery convention).

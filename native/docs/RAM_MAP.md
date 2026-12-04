@@ -2060,3 +2060,66 @@ second physical gamepad is not opened at all.
   caller/pointer scan silently decoded an all-zero opcode stream and reported
   "no callers of 006D60". Cast `[int]` first.
 - RUNS: none (docs-only). No engine change.
+
+## s163: M7d d2 companion RE CORRECTIONS (US, engine) — supersedes s126/s160 rows
+(2026-12-04). Verified against the US emitted C (`build/generated/boogerman_us/`)
++ runtime OBJ-TL while building the d2 companion. The s160 "second character
+cost" table and several s126 rows were WRONG; corrected here.
+
+- **`$FF0AAA` is the level SPAWN table, NOT a render table.** It lives inside the
+  decompressed level config (`FF0A50+0x5A`); `$002A2A` walks 14-byte spawn
+  descriptors `{X,Y,w,h,...}` into `FF027A/7C/7E/80` and CREATES objects via
+  `$002CDA` when an entry enters the camera window. `ctx+0x0C` = "the spawn entry
+  I came from" (`FFFF` = none, e.g. the player). s126 "render table / render slot"
+  SUPERSEDED. Writing a `$FF0AAA` slot spawns an enemy, it does not draw a sprite.
+- **Sprites = SAT RAM mirror `$FF146E`..`$FF16ED`, 80 entries x 8 bytes**
+  (`+0` Y, `+2` size/link [size=high byte 0xFF00, link=low 7 bits 0x7F],
+  `+4` pattern, `+6` X), uploaded to VRAM `$F000` by the V-int. Parked to
+  Y=`$0180` by `$00698E` (level commit) and by the per-frame builder. The VDP
+  renders only entries reachable via the sprite LINK chain from entry 0 — a
+  parked/unused entry (e.g. 76 = `$FF16CE`) is NOT drawn unless inserted into the
+  chain (terminator.link = 76). The per-frame player sprite builder is UNEMITTED
+  def-block code (>= `$010001`); only title/HUD SAT writers are in emitted C.
+- **ctx allocator = `$002E30`** (carve from the arena `$FF1A0E..$FF220E`, NOT a
+  `$FF02BC` free list). `$FF02BC` is a 546-byte **VRAM-tile ownership bitmap**
+  (claimed by `$003274` in 32-byte tiles, result in ctx+`$3E/$52`; cleared at
+  mode commit by `$002F76`). s160 "free-list head FF02BC, 207 slots" SUPERSEDED.
+  Allocator: bit15 SET = free block, CLEAR = active; split carves the ctx at the
+  free-block HEAD and relinks the remainder; returns A4 = ctx (0 on fail).
+- **object create = `$002CDA`** (NOT `$011104`, which is mid-instruction inside a
+  def block). Convention: D0=spawnX, D1=spawnY, D3=type index (into ROM `$003848`
+  long table; player type = `(FF0A5C)` = 0x14), D4=flags2 (bit15 aborts),
+  D5=load/demo, D7=spawn-slot (`FFFF`=none); returns A4=ctx. Sets link=def[-2],
+  priority=def[-4], resume=def+4, world X/Y, hit entry `FF225A[type*4]`, and
+  increments live count `FF028A`. `$0034E0` is an inline-arg wrapper (returns A0).
+- **object dispatcher = `$0031B2`** (main layer, called from `$000776`), NOT
+  `$000BEC` (which is the camera scroll-limit routine). Walks the chain from
+  `FF1A0E`, skips bit15, resolves A6 via `ctx+0x14`→`FF225A`, tail-JMPs `ctx+4`
+  (coroutine resume). Yield = `JSR $0031E0` (pops continuation into ctx+4).
+  Sub-layer `$004970` (priority>=4, ctx+`$48/$4C`). s160 "dispatcher 000BEC"
+  SUPERSEDED.
+- **integration = `$002752`** (called `$00077A`, after `$0031B2`): priority>=2,
+  bit15 clear; calls `$0026D4` (velocity clamp + level current; safe for a second
+  object iff flags2 bits0/1 clear), folds velocity (+`$36/$38`) into impulse
+  (+`$32/$34`), integrates impulse into world X/Y (+`$16/$18`) AND coll box, then
+  zeroes impulse. `$0027FE` = row-mirror/parallax (priority>=3) — keep a companion
+  at priority 2 so it is skipped.
+- **coll offsets CORRECTED (s126 had X/Y swapped):** +`$20/$22` (32/34 dec) = coll
+  X left/right; +`$24/$26` (36/38 dec) = coll Y top/bottom. Cape health = ctx+`$30`
+  (hex) = +48 = `FF1A3E`; s126 "+30 dY" was DECIMAL 30 = +`$1E` (a different field).
+  ctx+`$2E` (46 dec) = collision type (`FFFF` inert); +`$46` (70 dec) = flags class.
+- **cave:** `$03003A-$037FFF` is INSIDE the 4MB `g_rom` host window but PAST the
+  3MB dump (file ends `$2FFFFF` with zeros); zero-filled host memory, bus maps
+  a<`$400000`. Safe (0 abs.L / PC-rel refs). Do NOT cross `$038000` (live
+  `LEA $038000` @ `$098BC0`). In-dump backup cave `$01E1F0-$01FFFF`. The s160
+  "0xFF run at 03003A" described a padded 4MB image, not the 3MB file.
+- **d2 spawn-timing pitfall:** creating the companion during the level-commit
+  churn (mode flicker + the field-entry arena wipe @ `$0032F6`) lets the guest
+  overwrite/re-init its ctx → re-create loop → arena exhaustion → PC=0 crash.
+  Install/spawn only after ~120 consecutive gameplay frames (settled arena).
+  Level-TRANSITION robustness (wipe → re-spawn) is d3/d4, not d2.
+- **cave trampoline pitfall:** the `$000776` patch is a JSR, so the cave entry
+  must end with RTS (pop the return), NOT JMP — a JMP leaks 4 stack bytes/frame.
+- Tooling: `tools/s163-asm68k.py` (minimal self-tested 68K assembler; no m68k
+  binutils on this host) + `tools/s163-coop-cave.asm`; probes
+  `captures-us/coopd2*`. RUNS: s163 probes (see SESSIONS s163).

@@ -47,7 +47,7 @@ verifiable much sooner.
 
 ## Milestones
 
-State as of session 162 (2026-12-04). Per-session evidence lives in
+State as of session 163 (2026-12-04). Per-session evidence lives in
 SESSIONS.md (indexed); the ordered open plan lives in Next Work below.
 s149 restructure: session history split out of this file; harness rules
 consolidated in HARNESS.md; user reports tracked in FEEDBACK.md; regression
@@ -97,8 +97,10 @@ constants in ../tests/ANCHORS.md.
   (user decisions: M7d = companion object, the shared-input variant rejected;
   M7e = LAN/direct-IP only) — staged plans in Next Work 3d/3e. d1 P2 liveness
   DONE s161 (host-side only: logical_players=2 + [coop] gate + launcher CO-OP
-  row / CONTROLS P2 page; P2 edges proven in guest RAM, off byte-identical;
-  companion character is d2+). F-001 WS end-of-map fix deferred until M7 complete
+  row / CONTROLS P2 page; P2 edges proven in guest RAM, off byte-identical).
+  d2 companion prototype DONE s163 (real guest object via injected 68K + P2
+  movement + SAT-chain render; interaction/camera/level-transitions = d3/d4).
+  F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
   (Next Work item 8), not caused by level select.
 
@@ -298,18 +300,25 @@ restaged d0-d5 / e1-e4).
           census + f13000 hash unchanged with co-op OFF and ON-with-no-P2-input
           (Win + Linux). s160 "change mask = XOR, press AND release" note
           SUPERSEDED: FF050C/050E = (prev^held)&held = press edge only.
-      d2. COMPANION prototype (the RE stage): injected 68K in the `$03003C`
-          cave, one audited hook site per frame (engine `instruction_hook` +
-          runtime `g_rom` patch; the hybrid needs a patched-ROM profile with
-          `[functions] extra` entries because `instruction_hook` is
-          interpreter-only). Allocate a second ctx through the guest allocator
-          (free list `$FF02BC`, create `011104`), drive walk/jump/flick by
-          calling the A0/A4-relative guest physics (`0026D4`/`002752`,
-          collision `004336-00435E`), read `$FF0504`/`$FF050E`, render via an
-          `$FF0AAA` slot (stride `$E`) since the player's own uploader is
-          reserved (`$FFFF` sentinel). Proof: OBJ-TL on the companion ctx +
-          captures + a P2-only route that moves the companion while P1 idles;
-          OFF ⇒ byte-identical.
+      d2. DONE s163 (single-level COMPANION prototype; engine Win 51/55 [4
+          pre-existing hybrid FAILs] + Linux 41/41, OFF byte-identical; see
+          SESSIONS s163). The s160 RE premises were
+          CORRECTED by s163 (RAM_MAP s163 section): `$FF0AAA` is the level SPAWN
+          table (not render); sprites = SAT mirror `$FF146E` (80x8, VDP link
+          chain); ctx allocator `$002E30` (arena), create `$002CDA` (not
+          `$011104`); dispatcher `$0031B2` (not `$000BEC`); `$FF02BC` is a
+          VRAM-tile bitmap (not a ctx free list). Implementation: injected 68K
+          cave `$03003C` (tools/s163-asm68k.py + s163-coop-cave.asm) patched over
+          `$000776` (JSR+NOP, entry RTSes); spawn via guest `$002CDA` gated on
+          120 settled gameplay frames (avoids the level-commit arena-wipe crash);
+          companion = real chain object (priority 2, resume = cave yield stub);
+          P2 → impulse host-side at the `$000776` hook, guest `$002752` integrates;
+          render at the `$000782` hook inserts SAT entry 76 into the sprite link
+          chain (after the guest builder, before V-int DMA). Proof:
+          coop-companion-stable.input (P1 idles, P2 walks/jumps) + OBJ-TL world X
+          + captures; OFF ⇒ byte-identical (no patch). Placeholder sprite art
+          (self-calibrated); flick/attack, collision, level-transition re-spawn
+          and dedicated art are d3/d4. Hybrid still needs a patched-ROM profile.
       d3. Interaction: register the companion in the hit-target table
           `$FF225A` and audit the 26 `$FF1A0E` address-identity checks
           (`CMPI #1A0E` @ `003766`) so enemies can hit/be hit by it; damage /

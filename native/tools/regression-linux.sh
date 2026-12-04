@@ -158,13 +158,27 @@ printf '[coop]\nmode = 1\n' > "$INI"
 GENESIS_CYCLE_STATS=1 "$E" "$U" --capture-out "$CAP/s161lcc" --capture-to 99 --capture-every 99 > "$CAP/s161lcc.log" 2>&1
 grep -E 'CYC-STATS' "$CAP/s161lcc.log"
 grep -q "$CENSUS_ENG" "$CAP/s161lcc.log"; check engine-coop-on-census $?
-GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=244,284,1506 GENESIS_RUN_DONE=1 \
-  "$E" "$U" --input-script "$INP" --capture-out "$CAP/s161lcr" --capture-to 13000 --capture-every 13000 > "$CAP/s161lcr.log" 2>&1
-markers_ok "$CAP/s161lcr.log"; check engine-coop-on-route-markers $?
-grep -q 'RUN_DONE frames=13001' "$CAP/s161lcr.log"; check engine-coop-on-route-done $?
-HCO=$(sha256sum "$CAP/s161lcr/frame_000001.png" | cut -d' ' -f1)
-echo "coop-on hash=$HCO"
-[ "$HCO" = "$BASE_HASH" ]; check engine-coop-on-byte-identical $?
+# --- s163 M7d d2: co-op ON in gameplay is a MOD (companion guest object); the
+# s161 full-route ON hash-identity anchor is RETIRED. Single settled level proof
+# (no transitions; those are d3/d4): object spawns, P2 drives world X, no halt.
+echo '== s163 d2: co-op ON single-level companion proof (P2 moves guest object) =='
+GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1B84,504 GENESIS_RUN_DONE=1 \
+  "$E" "$U" --input-script "$R/native/tools/coop-companion-stable.input" --capture-out "$CAP/s163lcp" --capture-to 6900 --capture-every 6900 > "$CAP/s163lcp.log" 2>&1
+grep -E 'RUN_DONE' "$CAP/s163lcp.log"
+grep -q '\[COOP\] companion ctx=' "$CAP/s163lcp.log"; check engine-coop-companion-spawned $?
+if grep -q 'HALT' "$CAP/s163lcp.log"; then nh=1; else nh=0; fi
+check engine-coop-companion-nohalt $nh
+WXV=$(grep -oE 'f=6[2-8][0-9][0-9] pc=00279C a=FF1B84 v=[0-9A-Fa-f]{6}' "$CAP/s163lcp.log" \
+      | grep -oE 'v=[0-9A-Fa-f]{6}' | cut -d= -f2 | sort)
+WMIN=$(echo "$WXV" | head -1); WMAX=$(echo "$WXV" | tail -1)
+if [ -n "$WMIN" ] && [ -n "$WMAX" ]; then
+  range=$(( 16#$WMAX - 16#$WMIN ))
+  echo "companion-worldX-range=$range (expect >= 32)"
+  [ "$range" -ge 32 ]; check engine-coop-companion-moves $?
+else
+  check engine-coop-companion-moves 1
+fi
+grep -q 'RUN_DONE frames=' "$CAP/s163lcp.log"; check engine-coop-companion-done $?
 rm -f "$INI"
 
 echo '== co-op ON + P2-only route: P2 edges land in the guest joy block =='

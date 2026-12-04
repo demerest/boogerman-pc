@@ -373,15 +373,31 @@ $env:GENESIS_CYCLE_STATS = '1'
 Show "$cap\s161cc.log" 'CYC-STATS'
 Check 'engine-coop-on-census' (CensusOk "$cap\s161cc.log" $CENSUS_ENG)
 ClearGenesisEnv
-$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '244,284,1506'
+# --- s163 M7d d2: co-op ON in gameplay is a MOD (companion guest object), so
+# the s161 full-route ON hash-identity anchor is RETIRED here. d2 proves the
+# companion on a SINGLE settled level (no transitions; those are d3/d4): the
+# guest object spawns, P2 drives its world X via the guest integration pass,
+# and the run does not halt. OFF parity stays with the engine-off checks.
+echo '== s163 d2: co-op ON single-level companion proof (P2 moves guest object) =='
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '1B84,504'
 $env:GENESIS_RUN_DONE = '1'
-& $E $U --input-script $inp --capture-out "$cap\s161cr" --capture-to 13000 --capture-every 13000 > "$cap\s161cr.log" 2>&1
-Show "$cap\s161cr.log" 'RUN_DONE'
-$hco = (Get-FileHash "$cap\s161cr\frame_000001.png").Hash
-"coop-on hash=$hco"
-Check 'engine-coop-on-route-markers' (MarkersOk "$cap\s161cr.log")
-Check 'engine-coop-on-route-done' (DoneOk "$cap\s161cr.log")
-Check 'engine-coop-on-byte-identical' ($hco -eq $BASE_HASH)
+& $E $U --input-script "$nat\tools\coop-companion-stable.input" --capture-out "$cap\s163cp" --capture-to 6900 --capture-every 6900 > "$cap\s163cp.log" 2>&1
+Show "$cap\s163cp.log" 'RUN_DONE'
+Check 'engine-coop-companion-spawned' ([bool](Select-String -Path "$cap\s163cp.log" -Pattern '\[COOP\] companion ctx='))
+# 'HALT st=' specifically: Select-String is case-insensitive and a bare 'HALT'
+# would false-match the benign Z80-SYNC 'halted_advances' summary field.
+Check 'engine-coop-companion-nohalt' (-not [bool](Select-String -Path "$cap\s163cp.log" -Pattern 'HALT st='))
+$wx = @(Select-String -Path "$cap\s163cp.log" -Pattern 'f=6[2-8][0-9][0-9] pc=00279C a=FF1B84 v=([0-9A-Fa-f]{6})' |
+    ForEach-Object { [Convert]::ToInt32($_.Matches[0].Groups[1].Value, 16) })
+if ($wx.Count) {
+    $wmin = ($wx | Measure-Object -Minimum).Minimum
+    $wmax = ($wx | Measure-Object -Maximum).Maximum
+    "companion-worldX-range=$($wmax - $wmin) (expect >= 32)"
+    Check 'engine-coop-companion-moves' (($wmax - $wmin) -ge 32)
+} else {
+    Check 'engine-coop-companion-moves' $false
+}
+Check 'engine-coop-companion-done' ([bool](Select-String -Path "$cap\s163cp.log" -Pattern 'RUN_DONE frames='))
 Remove-Item $ini -ErrorAction SilentlyContinue
 ClearGenesisEnv
 

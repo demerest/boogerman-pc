@@ -187,10 +187,30 @@ until the US companion is proven. The companion CHARACTER is a later stage
 (d2+); d1 only makes P2 input live (both pads drive the menus).
 
 Parity (Win + Linux, engine):
-- ON (`[coop] mode = 1`, no P2 input): f100 census == CENSUS_ENG; full
-  replay-best route 8 markers + `RUN_DONE frames=13001`; f13000 hash ==
-  BASE_HASH (`85BE2764…`). OFF parity is the existing engine-off checks
-  (which now run with `logical_players = 2`, coop default OFF).
+- ON (`[coop] mode = 1`, no P2 input) at BOOT: f100 census == CENSUS_ENG
+  (the companion needs 120 consecutive gameplay frames to spawn, so boot is
+  untouched). OFF parity is the existing engine-off checks (which now run
+  with `logical_players = 2`, coop default OFF).
+- s163 RETIRED the s161 full-route ON hash-identity anchor: with d2 the
+  companion is a real guest object in gameplay, so co-op ON in-level is a MOD
+  and legitimately diverges from BASE_HASH. Level-transition robustness is
+  d3/d4; d2 proves a SINGLE settled level.
+
+s163 M7d d2 companion proof (`tools/coop-companion-stable.input`, `[coop]
+mode = 1`, `GENESIS_OBJ_TL_ADDRS=1B84,504`, `--capture-to 6900`): normal
+boot→title→START→DOWN→crawl→field, then P1 idles and P2 drives the companion.
+- `engine-coop-companion-spawned`: log has `[COOP] companion ctx=` (the guest
+  object is created via `$002CDA` into a settled arena; ctx=$FF1B6E on this route).
+- `engine-coop-companion-nohalt`: no `HALT` (the s163 stack-leak + arena-churn
+  crashes are fixed: cave entry RTSes, install gated on 120 settled frames).
+- `engine-coop-companion-moves`: companion world X (`FF1B84` = ctx+$16, written
+  by guest integration `pc=00279C`) range over f6200-6899 >= 32 (P2 LEFT walks
+  it ~1.5 px/frame; RIGHT is clamp-limited at the spawn bound in d2).
+- `engine-coop-companion-done`: `RUN_DONE frames=` present.
+- Render: the companion draws via SAT mirror entry 76 (`$FF16CE`), inserted into
+  the VDP sprite link chain at the `$000782` seam (after the guest sprite
+  builder, before the V-int DMA). Appearance is a self-calibrated placeholder
+  (first live guest sprite pattern); dedicated companion art is a later stage.
 
 P2 edge proof (`tools/coop-p2.input`, `[coop] mode = 1`,
 `GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E`, `--capture-to 3100`):

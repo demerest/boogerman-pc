@@ -89,7 +89,7 @@ endif()
 # and no ROM at configure/build time — the clean-room interpreter runs the
 # user's own dump at runtime (region detected from the cart header).
 add_executable(BoogermanEngine ${RUNNER} engine/boogerman_engine_adapter.c
-    engine/boogerman_launcher.c engine/boogerman_video.c)
+    engine/boogerman_launcher.c engine/boogerman_video.c engine/boogerman_coop.c)
 target_include_directories(BoogermanEngine PRIVATE
     "${RECOMP_ROOT}/external/m68k-recomp-core/common"
     "${RUNNER_ROOT}" "${RUNNER_ROOT}/include"

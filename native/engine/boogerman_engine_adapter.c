@@ -15,6 +15,7 @@
 #include "m68k_interp.h"
 #include "native_call_frame.h"
 #include "boogerman_video.h"
+#include "boogerman_coop.h"
 #include <stdio.h>
 
 /* s148 M7b cheat pins live in boogerman_video.c (boogerman_cheats_frame),
@@ -35,6 +36,17 @@
  * left-clamp move is emulated in the hook with its 16-cycle/census accounting
  * charged manually and PC advanced past the 6-byte abs.L move. */
 static int engine_ws_hook(uint32_t pc) {
+    /* s163 M7d d2: co-op companion per-frame logic at the shared main-loop
+     * object-sweep site ($000776). Fires before the patched JSR to the cave;
+     * host-side only (glue_peek/poke), so it adds no guest instructions. */
+    if (pc == 0x000776 && boogerman_coop_active()) {
+        boogerman_coop_frame();
+        return 0;
+    }
+    if (pc == 0x000782 && boogerman_coop_active()) {
+        boogerman_coop_render();
+        return 0;
+    }
     if (!g_ws_margin) return 0;
     int16_t delta;
     switch (pc) {
@@ -173,6 +185,8 @@ void recomp_call_addr(uint32_t addr) { engine_interp(addr); }
 int game_dispatch_table_size(void) { return 0; }
 uint32_t game_dispatch_table_addr(int i) { (void)i; return 0; }
 int game_instruction_hook_site(uint32_t pc) {
+    if (pc == 0x000776 && boogerman_coop_active()) return 1;   /* s163 d2 */
+    if (pc == 0x000782 && boogerman_coop_active()) return 1;   /* s163 d2 render */
     if (!g_ws_margin) return 0;
     switch (pc) {
     case 0x002A80: case 0x002A96: case 0x002ADC: case 0x002AF2:

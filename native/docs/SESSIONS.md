@@ -168,6 +168,7 @@ RETRACTED/SUPERSEDED markers.
 - s160 (2026-12-04): M7 d/e co-op RESEARCH RECEIPT (docs only, no code) — the guest already polls BOTH pads every VBlank (US 004DF0→006D60: 0502=P1/0504=P2 held, 0508/050A prev, 050C/050E change masks; RAM_MAP joy block corrected), host P2 plumbing is complete but gated off (logical_players=1 ⇒ no second gamepad; p2->device=NONE; launcher CONTROLS P1-only), 32,710 B free ROM at 03003A, hybrid cannot use instruction_hook (interp-only) ⇒ ROM mods need a patched-ROM profile; netplay facade vendored, recomp-net (MIT) + lobby backend absent, adapter has no rb_state_save/load. User decision: M7d = COMPANION OBJECT only (shared-input merge rejected), M7e = LAN/direct-IP only. Next Work 3d/3e restaged.
 - s161 (2026-12-04): M7d d1 P2 liveness (host-side, NO guest mod) — engine logical_players=2 + [coop] mode gate (OFF forces P2 device NONE, COMPANION enables it); launcher CO-OP row (menu idx7, QUIT→8) + CONTROLS P1/P2 page; coop-p2.input proves P2 edges land in FF0504/050A/050E (rising-edge change mask, s160 "XOR press+release" note SUPERSEDED); co-op OFF and ON-with-no-P2-input census+f13000 hash unchanged Win+Linux; hybrid profiles untouched (logical_players=1).
 - s162 (2026-12-04): standing harness workflow (DOCS ONLY, no code/build/battery) — run the regression battery as a background shell + END THE TURN (notification-driven), never sleep-poll; HARNESS §3 + QWEN.md quick-ref pointer. Token cost is the polling, not the harness; cheaper-subagent delegation judged marginal (privacy override ⇒ paid only, drift verdict needs judgment, keep CHECK lines/hash in main transcript).
+- s163 (2026-12-04): M7d d2 COMPANION prototype (engine, US) — injected 68K cave $03003C (new self-tested assembler tools/s163-asm68k.py) patched over $000776; companion = real guest chain object via create $002CDA gated on 120 settled gameplay frames; P2→impulse host hook $000776 + guest integration $002752; render hook $000782 inserts SAT entry 76 into the VDP sprite link chain. RE CORRECTIONS: $FF0AAA=spawn table (not render), sprites=SAT mirror $FF146E, allocator $002E30/create $002CDA/dispatcher $0031B2, $FF02BC=VRAM-tile bitmap, coll X/Y swapped in s126. Fixed: cave JMP→RTS stack leak, arena-churn spawn crash, SAT self-loop crash, case-insensitive nohalt check. Win 55/51 PASS (4 pre-existing hybrid FAILs) + Linux 41/41 ALL PASS; OFF f13000 hash 85BE2764… EXACT both; s161 full-route ON hash anchor RETIRED (coop ON in-level is a mod).
 
 ## Log
 
@@ -4981,4 +4982,78 @@ RETRACTED/SUPERSEDED markers.
   * => Next: unchanged — M7d d2 companion prototype; hybrid drift bisect
     (Next Work 8), raster-phase hardening (Next Work 9), F-001 after M7, user
     re-tests (v0.6.0 labels, F-007).
+
+- **Session 163 (2026-12-04): M7d d2 — COMPANION prototype (engine/interpreter,
+  US). A second player-typed guest object, created by injected 68K, driven by
+  P2 through the guest integration pass, and drawn via the SAT sprite chain.
+  Win 55 checks / 51 PASS (the 4 FAILs are the PRE-EXISTING hybrid codegen
+  drift, Next Work 8); Linux 41/41 ALL PASS. OFF f13000 hash 85BE2764…7978C
+  EXACT on both platforms.**
+  * SCOPE: ROADMAP Next Work 3d stage d2 (user "Continue with M7 d2", then
+    "finish rendering now" at the render checkpoint). Engine-first; hybrid
+    profiles untouched; EU out of scope. Single settled level is the d2 proof;
+    flick/attack, tile collision, level-transition re-spawn and dedicated
+    companion art are d3/d4.
+  * RE (paid re-worker, privacy override; verified against US emitted C +
+    runtime OBJ-TL): CORRECTS s126/s160 — `$FF0AAA` is the level SPAWN table
+    (`$002A2A` creates objects from it), NOT a render table; sprites live in the
+    SAT RAM mirror `$FF146E` (80x8: Y, size/link, pattern, X) uploaded to VRAM
+    `$F000` by the V-int, rendered only via the sprite LINK chain from entry 0;
+    ctx allocator `$002E30` (arena `FF1A0E..FF220E`), create `$002CDA` (D0/D1
+    spawn X/Y, D3 type=`(FF0A5C)`, D7=`FFFF`; returns A4), `$FF02BC` is a
+    VRAM-tile bitmap (not a ctx free list), `$011104` is mid-instruction;
+    dispatcher `$0031B2` (tail-JMP ctx+4, yield `JSR $0031E0`), not `$000BEC`
+    (camera scroll-limit); integration `$002752` (priority>=2) folds velocity
+    +`$36/$38` into impulse +`$32/$34` then world X/Y +`$16/$18`; coll X=+`$20/$22`,
+    coll Y=+`$24/$26` (s126 had them swapped). Full list: RAM_MAP s163 section.
+  * CHANGES: `engine/boogerman_coop.[ch]` (new): cave bytes + install + per-frame
+    logic; `engine/boogerman_engine_adapter.c`: `$000776` hook (movement) +
+    `$000782` hook (render) gated on `boogerman_coop_active()`; `CMakeLists.txt`:
+    engine-only source. `tools/s163-asm68k.py` (minimal self-tested 68K
+    assembler; no m68k binutils on this host) + `tools/s163-coop-cave.asm`;
+    `tools/coop-companion-stable.input` (P1 idles, P2 walks/jumps); battery +
+    ANCHORS d2 checks; RAM_MAP s163 + ROADMAP d2.
+  * DESIGN: cave `$03003C` (zero-filled host window past the 3MB dump; bus maps
+    a<`$400000`; do not cross `$038000`, live LEA @ `$098BC0`). Patch `$000776`
+    (BSR `$0031B2`; BSR `$002752`) -> JSR cave + NOP; cave entry reproduces both
+    calls and RTSes. Spawn via `$002CDA` gated on 120 CONSECUTIVE gameplay
+    frames (settled arena); companion priority 2, resume = cave yield stub,
+    player hit entry `FF225A[0x50]` restored. Host `$000776` hook maps P2
+    held/edge -> walk impulse + jump/gravity; guest `$002752` integrates. Host
+    `$000782` hook (after guest sprite builder, before V-int DMA) writes SAT
+    entry 76 (`$FF16CE`) and inserts it into the sprite link chain
+    (terminator.link=76, entry76.link=0); appearance = self-calibrated
+    placeholder (first live guest sprite pattern).
+  * BUGS FOUND+FIXED (each cost a probe cycle): (1) cave entry ended JMP not
+    RTS -> 4-byte stack leak/frame -> PC=0 crash; (2) spawning during the
+    level-commit churn (mode flicker + field-entry arena wipe `$0032F6`) let the
+    guest overwrite the companion ctx -> re-create loop -> arena exhaustion ->
+    PC=0 crash; fixed by the settled-arena gate; (3) SAT write at `$000776` was
+    BEFORE the guest sprite builder and copied the link field and never
+    inserted entry 76 into the chain -> invisible; fixed by the `$000782` seam
+    + chain insert + size-only mask; (4) relinking terminator=76 -> `76.link=76`
+    self-loop hung the guest sprite builder (late halt); fixed by skipping
+    relink when idx==76; (5) battery nohalt check used case-insensitive
+    Select-String 'HALT' which false-matched Z80-SYNC 'halted_advances'; fixed
+    to 'HALT st='.
+  * PROOF: `coop-companion-stable.input` (normal boot->field, P1 idles, P2
+    RIGHT/LEFT/B): companion ctx=$FF1B6E stable (link 0058, resume=yield_cont,
+    pri 2, count steady); world X `FF1B84` (guest `pc=00279C`) walks ~1.5px/frame
+    under P2 LEFT (range >= 32); B-jump visible airborne in captures; companion
+    sprite renders (placeholder art). OFF: no patch/hook => census + f13000 hash
+    unchanged. Boot census with coop ON unchanged (companion needs 120 gameplay
+    frames). P2-edge checks (coop-p2.input) unchanged.
+  * BATTERY: s161 full-route ON hash-identity anchor RETIRED (coop ON in-level
+    is now a MOD); replaced by single-level d2 checks
+    engine-coop-companion-{spawned,nohalt,moves,done} on Win+Linux. Win TOTAL 55
+    / 51 PASS / 4 FAIL (hybrid-us-census-off/ws-on, hybrid-eu-f2024-off/ws-on =
+    pre-existing drift, unchanged); Linux TOTAL 41 / 41 PASS / 0 FAIL. OFF hash
+    85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C both.
+  * TOOLING: s163-asm68k.py (SELFTEST against verified encodings), s163-coop-cave.asm,
+    coop-companion-stable.input; probes captures-us/coopd2* (gitignored).
+  * => Next: M7d d3 (companion interaction: hit-target registration, damage/
+    death/respawn), d4 (camera leash + resource policy + level-transition
+    re-spawn), d5 (ship: PLAY.txt, EU parity decision, public v0.7.0). Still
+    open: hybrid drift bisect (Next Work 8), raster-phase hardening (Next Work
+    9), F-001 after M7, user re-tests (v0.6.0 labels, F-007).
 
