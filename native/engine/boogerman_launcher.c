@@ -54,6 +54,7 @@ typedef struct { char name[280]; int is_dir; } RomEntry;
 static uint32_t s_fb[LW * LH];
 static int s_screen = SCR_MENU;
 static int s_menu_sel, s_ctl_sel, s_ctl_top, s_set_sel;
+static int s_ctl_player;          /* s161 M7d d1: CONTROLS page, 0 = P1, 1 = P2 */
 static int s_rebind = -1;
 static char s_dir[600], s_rom[600], s_rom_info[160], s_msg[160];
 static RomEntry s_ent[400];
@@ -295,10 +296,14 @@ static void draw_menu(void)
     ui_text(16, 66, s_msg[0] ? s_msg :
             (s_rom[0] ? s_rom_info : "PICK YOUR OWN BOOGERMAN DUMP (.GEN/.BIN/.MD)"),
             s_msg[0] ? C_YEL : C_DIM, 1);
+    /* s161 M7d d1: CO-OP row (idx7) toggles OFF / COMPANION; QUIT moved 7->8. */
     static const char *rows[] = { "PLAY", "CHOOSE ROM", "CONTROLS", "SETTINGS",
-                                  "SAVES", "CHEATS", "LEVEL SELECT", "QUIT" };
-    for (int i = 0; i < 8; i++)
-        draw_row(100 + i * 26, i == s_menu_sel, rows[i]);
+                                  "SAVES", "CHEATS", "LEVEL SELECT", NULL, "QUIT" };
+    char coop[40];
+    snprintf(coop, sizeof coop, "CO-OP: %s",
+             g_app_config.coop_mode ? "COMPANION" : "OFF");
+    for (int i = 0; i < 9; i++)
+        draw_row(100 + i * 26, i == s_menu_sel, i == 7 ? coop : rows[i]);
     draw_footer("UP/DOWN MOVE  A/ENTER/START SELECT  B/ESC BACK");
 }
 
@@ -320,26 +325,31 @@ static void draw_rom(void)
     draw_footer("UP/DOWN MOVE  A OPEN/SELECT  B BACK");
 }
 
+/* s161 M7d d1: CONTROLS gains a P2 page. Row 0 selects the player (P1/P2);
+ * the remaining rows (DEVICE / PAD TYPE / buttons / RESET) edit that player's
+ * bindings. P2 device is kept in sync with the CO-OP master gate. */
 static int ctl_btn_count(void)
 {
-    return g_input_map.p[0].pad_type == PAD_6BUTTON ? 12 : 8;
+    return g_input_map.p[s_ctl_player].pad_type == PAD_6BUTTON ? 12 : 8;
 }
 
-static int ctl_row_count(void) { return 3 + ctl_btn_count(); }
+static int ctl_row_count(void) { return 4 + ctl_btn_count(); }
 
 static void ctl_row_text(int row, char *out, size_t n)
 {
-    PlayerInput *pi = &g_input_map.p[0];
+    PlayerInput *pi = &g_input_map.p[s_ctl_player];
     if (row == 0) {
+        snprintf(out, n, "PLAYER: P1 / P2");
+    } else if (row == 1) {
         static const char *dev[] = { "NONE", "KEYBOARD", "GAMEPAD", "KEYBOARD+GAMEPAD" };
         int d = pi->device;
         snprintf(out, n, "DEVICE: %s", dev[d >= 0 && d <= 3 ? d : 0]);
-    } else if (row == 1) {
+    } else if (row == 2) {
         snprintf(out, n, "PAD TYPE: %s", pi->pad_type == PAD_6BUTTON ? "6-BUTTON" : "3-BUTTON");
     } else if (row == ctl_row_count() - 1) {
         snprintf(out, n, "RESET DEFAULT MAPPING");
     } else {
-        GenesisButton b = (GenesisButton)(row - 2);
+        GenesisButton b = (GenesisButton)(row - 3);
         char kn[40], pn[40];
         key_name(pi->key[b], kn, sizeof kn);
         pad_bind_name(&pi->pad[b], pn, sizeof pn);
@@ -349,7 +359,13 @@ static void ctl_row_text(int row, char *out, size_t n)
 
 static void draw_ctl(void)
 {
-    draw_header("CONTROLS P1");
+    char head[48];
+    if (s_ctl_player == 1)
+        snprintf(head, sizeof head, "CONTROLS P2 (CO-OP %s)",
+                 g_app_config.coop_mode ? "ON" : "OFF");
+    else
+        snprintf(head, sizeof head, "CONTROLS P1");
+    draw_header(head);
     ui_text(16, 44, "A ON A BUTTON ROW: PRESS THE NEW KEY OR PAD BUTTON", C_DIM, 1);
     for (int i = 0; i < 12; i++) {
         int idx = s_ctl_top + i;
@@ -571,7 +587,7 @@ static void rebind_key(int sc)
     if (s_rebind < 0) return;
     if (sc == SDL_SCANCODE_ESCAPE) s_rebind = -1;
     else {
-        g_input_map.p[0].key[s_rebind] = sc;
+        g_input_map.p[s_ctl_player].key[s_rebind] = sc;
         s_rebind = -1;
     }
 }
@@ -579,10 +595,37 @@ static void rebind_key(int sc)
 static void rebind_pad_button(int code)
 {
     if (s_rebind < 0) return;
-    g_input_map.p[0].pad[s_rebind].kind = GP_BIND_BUTTON;
-    g_input_map.p[0].pad[s_rebind].code = code;
-    g_input_map.p[0].pad[s_rebind].axis_dir = 0;
+    g_input_map.p[s_ctl_player].pad[s_rebind].kind = GP_BIND_BUTTON;
+    g_input_map.p[s_ctl_player].pad[s_rebind].code = code;
+    g_input_map.p[s_ctl_player].pad[s_rebind].axis_dir = 0;
     s_rebind = -1;
+}
+
+/* s161 M7d d1: CO-OP master gate. COMPANION enables the P2 device (default
+ * keyboard+gamepad if it was NONE); OFF forces it NONE. The CONTROLS P2
+ * device row mirrors this so the two views never disagree. */
+static void coop_toggle(void)
+{
+    if (g_app_config.coop_mode) {
+        g_app_config.coop_mode = 0;
+        g_input_map.p[1].device = INPUT_DEV_NONE;
+        snprintf(s_msg, sizeof s_msg, "CO-OP OFF - P2 DISABLED");
+    } else {
+        g_app_config.coop_mode = 1;
+        if (g_input_map.p[1].device == INPUT_DEV_NONE)
+            g_input_map.p[1].device = INPUT_DEV_KEYBOARD | INPUT_DEV_GAMEPAD;
+        snprintf(s_msg, sizeof s_msg, "CO-OP COMPANION - P2 ENABLED");
+    }
+}
+
+/* Cycle a player's device on the CONTROLS page; for P2 keep coop_mode in sync
+ * (a non-NONE P2 device means co-op is on, NONE means off). */
+static void ctl_device_cycle(int d)
+{
+    PlayerInput *pi = &g_input_map.p[s_ctl_player];
+    pi->device = (pi->device + d + 4) % 4;
+    if (s_ctl_player == 1)
+        g_app_config.coop_mode = pi->device != INPUT_DEV_NONE ? 1 : 0;
 }
 
 static int s_result = -1;
@@ -715,9 +758,11 @@ static void handle_nav(int nav, const char *settings_ini, const char *rom_cfg_pa
     s_msg[0] = 0;
     switch (s_screen) {
     case SCR_MENU:
-        if (nav == NAV_UP) s_menu_sel = (s_menu_sel + 7) % 8;
-        else if (nav == NAV_DOWN) s_menu_sel = (s_menu_sel + 1) % 8;
+        if (nav == NAV_UP) s_menu_sel = (s_menu_sel + 8) % 9;
+        else if (nav == NAV_DOWN) s_menu_sel = (s_menu_sel + 1) % 9;
         else if (nav == NAV_B) exit_launcher(1, settings_ini, rom_cfg_path, rom_out, rom_cap);
+        /* s161: CO-OP row (idx7) toggles with LEFT/RIGHT too, like a setting. */
+        else if ((nav == NAV_LEFT || nav == NAV_RIGHT) && s_menu_sel == 7) coop_toggle();
         /* s154 (F-007): START activates the highlighted row like A, instead of
          * always playing. Players press START to confirm; with START=play a
          * highlighted LEVEL SELECT row booted straight to the title and the
@@ -726,12 +771,13 @@ static void handle_nav(int nav, const char *settings_ini, const char *rom_cfg_pa
             switch (s_menu_sel) {
             case 0: try_play(settings_ini, rom_cfg_path, rom_out, rom_cap); break;
             case 1: s_screen = SCR_ROM; list_dir(); break;
-            case 2: s_screen = SCR_CTL; s_ctl_sel = 0; s_ctl_top = 0; break;
+            case 2: s_screen = SCR_CTL; s_ctl_player = 0; s_ctl_sel = 0; s_ctl_top = 0; break;
             case 3: s_screen = SCR_SET; s_set_sel = 0; break;
             case 4: s_screen = SCR_SAVES; s_sav_sel = 0; s_del_arm = -1; sav_refresh(); break;
             case 5: s_screen = SCR_CHEATS; s_cht_sel = 0; break;
             case 6: s_screen = SCR_LEVEL; s_lvl_sel = 0; s_lvl_top = 0; break;
-            case 7: exit_launcher(1, settings_ini, rom_cfg_path, rom_out, rom_cap); break;
+            case 7: coop_toggle(); break;
+            case 8: exit_launcher(1, settings_ini, rom_cfg_path, rom_out, rom_cap); break;
             }
         }
         break;
@@ -812,16 +858,31 @@ static void handle_nav(int nav, const char *settings_ini, const char *rom_cfg_pa
         else if (nav == NAV_B) s_screen = SCR_MENU;
         else if (nav == NAV_LEFT || nav == NAV_RIGHT) {
             int d = nav == NAV_RIGHT ? 1 : -1;
-            if (s_ctl_sel == 0) g_input_map.p[0].device = (g_input_map.p[0].device + d + 4) % 4;
-            else if (s_ctl_sel == 1) g_input_map.p[0].pad_type = !g_input_map.p[0].pad_type;
+            if (s_ctl_sel == 0) {
+                s_ctl_player = (s_ctl_player + d + 2) % 2;
+                s_ctl_sel = 0; s_ctl_top = 0;
+            }
+            else if (s_ctl_sel == 1) ctl_device_cycle(d);
+            else if (s_ctl_sel == 2) g_input_map.p[s_ctl_player].pad_type = !g_input_map.p[s_ctl_player].pad_type;
         } else if (nav == NAV_A) {
-            if (s_ctl_sel == 0) g_input_map.p[0].device = (g_input_map.p[0].device + 1) % 4;
-            else if (s_ctl_sel == 1) g_input_map.p[0].pad_type = !g_input_map.p[0].pad_type;
+            if (s_ctl_sel == 0) {
+                s_ctl_player = 1 - s_ctl_player;
+                s_ctl_sel = 0; s_ctl_top = 0;
+            }
+            else if (s_ctl_sel == 1) ctl_device_cycle(1);
+            else if (s_ctl_sel == 2) g_input_map.p[s_ctl_player].pad_type = !g_input_map.p[s_ctl_player].pad_type;
             else if (s_ctl_sel == ctl_row_count() - 1) {
+                /* Reset only the shown player; keep the other's bindings (and
+                 * the CO-OP gate when resetting P1). P2 defaults to NONE => OFF. */
+                InputMap saved = g_input_map;
                 input_map_init_defaults();
-                snprintf(s_msg, sizeof s_msg, "DEFAULTS RESTORED");
+                for (int p = 0; p < INPUT_MAX_PLAYERS; p++)
+                    if (p != s_ctl_player) g_input_map.p[p] = saved.p[p];
+                if (s_ctl_player == 1)
+                    g_app_config.coop_mode = g_input_map.p[1].device != INPUT_DEV_NONE ? 1 : 0;
+                snprintf(s_msg, sizeof s_msg, "P%d DEFAULTS RESTORED", s_ctl_player + 1);
             } else
-                s_rebind = s_ctl_sel - 2;
+                s_rebind = s_ctl_sel - 3;
         }
         break;
     case SCR_SET:
@@ -846,6 +907,7 @@ int boogerman_launcher_run(const char *initial_rom, char *rom_out, size_t rom_ca
 
     s_screen = SCR_MENU;
     s_menu_sel = 0;
+    s_ctl_player = 0;
     s_rom[0] = 0;
     s_rom_info[0] = 0;
     s_msg[0] = 0;
@@ -961,9 +1023,9 @@ int boogerman_launcher_run(const char *initial_rom, char *rom_out, size_t rom_ca
                     rebind_pad_button(e.cbutton.button);
                 } else if (e.type == SDL_CONTROLLERAXISMOTION &&
                            abs(e.caxis.value) > 20000) {
-                    g_input_map.p[0].pad[s_rebind].kind = GP_BIND_AXIS;
-                    g_input_map.p[0].pad[s_rebind].code = e.caxis.axis;
-                    g_input_map.p[0].pad[s_rebind].axis_dir = e.caxis.value < 0 ? -1 : 1;
+                    g_input_map.p[s_ctl_player].pad[s_rebind].kind = GP_BIND_AXIS;
+                    g_input_map.p[s_ctl_player].pad[s_rebind].code = e.caxis.axis;
+                    g_input_map.p[s_ctl_player].pad[s_rebind].axis_dir = e.caxis.value < 0 ? -1 : 1;
                     s_rebind = -1;
                 }
                 continue;

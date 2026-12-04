@@ -89,7 +89,11 @@ const GameSpec g_game_spec = {
     .instruction_hook = engine_ws_hook,
     .video = &boogerman_video,   /* s141: host-side BG margin synthesis */
     .video_default = NULL,
-    .logical_players = 1,
+    /* s161 M7d d1: open both host pad slots so a second physical gamepad can
+     * reach P2. The guest already polls port B every VBlank (FF0504); P2 is
+     * silent until the launcher CO-OP row enables its device ([coop] mode in
+     * settings.ini), so OFF and ON-with-no-P2-input stay guest-identical. */
+    .logical_players = 2,
     .display_name = "Boogerman: A Pick and Flick Adventure",
     .short_name = "Boogerman",
     .boxart = NULL,

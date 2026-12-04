@@ -47,6 +47,11 @@ typedef struct AppConfig {
     int cheat_health;
     int cheat_ammo;
     int cheat_burps;
+    /* co-op (M7d s161): master gate for the second player. 0 = OFF (P2 device
+     * forced NONE), 1 = COMPANION (P2 device enabled). Persisted as [coop]
+     * mode; the launcher CO-OP row and the CONTROLS P2 device row keep it in
+     * sync with g_input_map.p[1].device. d1 is host-side only (no guest mod). */
+    int coop_mode;
 } AppConfig;
 
 extern AppConfig g_app_config;

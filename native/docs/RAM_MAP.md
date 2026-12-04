@@ -2006,9 +2006,14 @@ the runtime exactly (`video/genesis_bus.c io_read`: `$A10002/3 → pad_read(b,0)
 `$A10004/5 → pad_read(b,1)`, ctrl `$A10008/9`, `$A1000A/B`).
 
 Change masks, US `$0058B6` (called after ReadJoypads):
-`0502→D0`, `0508→D1`, `D0→0508`, `EOR.W D0,D1`, `AND.W D1,D0`, `D1→050C`;
-then the same five steps for `0504/050A → 050E`. So `$FF050C`/`$FF050E` are
-**prev XOR held** (a pulse on press AND on release), one per port.
+`0502→D0`, `0508→D1`, `D0→0508`, `EOR.W D0,D1` (D1=prev^held),
+`AND.W D0,D1` (D1=(prev^held)&held), `D1→050C`; then the same five steps for
+`0504/050A → 050E`. So `$FF050C`/`$FF050E` are the **rising edge**
+`(prev XOR held) AND held` — a pulse on PRESS only, one per port.
+(SUPERSEDED s161: the s160 receipt called this "prev XOR held, a pulse on press
+AND on release"; the emitted C `0058CA`/`0058E6` AND the XOR back into D1 before
+the store, and a P2-only probe — `captures-us/coopprobe`, RIGHT@400 released
+@460 — shows `FF050E=0008` at f400 and NO pulse at f460. Rising edge, not XOR.)
 
 Host side is already wired for P2 (`input_map.c` P2 bindings, `[input.p2]`
 persistence, `bus.pad[2]`, `GenesisSimInput.pad[6]` + `human_mask`,

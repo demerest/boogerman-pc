@@ -167,12 +167,49 @@ Checks (Win + Linux):
   `[BOOGERMAN-LEVEL] armed mode=1B`; `a` opens then `start` confirms row0 ⇒
   same armed line (s154); `start` on the menu opens the highlighted row and a
   second `start` plays row0 ⇒ same armed line (s155: menu START activates the
-  row like A, it no longer always plays). Menu is now 8 rows (QUIT moved 6→7);
-  the cheats-persist / SAVES-delete event scripts gained one extra `down`.
+  row like A, it no longer always plays). Menu is now 9 rows (s161 inserted
+  CO-OP at idx7, QUIT moved 7→8); the cheats-persist / SAVES-delete event
+  scripts gained one extra `down` (s152 and again s161).
 
 Password loads skip the level intro card, so rows are labelled by
 password-table stage index + mode word; human-readable world names are a
 follow-up (captures in captures-us/s152cards).
+
+## Co-op P2 liveness (s161 M7d d1 — host-side only, NO guest mod)
+
+`logical_players = 2` in the engine adapter opens both host pad slots; the
+`[coop]` section in settings.ini (`mode = 0` OFF / `1` COMPANION) is the master
+gate for the P2 device. `app_config_load` forces P2 device NONE when OFF, and
+keyboard+gamepad when COMPANION with no device saved. The guest already polls
+port B every VBlank, so co-op OFF and ON-with-no-P2-input are guest-identical.
+The hybrid profiles keep `logical_players = 1` (unchanged); EU is out of scope
+until the US companion is proven. The companion CHARACTER is a later stage
+(d2+); d1 only makes P2 input live (both pads drive the menus).
+
+Parity (Win + Linux, engine):
+- ON (`[coop] mode = 1`, no P2 input): f100 census == CENSUS_ENG; full
+  replay-best route 8 markers + `RUN_DONE frames=13001`; f13000 hash ==
+  BASE_HASH (`85BE2764…`). OFF parity is the existing engine-off checks
+  (which now run with `logical_players = 2`, coop default OFF).
+
+P2 edge proof (`tools/coop-p2.input`, `[coop] mode = 1`,
+`GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E`, `--capture-to 3100`):
+P2-only presses RIGHT@400, B@2200, C@2400, DOWN@2600, UP@2800 (GPAD bits
+08/10/20/02/01). OBJ-TL values are 6 hex digits (`v=000008`). Taps show:
+- `FF0504` (P2 held, ReadJoypads `pc=006DB0`) = each pressed mask (5/5);
+- `FF050A` (P2 prev, `pc=0058DE`) tracks the held value;
+- `FF050E` (P2 change, `pc=0058E8`) = rising-edge pulses (>=5), one per press.
+
+`FF050E`/`FF050C` are `(prev^held)&held` = the PRESS edge only (s161 correction
+of the s160 "XOR, pulse on press AND release" note — see RAM_MAP). P1's `FF0502`
+is NOT a clean idle indicator on this route: the attract demo drives P1 from
+~f1820, so the proof taps P2's block only.
+
+Launcher (Win only): menu idx7 CO-OP toggles OFF/COMPANION (A/START/LEFT/RIGHT);
+QUIT is idx8. COMPANION persists `[coop] mode = 1` + `[input.p2] device = 3`;
+OFF persists `mode = 0` + `device = 0`. CONTROLS row0 PLAYER (LEFT/RIGHT)
+switches the P1/P2 page; a P2 key rebind persists to `[input.p2]` (checked via
+the section body, never P1's identical keys).
 
 ## HD redraw (s145, Windows OpenGL only)
 

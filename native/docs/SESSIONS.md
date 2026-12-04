@@ -166,6 +166,7 @@ RETRACTED/SUPERSEDED markers.
 - s158 (2026-12-02): M7c level labels (world+level from ROM intro-card table) in progression order; public v0.6.0 released (extracted-asset census EXACT Win+Linux).
 - s159 (2026-12-02): framework VENDORED in-tree — submodules + carrier diffs retired; trimmed snapshot at public bases, PolyForm NC LICENSE + NOTICE.md attribution; keep-set verified == base+diffs before conversion; Win 40/40 + Linux 33/33, off byte-identical both platforms.
 - s160 (2026-12-04): M7 d/e co-op RESEARCH RECEIPT (docs only, no code) — the guest already polls BOTH pads every VBlank (US 004DF0→006D60: 0502=P1/0504=P2 held, 0508/050A prev, 050C/050E change masks; RAM_MAP joy block corrected), host P2 plumbing is complete but gated off (logical_players=1 ⇒ no second gamepad; p2->device=NONE; launcher CONTROLS P1-only), 32,710 B free ROM at 03003A, hybrid cannot use instruction_hook (interp-only) ⇒ ROM mods need a patched-ROM profile; netplay facade vendored, recomp-net (MIT) + lobby backend absent, adapter has no rb_state_save/load. User decision: M7d = COMPANION OBJECT only (shared-input merge rejected), M7e = LAN/direct-IP only. Next Work 3d/3e restaged.
+- s161 (2026-12-04): M7d d1 P2 liveness (host-side, NO guest mod) — engine logical_players=2 + [coop] mode gate (OFF forces P2 device NONE, COMPANION enables it); launcher CO-OP row (menu idx7, QUIT→8) + CONTROLS P1/P2 page; coop-p2.input proves P2 edges land in FF0504/050A/050E (rising-edge change mask, s160 "XOR press+release" note SUPERSEDED); co-op OFF and ON-with-no-P2-input census+f13000 hash unchanged Win+Linux; hybrid profiles untouched (logical_players=1).
 
 ## Log
 
@@ -4864,4 +4865,81 @@ RETRACTED/SUPERSEDED markers.
     census + f13000 hash), then d2 companion prototype. Still open: hybrid
     drift bisect (Next Work 8), raster-phase hardening (Next Work 9), F-001
     after M7, user re-tests (v0.6.0 labels, F-007).
+
+- **Session 161 (2026-12-04): M7d d1 — P2 liveness, host-side only, NO guest
+  mod. The second controller port is live; co-op OFF and ON-with-no-P2-input
+  stay byte-identical. Engine Win 50/50 + Linux 40/40 ALL PASS (the 4
+  pre-existing hybrid codegen-drift FAILs are unchanged, Next Work 8).**
+  * SCOPE: ROADMAP Next Work 3d stage d1 (user "Proceed with M7 d1"). Make P2
+    input reach the guest WITHOUT modifying any guest code; the companion
+    CHARACTER is d2+. Engine/interpreter build first; hybrid profiles untouched
+    (`logical_players` stays 1); EU out of scope until the US companion is
+    proven. d1 only lets the host feed port B, which the guest already polls
+    every VBlank (s160) — so with CO-OP on, P2 drives the menus alongside P1.
+  * CHANGES (engine + vendored runner, all host-side):
+    - `engine/boogerman_engine_adapter.c`: `.logical_players = 1 -> 2` (opens
+      both host pad slots; `gamepad.c:open_pad_index` can now assign slot 1 to a
+      second physical pad).
+    - `runner/app_config.[ch]`: new `AppConfig.coop_mode` + `[coop]` section
+      (`mode` 0 OFF / 1 COMPANION) in settings.ini load/save/defaults. A
+      post-parse load fixup keeps `[coop]` the master gate: COMPANION with no
+      P2 device -> keyboard+gamepad; OFF forces P2 device NONE (a stray
+      `[input.p2] device` can never arm P2 alone). Runs after the parse loop so
+      section order in the file doesn't matter; absent file => early return,
+      defaults stand (OFF runs unaffected).
+    - `engine/boogerman_launcher.c`: main-menu CO-OP row at idx7 (OFF/COMPANION,
+      toggles on A/START/LEFT/RIGHT; QUIT moved 7->8, menu now 9 rows); CONTROLS
+      gains a P1/P2 page (row0 PLAYER, LEFT/RIGHT/A switches; DEVICE/PAD TYPE/
+      buttons/RESET edit the shown player). The P2 DEVICE row keeps `coop_mode`
+      in sync (non-NONE => COMPANION, NONE => OFF). RESET is player-local (P1
+      reset no longer clears P2/co-op). Rebind (key/pad/axis) targets the shown
+      player.
+    - NO guest mod, no `instruction_hook`, no `g_rom` patch, no frame-prep seam
+      change.
+  * PROOF (new `tools/coop-p2.input`, P2-only presses RIGHT@400 B@2200 C@2400
+    DOWN@2600 UP@2800; `[coop] mode=1`; `GENESIS_OBJ_TL_ADDRS=504,50A,50E`):
+    - `FF0504` (P2 held, ReadJoypads `pc=006DB0`) = each pressed GPAD mask (5/5:
+      000008/000010/000020/000002/000001); `FF050A` (prev, `pc=0058DE`) tracks
+      the held value; `FF050E` (change, `pc=0058E8`) = 5 rising-edge pulses, one
+      per press. OBJ-TL values print as 6 hex digits (`v=000008`).
+    - Parity: co-op ON (no P2 input) f100 census == 1194153/61816/81/11 and the
+      full 13001-frame route 8 markers + `RUN_DONE frames=13001` + f13000
+      SHA-256 == `85BE2764...` EXACT on Win AND Linux. Co-op OFF parity = the
+      existing engine-off checks (now run with `logical_players=2`, coop default
+      OFF) — also EXACT. Pad reads are data-only until a button is pressed.
+    - Launcher (Win): CO-OP COMPANION persists `[coop] mode=1` + `[input.p2]
+      device=3`; OFF persists `mode=0` + `device=0`; a P2 key rebind persists to
+      `[input.p2]` (`key.Up=44`), checked via the section body (new `IniSec`
+      helper) so P1's identical keys never false-match.
+  * CORRECTION (SUPERSEDES s160): the change masks `FF050C`/`FF050E` are the
+    RISING edge `(prev^held)&held` — a pulse on PRESS only, NOT "prev XOR held,
+    press AND release". The emitted C `0058CA`/`0058E6` AND the XOR back into D1
+    before the store; the P2 probe shows `FF050E=0008` at f400 (RIGHT press) and
+    NO pulse at f460 (release). RAM_MAP joy-block text corrected with a
+    SUPERSEDED marker. Also: `FF0502` (P1) is NOT a clean idle indicator on a
+    boot->title route — the attract demo drives P1 from ~f1820 (`pc=005A8A`), so
+    the proof taps P2's block only.
+  * BATTERY: canonical Win + Linux extended (no new `sNNN` script). Win gains
+    engine-coop-on-census/route-markers/route-done/byte-identical,
+    coop-p2-held/change/prev, launcher-coop-on/off-persist,
+    launcher-coop-p2-rebind (10 checks; 40->50 engine/launcher PASS). Linux gains
+    the 7 engine co-op checks (33->40, ALL PASS). The two Win launcher QUIT event
+    scripts (cheats-persist, SAVES-delete) gained one extra `down` for the 9-row
+    menu. ANCHORS.md: new Co-op section + menu-9-rows note.
+  * RUNS: `regression-win.ps1` = TOTAL 54, 50 PASS, 4 FAIL — the 4 FAILs are the
+    PRE-EXISTING hybrid codegen drift (hybrid-us-census-off/ws-on
+    insns=1193038/61808, hybrid-eu-f2024-off/ws-on pc=000079; Next Work 8, open
+    since s152), NOT caused by d1 (hybrid runs have no settings.ini so the coop
+    fixup never runs; hybrid `logical_players=1` unchanged). `regression-linux.sh`
+    = TOTAL 40, 40 PASS, 0 FAIL. Builds verified linked both platforms (Win
+    BoogermanEngine.exe; WSL build-linux.sh all 3 targets).
+  * TOOLING: `tools/coop-p2.input` (P2 liveness route); `IniSec` helper in
+    regression-win.ps1; `captures-us/coopprobe` (discovery probe) + s161*
+    battery logs/captures (gitignored).
+  * => Next: M7d d2 COMPANION prototype (injected 68K in the `$03003C` cave, a
+    second ctx via the guest allocator, A0/A4-relative physics, an `$FF0AAA`
+    render slot; engine `instruction_hook` + runtime `g_rom` patch, hybrid needs
+    a patched-ROM profile). Still open: hybrid drift bisect (Next Work 8),
+    raster-phase hardening (Next Work 9), F-001 after M7, user re-tests (v0.6.0
+    labels, F-007).
 

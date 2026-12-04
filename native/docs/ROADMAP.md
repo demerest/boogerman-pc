@@ -47,7 +47,7 @@ verifiable much sooner.
 
 ## Milestones
 
-State as of session 160 (2026-12-04). Per-session evidence lives in
+State as of session 161 (2026-12-04). Per-session evidence lives in
 SESSIONS.md (indexed); the ordered open plan lives in Next Work below.
 s149 restructure: session history split out of this file; harness rules
 consolidated in HARNESS.md; user reports tracked in FEEDBACK.md; regression
@@ -95,7 +95,10 @@ constants in ../tests/ANCHORS.md.
   mode/commit bits until the load countdown begins; engine Win+Linux
   battery-proven, off byte-identical). d/e local/online co-op RESEARCHED s160
   (user decisions: M7d = companion object, the shared-input variant rejected;
-  M7e = LAN/direct-IP only) — staged plans in Next Work 3d/3e. F-001 WS end-of-map fix deferred until M7 complete
+  M7e = LAN/direct-IP only) — staged plans in Next Work 3d/3e. d1 P2 liveness
+  DONE s161 (host-side only: logical_players=2 + [coop] gate + launcher CO-OP
+  row / CONTROLS P2 page; P2 edges proven in guest RAM, off byte-identical;
+  companion character is d2+). F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
   (Next Work item 8), not caused by level select.
 
@@ -284,13 +287,17 @@ restaged d0-d5 / e1-e4).
       are 32,710 B of free ROM at `$03003A` for injected 68K. Stages:
       d0. DONE s160: research receipt + RAM_MAP joy-block correction (docs
           only; no build/battery — nothing changed).
-      d1. P2 liveness, NO guest mod: `.logical_players = 2` + a `[coop]`
-          section in settings.ini, launcher CONTROLS gains a P2 page and the
-          main menu a CO-OP row (OFF / COMPANION), P2 device enabled with the
-          row. Proof: a new `.input` using `PLAYER 2` ops + OBJ-TL taps on
-          FF0504/FF050A/FF050E showing P2 edges landing in guest RAM; census
-          and the f13000 hash unchanged with co-op OFF **and** ON-with-no-P2-
-          input (pad reads are data-only until a button is pressed).
+      d1. DONE s161: P2 liveness, NO guest mod — engine `.logical_players = 2`
+          (hybrid profiles stay 1) + a `[coop]` section in settings.ini
+          (`mode` 0 OFF / 1 COMPANION) that gates the P2 device (OFF forces
+          NONE, COMPANION enables keyboard+gamepad); launcher CONTROLS gains a
+          P1/P2 page (row0 PLAYER) and the main menu a CO-OP row (idx7,
+          OFF/COMPANION; QUIT moved to idx8). Proof: `tools/coop-p2.input`
+          (P2-only presses) + OBJ-TL taps on FF0504/FF050A/FF050E show the held
+          mask, prev and rising-edge change pulses landing in guest RAM;
+          census + f13000 hash unchanged with co-op OFF and ON-with-no-P2-input
+          (Win + Linux). s160 "change mask = XOR, press AND release" note
+          SUPERSEDED: FF050C/050E = (prev^held)&held = press edge only.
       d2. COMPANION prototype (the RE stage): injected 68K in the `$03003C`
           cave, one audited hook site per frame (engine `instruction_hook` +
           runtime `g_rom` patch; the hybrid needs a patched-ROM profile with

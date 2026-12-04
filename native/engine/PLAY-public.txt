@@ -16,7 +16,10 @@ interpreter runs your own cartridge dump at runtime.
 3. Controls: keyboard arrows = d-pad, Z = A (flick), X = B (jump),
    C = C (burp), Enter = Start. Gamepads are plug-and-play (Xbox /
    PlayStation / Switch Pro). In CONTROLS, press A on a row and then the
-   new key or pad button to rebind it.
+   new key or pad button to rebind it. The top PLAYER row (LEFT/RIGHT)
+   switches between the P1 and P2 pages; P2 defaults to keyboard
+   I/K/J/L = d-pad, N = A, M = B, comma = C, Right-Shift = Start, or a
+   second gamepad.
 4. Settings: window scale, fullscreen, integer scale, linear filter,
    widescreen, high refresh, HD redraw, volume, audio rate, rewind.
    Saves and settings.ini live next to the executable.
@@ -28,6 +31,14 @@ interpreter runs your own cartridge dump at runtime.
    CHEATS (all OFF by default): infinite lives, infinite health (cape
    hits), infinite throws (A attack), infinite burps (C attack). Opt-in
    mods applied by the engine; with everything off the game is untouched.
+   CO-OP (OFF by default): local co-op, built in stages. This release is
+   the first stage - it enables player 2's controller. The game already
+   reads both controller ports every frame, so with CO-OP set to COMPANION
+   a second player (P2 keyboard or a second gamepad) drives the menus
+   alongside P1, and P2 input is live in the game. The on-screen companion
+   character that P2 will control arrives in a later update. Toggle it on
+   the menu's CO-OP row; bind P2 in CONTROLS (PLAYER row -> P2). With
+   CO-OP off the game is untouched (pixel-identical). US dump first.
    LEVEL SELECT: the game's own password resume points (25 stages). Pick a
    stage and press A or START to boot straight into that level in a few
    seconds, skipping the boot/title/intro. Stages are labelled with their

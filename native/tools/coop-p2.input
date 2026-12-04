@@ -1,0 +1,23 @@
+# s161 M7d d1: P2 liveness proof — NO guest mod. The guest already polls both
+# controller ports every VBlank (US V-int 004DF0 -> ReadJoypads 006D60 writes
+# FF0502 = P1 held / FF0504 = P2 held; the edge routine 005898 writes FF0508/
+# FF050A = prev and FF050C/FF050E = change masks). This route presses ONLY P2
+# while P1 idles, so the joy-block taps prove P2 edges land in guest RAM.
+#
+# Battery arms P2 headless via [coop] mode = 1 in settings.ini and taps
+# GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=502,504,50A,50E. GPAD bits: RIGHT=08,
+# B=10, C=20, DOWN=02, UP=01. Presses span boot (held write) and the interactive
+# title (main-loop edge processing). No button here confirms a menu (A/START
+# avoided) so P1 stays idle and the guest is not driven into a level.
+400 P2:RIGHT
+460 P2:-
+2200 P2:B
+2260 P2:-
+2400 P2:C
+2460 P2:-
+2600 P2:DOWN
+2660 P2:-
+2800 P2:UP
+2860 P2:-
+WAIT 200
+EXIT

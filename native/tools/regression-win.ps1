@@ -56,6 +56,14 @@ function DoneOk([string]$log) {
 function Show([string]$log, [string]$pat, [int]$n = 4) {
     Select-String -Path $log -Pattern $pat | Select-Object -First $n | ForEach-Object { $_.Line }
 }
+# s161: extract one [section] body from settings.ini so P2 checks never match
+# P1's identical keys (e.g. device = 3). Returns '' when the file is absent.
+function IniSec([string]$file, [string]$sec) {
+    if (-not (Test-Path -LiteralPath $file)) { return '' }
+    $t = Get-Content -LiteralPath $file -Raw
+    $m = [regex]::Match($t, "(?s)\[$([regex]::Escape($sec))\]\s*(.*?)(?=\n\[|$)")
+    return $m.Groups[1].Value
+}
 function RunBounded([string]$exe, [string]$argstr, [string]$log, [int]$ms) {
     if ($argstr) {
         $p = Start-Process -FilePath $exe -ArgumentList $argstr -PassThru -NoNewWindow -RedirectStandardError $log -RedirectStandardOutput "$log.out"
@@ -240,9 +248,10 @@ echo '== launcher SAVES UI shot + CHEATS toggle persist (no capture flags!) =='
 $env:GENESIS_LAUNCHER_TEST_ROM = $U
 $env:GENESIS_LAUNCHER_SHOT = "$cap\s149ui"
 # menu idx4 SAVES; back; idx5 CHEATS; toggle lives (row0); down x3 to burps
-# (row3, s151 4-row screen); toggle; back; idx7 QUIT (persist). s152 inserted
-# LEVEL SELECT at idx6, so QUIT moved 6->7 (one extra down before the final a).
-$env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,a,b,down,a,a,down,down,down,a,b,down,down,a'
+# (row3, s151 4-row screen); toggle; back; idx8 QUIT (persist). s152 inserted
+# LEVEL SELECT at idx6 (QUIT 6->7); s161 inserted CO-OP at idx7 (QUIT 7->8),
+# so the final quit needs one more down than before.
+$env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,a,b,down,a,a,down,down,down,a,b,down,down,down,a'
 RunBounded $E '' "$cap\s149ui.log" 30000
 $persist = Select-String -Path $ini -Pattern 'lives = 1' -ErrorAction SilentlyContinue
 $persistBurp = Select-String -Path $ini -Pattern 'burps = 1' -ErrorAction SilentlyContinue
@@ -268,7 +277,7 @@ ClearGenesisEnv
 echo '== launcher SAVES delete (x twice) removes slot =='
 $slotBefore = Test-Path $slot
 $env:GENESIS_LAUNCHER_TEST_ROM = $U
-$env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,a,x,x,b,down,down,down,a'
+$env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,a,x,x,b,down,down,down,down,a'
 RunBounded $E '' "$cap\s149dl.log" 30000
 Check 'launcher-delete-slot' ($slotBefore -and -not (Test-Path $slot))
 Remove-Item $ini -ErrorAction SilentlyContinue
@@ -350,6 +359,77 @@ $env:GENESIS_LAUNCHER_TEST_ROM = $U
 $env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,down,down,start,start'
 RunBounded $E '' "$cap\s154lm.log" 15000
 Check 'launcher-menu-start-opens-level' ([bool](Select-String -Path "$cap\s154lm.log" -Pattern '\[BOOGERMAN-LEVEL\] armed mode=1B'))
+Remove-Item $ini -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
+# --- s161 M7d d1: co-op P2 liveness (host-side only, NO guest mod) ----------
+# logical_players=2 opens both pad slots; [coop] mode gates the P2 device. The
+# guest already polls port B every VBlank, so OFF and ON-with-no-P2-input must
+# keep the census + f13000 hash. A P2-only .input then proves the edges land.
+echo '== engine co-op ON (no P2 input): census + route + f13000 hash unchanged =='
+Set-Content -Path $ini -Value "[coop]`nmode = 1`n" -Encoding ASCII
+$env:GENESIS_CYCLE_STATS = '1'
+& $E $U --capture-out "$cap\s161cc" --capture-to 99 --capture-every 99 > "$cap\s161cc.log" 2>&1
+Show "$cap\s161cc.log" 'CYC-STATS'
+Check 'engine-coop-on-census' (CensusOk "$cap\s161cc.log" $CENSUS_ENG)
+ClearGenesisEnv
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '244,284,1506'
+$env:GENESIS_RUN_DONE = '1'
+& $E $U --input-script $inp --capture-out "$cap\s161cr" --capture-to 13000 --capture-every 13000 > "$cap\s161cr.log" 2>&1
+Show "$cap\s161cr.log" 'RUN_DONE'
+$hco = (Get-FileHash "$cap\s161cr\frame_000001.png").Hash
+"coop-on hash=$hco"
+Check 'engine-coop-on-route-markers' (MarkersOk "$cap\s161cr.log")
+Check 'engine-coop-on-route-done' (DoneOk "$cap\s161cr.log")
+Check 'engine-coop-on-byte-identical' ($hco -eq $BASE_HASH)
+Remove-Item $ini -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
+echo '== engine co-op ON + P2-only route: P2 edges land in the guest joy block =='
+# taps FF0504 (held) / FF050A (prev) / FF050E (rising-edge change). coop-p2.input
+# presses RIGHT@400, B@2200, C@2400, DOWN@2600, UP@2800 on P2 only.
+Set-Content -Path $ini -Value "[coop]`nmode = 1`n" -Encoding ASCII
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '504,50A,50E'
+& $E $U --input-script "$nat\tools\coop-p2.input" --capture-out "$cap\s161p2" --capture-to 3100 --capture-every 3100 > "$cap\s161p2.log" 2>&1
+$held = 0
+foreach ($v in @('000008','000010','000020','000002','000001')) {
+    if (Select-String -Path "$cap\s161p2.log" -Pattern "a=FF0504 v=$v ") { $held++ }
+}
+"p2-held-masks=$held/5"
+$edge = @(Select-String -Path "$cap\s161p2.log" -Pattern 'a=FF050E v=0000(08|10|20|02|01) ').Count
+"p2-change-pulses=$edge (expect 5)"
+$prev = [bool](Select-String -Path "$cap\s161p2.log" -Pattern 'a=FF050A v=000008 ')
+Check 'coop-p2-held' ($held -eq 5)
+Check 'coop-p2-change' ($edge -ge 5)
+Check 'coop-p2-prev' $prev
+Remove-Item $ini -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
+echo '== launcher CO-OP row: COMPANION persists [coop] mode=1 + P2 device=3 =='
+$env:GENESIS_LAUNCHER_TEST_ROM = $U
+# menu idx7 CO-OP; a toggles COMPANION; down to idx8 QUIT; a saves.
+$env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,down,down,down,a,down,a'
+RunBounded $E '' "$cap\s161co.log" 30000
+Check 'launcher-coop-on-persist' (([bool](Select-String -Path $ini -Pattern 'mode = 1')) -and ((IniSec $ini 'input.p2') -match 'device = 3'))
+Remove-Item $ini -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
+echo '== launcher CO-OP row: toggling back OFF forces P2 device NONE =='
+$env:GENESIS_LAUNCHER_TEST_ROM = $U
+# idx7 CO-OP; a ON; a OFF; down to idx8 QUIT; a saves.
+$env:GENESIS_LAUNCHER_EVENTS = 'down,down,down,down,down,down,down,a,a,down,a'
+RunBounded $E '' "$cap\s161cf.log" 30000
+Check 'launcher-coop-off-persist' (([bool](Select-String -Path $ini -Pattern 'mode = 0')) -and ((IniSec $ini 'input.p2') -match 'device = 0'))
+Remove-Item $ini -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
+echo '== launcher CONTROLS P2 page: rebind a P2 key persists to [input.p2] =='
+$env:GENESIS_LAUNCHER_TEST_ROM = $U
+# idx2 CONTROLS; a opens P1 page; right on row0 switches to P2; down x3 to the
+# UP button row; a arms rebind; key:44 binds it; b back; down x6 to idx8 QUIT; a.
+$env:GENESIS_LAUNCHER_EVENTS = 'down,down,a,right,down,down,down,a,key:44,b,down,down,down,down,down,down,a'
+RunBounded $E '' "$cap\s161p2c.log" 30000
+Check 'launcher-coop-p2-rebind' ((IniSec $ini 'input.p2') -match 'key\.Up = 44')
 Remove-Item $ini -ErrorAction SilentlyContinue
 ClearGenesisEnv
 

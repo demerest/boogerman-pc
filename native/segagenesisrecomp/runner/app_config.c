@@ -50,6 +50,7 @@ void app_config_defaults(void)
     g_app_config.cheat_health     = 0;
     g_app_config.cheat_ammo       = 0;
     g_app_config.cheat_burps      = 0;
+    g_app_config.coop_mode        = 0;
 }
 
 /* ---- tiny ini helpers ---------------------------------------------------- */
@@ -122,6 +123,7 @@ int app_config_load(const char *path)
             else if (!strcmp(name, "rewind"))   section = 4;
             else if (!strcmp(name, "mods.diagnostics")) section = 5;
             else if (!strcmp(name, "cheats"))   section = 6;
+            else if (!strcmp(name, "coop"))     section = 7;
             else if (!strcmp(name, "input.p1")) section = 10;
             else if (!strcmp(name, "input.p2")) section = 11;
             else if (!strcmp(name, "input.p3")) section = 12;
@@ -183,6 +185,8 @@ int app_config_load(const char *path)
             else if (!strcmp(key, "health")) g_app_config.cheat_health = atoi(val) != 0;
             else if (!strcmp(key, "ammo"))   g_app_config.cheat_ammo   = atoi(val) != 0;
             else if (!strcmp(key, "burps"))  g_app_config.cheat_burps  = atoi(val) != 0;
+        } else if (section == 7) {
+            if (!strcmp(key, "mode")) g_app_config.coop_mode = atoi(val) != 0 ? 1 : 0;
         } else if (section >= 10 && section < 10 + INPUT_MAX_PLAYERS) {
             PlayerInput *pi = &g_input_map.p[section - 10];
             if      (!strcmp(key, "device"))   pi->device       = atoi(val);
@@ -198,6 +202,17 @@ int app_config_load(const char *path)
         }
     }
     fclose(f);
+
+    /* s161 M7d d1: [coop] mode is the master gate for P2. Keep it consistent
+     * with the persisted P2 device regardless of section order in the file:
+     * COMPANION with no device falls back to keyboard+gamepad; OFF forces the
+     * P2 device NONE so a stray [input.p2] device can never arm P2 alone. */
+    if (g_app_config.coop_mode) {
+        if (g_input_map.p[1].device == INPUT_DEV_NONE)
+            g_input_map.p[1].device = INPUT_DEV_KEYBOARD | INPUT_DEV_GAMEPAD;
+    } else {
+        g_input_map.p[1].device = INPUT_DEV_NONE;
+    }
     return 1;
 }
 
@@ -260,6 +275,8 @@ int app_config_save(const char *path)
     fprintf(f, "[cheats]\nlives = %d\nhealth = %d\nammo = %d\nburps = %d\n\n",
             g_app_config.cheat_lives, g_app_config.cheat_health,
             g_app_config.cheat_ammo, g_app_config.cheat_burps);
+    fprintf(f, "[coop]\nmode = %d        ; 0 off, 1 companion (P2 enabled)\n\n",
+            g_app_config.coop_mode);
 
     for (int p = 0; p < INPUT_MAX_PLAYERS; ++p) write_player(f, p);
 

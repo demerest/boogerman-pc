@@ -148,6 +148,41 @@ echo '== level select OFF: seam inert (no injection log) =='
 "$E" "$U" --input-script "$INP" --capture-out "$CAP/s152llv0" --capture-to 3200 --capture-every 3200 > "$CAP/s152llv0.log" 2>&1
 grep -q 'BOOGERMAN-LEVEL' "$CAP/s152llv0.log"; [ $? -ne 0 ]; check level-select-off-inert $?
 
+# --- s161 M7d d1: co-op P2 liveness (host-side only, NO guest mod) ----------
+# logical_players=2 opens both pad slots; [coop] mode gates the P2 device. The
+# guest already polls port B every VBlank, so ON-with-no-P2-input keeps the
+# census + f13000 hash. A P2-only .input then proves the edges land. (Launcher
+# CO-OP / CONTROLS-P2 UI persist checks are Windows-only, like the other UI tests.)
+echo '== co-op ON (no P2 input): census + route + sha unchanged =='
+printf '[coop]\nmode = 1\n' > "$INI"
+GENESIS_CYCLE_STATS=1 "$E" "$U" --capture-out "$CAP/s161lcc" --capture-to 99 --capture-every 99 > "$CAP/s161lcc.log" 2>&1
+grep -E 'CYC-STATS' "$CAP/s161lcc.log"
+grep -q "$CENSUS_ENG" "$CAP/s161lcc.log"; check engine-coop-on-census $?
+GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=244,284,1506 GENESIS_RUN_DONE=1 \
+  "$E" "$U" --input-script "$INP" --capture-out "$CAP/s161lcr" --capture-to 13000 --capture-every 13000 > "$CAP/s161lcr.log" 2>&1
+markers_ok "$CAP/s161lcr.log"; check engine-coop-on-route-markers $?
+grep -q 'RUN_DONE frames=13001' "$CAP/s161lcr.log"; check engine-coop-on-route-done $?
+HCO=$(sha256sum "$CAP/s161lcr/frame_000001.png" | cut -d' ' -f1)
+echo "coop-on hash=$HCO"
+[ "$HCO" = "$BASE_HASH" ]; check engine-coop-on-byte-identical $?
+rm -f "$INI"
+
+echo '== co-op ON + P2-only route: P2 edges land in the guest joy block =='
+printf '[coop]\nmode = 1\n' > "$INI"
+GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E \
+  "$E" "$U" --input-script "$R/native/tools/coop-p2.input" --capture-out "$CAP/s161lp2" --capture-to 3100 --capture-every 3100 > "$CAP/s161lp2.log" 2>&1
+held=0
+for v in 000008 000010 000020 000002 000001; do
+  grep -q "a=FF0504 v=$v " "$CAP/s161lp2.log" && held=$((held+1))
+done
+echo "p2-held-masks=$held/5"
+edge=$(grep -cE 'a=FF050E v=0000(08|10|20|02|01) ' "$CAP/s161lp2.log")
+echo "p2-change-pulses=$edge (expect 5)"
+[ "$held" = "5" ]; check coop-p2-held $?
+[ "$edge" -ge 5 ]; check coop-p2-change $?
+grep -q 'a=FF050A v=000008 ' "$CAP/s161lp2.log"; check coop-p2-prev $?
+rm -f "$INI"
+
 echo '== WS on census + receipt + route + dbg1 =='
 GENESIS_CYCLE_STATS=1 GENESIS_WIDESCREEN=1 "$E" "$U" --capture-out "$CAP/s149lc1" --capture-to 99 --capture-every 99 > "$CAP/s149lc1.log" 2>&1
 grep -E 'CYC-STATS|BOOGERMAN-VIDEO' "$CAP/s149lc1.log"
