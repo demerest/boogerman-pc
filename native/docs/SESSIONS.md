@@ -165,6 +165,7 @@ RETRACTED/SUPERSEDED markers.
 - s157 (2026-12-02): F-007 reload loop — s156 unbounded re-assert re-committed most levels every ~217f; bounded to ~60f, all 25 modes stable; battery level-select-no-reload-loop.
 - s158 (2026-12-02): M7c level labels (world+level from ROM intro-card table) in progression order; public v0.6.0 released (extracted-asset census EXACT Win+Linux).
 - s159 (2026-12-02): framework VENDORED in-tree — submodules + carrier diffs retired; trimmed snapshot at public bases, PolyForm NC LICENSE + NOTICE.md attribution; keep-set verified == base+diffs before conversion; Win 40/40 + Linux 33/33, off byte-identical both platforms.
+- s160 (2026-12-04): M7 d/e co-op RESEARCH RECEIPT (docs only, no code) — the guest already polls BOTH pads every VBlank (US 004DF0→006D60: 0502=P1/0504=P2 held, 0508/050A prev, 050C/050E change masks; RAM_MAP joy block corrected), host P2 plumbing is complete but gated off (logical_players=1 ⇒ no second gamepad; p2->device=NONE; launcher CONTROLS P1-only), 32,710 B free ROM at 03003A, hybrid cannot use instruction_hook (interp-only) ⇒ ROM mods need a patched-ROM profile; netplay facade vendored, recomp-net (MIT) + lobby backend absent, adapter has no rb_state_save/load. User decision: M7d = COMPANION OBJECT only (shared-input merge rejected), M7e = LAN/direct-IP only. Next Work 3d/3e restaged.
 
 ## Log
 
@@ -4722,4 +4723,145 @@ RETRACTED/SUPERSEDED markers.
   * => Next: hybrid drift bisect (Next Work 8); Next Work 9 raster-phase
     hardening; M7 d/e co-op; F-001 after M7; user re-tests (v0.6.0 labels,
     F-007) still pending.
+
+- **Session 160 (2026-12-04): M7 d/e co-op RESEARCH RECEIPT — the guest
+  already reads both pads; companion-object design chosen; docs only, NO code
+  change (build/battery NOT re-run, nothing to re-verify).**
+  * SCOPE: user request "research and plan the implementation for local and
+    online co-op mod from M7" (ROADMAP Next Work 3d/3e). Read-only RE +
+    framework audit. USER DECISIONS taken this session: (a) M7d = **companion
+    object only** — the cheap "shared-character input merge" variant is
+    REJECTED and will not be built; (b) M7e = **LAN / direct-IP only** — no
+    ICE/libjuice, no lobby or relay server we would have to run; (c) record
+    the plan as docs now, implement later.
+  * METHOD: static RE of the US dump (`tools/s70-disasm.ps1`, runs
+    `captures-us/coopd1` = $006D50-$006E60, `coopd2` = $0058A0-$005920) +
+    cross-checks against the US emitted C in `build/generated/boogerman_us/`
+    (NOT `native/generated/`, which is the EU reference copy) + ROM-wide
+    abs.L operand counts + a framework source audit (input_map/gamepad/
+    genesis_bus/sim_step/rb_state/netplay/CMake).
+  * FINDING 1 — **P2 is already sampled into guest RAM every frame, in both
+    builds, with zero modification.** The US VBlank handler `func_004DF0`
+    (IRQ6 vector $000078) calls ReadJoypads `func_006D60`
+    (`boogerman_us_part02.c:1154`); that routine writes `$FF0502`
+    (`boogerman_us_part22.c:126`) and `$FF0504` (`:231`) with `A0 = $A10003`
+    (`:347`). Disasm $006D60: skips when `$FF0516 == 8`; else port index
+    `D1=0` → `$FF0502`, `D1=1` → `$FF0504`; the protocol routine `$006DE0`
+    writes TH to the port CONTROL reg (`(6,A0,D1)` = `$A10009`/`$A1000B`) and
+    reads/writes the port DATA reg (`(0,A0,D1)` = `$A10003`/`$A10005`), with
+    6-button signature detection (`$70` / `$3F` → `$006EF0`). Edge processing
+    (disasm $0058B6): P1 `$FF0502` held / `$FF0508` prev / `$FF050C` change
+    mask; **P2 `$FF0504` / `$FF050A` / `$FF050E`** — identical treatment
+    (`MOVE.W (FF0504).L,D0; MOVE.W (FF050A).L,D1; MOVE.W D0,(FF050A);
+    EOR.W D0,D1; AND.W D1,D0; MOVE.W D1,(FF050E)`).
+  * FINDING 2 — **RAM_MAP joy block CORRECTED** (see RAM_MAP current-truth
+    table + the new s160 section): the s34/s35 reading "`$FF0502` held /
+    `$FF0504` pressed" is WRONG — `$FF0504` is **port B held**, and
+    `$FF050C`/`$FF050E` are the **P1/P2 change masks** (XOR of prev and held,
+    not a pure rising edge), which is what s35 saw the title read. P2 is
+    already CONSUMED by title/menu code: 6 abs.L reads of `$FF0504` in the US
+    ROM, in the pattern `MOVE.W (FF0502),D0; OR.W (FF0504),D0` (either pad
+    drives the menus).
+  * FINDING 3 — **host P2 plumbing is complete; exactly two switches are
+    off.** `runner/input_map.c` carries a full P2 binding set (I/K/J/L/N/M/
+    comma/RShift + a second gamepad) with `p2->device = INPUT_DEV_NONE`
+    ("2-player is opt-in (no regression)"); `INPUT_MAX_PLAYERS = 6`;
+    `app_config.c` persists `[input.p1]..[input.p6]`; `sim_step.h` seals
+    `pad[6]` + `pad_type[2]` + `human_mask` (adapters must decide human vs
+    CPU from `human_mask`, never a live device query); `input_script`
+    supports `PLAYER 1..6` and `<frame> P<n>:BUTTONS`, so P2 routes are
+    scriptable TODAY. Blockers: `.logical_players = 1` in `profiles/{us,eu}/
+    spec.c` AND `engine/boogerman_engine_adapter.c` → `gamepad.c:
+    open_pad_index` only fills slots `i < s_player_limit`, so **a second
+    physical gamepad is never opened** (keyboard P2 would work); the launcher
+    CONTROLS screen is P1-only (`g_input_map.p[0]`, header "CONTROLS P1").
+  * FINDING 4 — **room + mechanism for injected guest code.** Free ROM in the
+    US dump: **32,710 B at `$03003A-$037FFF`** and 7,696 B at
+    `$01E1F0-$01FFFF` (0xFF runs; still to be proven unreferenced by any
+    pointer/table before use). Engine build: `g_rom[0x400000]` is a plain
+    writable host buffer (`glue.c:71`, memcpy `glue.c:1747`), `main.c:3498`
+    marks "g_rom is populated now" (clean patch seam), the engine spec sets
+    `expected_rom_crc32 = 0` (no CRC gate), and `GameSpec.instruction_hook` +
+    `game_instruction_hook_site()` give audited per-PC hooks (return 1 =
+    replace the routine) — the same seam M6 uses for widescreen.
+  * FINDING 5 — **the hybrid cannot use `instruction_hook`.** It is invoked
+    ONLY from `m68k_interp.c:318`; emitted C bypasses it, and the generated
+    hybrid's `s_game_hook_sites[]` is empty. The hybrid equivalents are the
+    recompiler-baked `[[widescreen_site]]` transforms (addreg/subreg/addimm/
+    submem/call_widen) and `[functions] extra = [...]`, which promotes PCs to
+    emitted functions. ⇒ **a ROM-code mod for the hybrid requires a
+    patched-ROM profile re-run through GenesisRecomp** (separate profile, own
+    CRC, injected entries listed in `extra`), not a runtime poke.
+  * FINDING 6 — **what makes a second CHARACTER expensive** (the honest cost
+    of the chosen design). ROM-wide abs.L operand counts (US): **94** ×
+    `00FF0502`, **60** × `00FF050C` (= 154 absolute P1-input reads), **26** ×
+    `00FF1A0E` (player-ctx immediates), **6** × `00FF0504`. Object model
+    (RAM_MAP s126): ctx stride `$58`, chain head = player `$FF1A0E`,
+    `next = (0,A4)&7FFF`, terminus `CMPA #FF220E`; guest allocator free list
+    `$FF02BC` (207 slots); create `$011104` → `$350A`/`$3520` → `JMP $3450`;
+    hit-target table `$FF225A` = WORD ctx offsets with an ADDRESS-IDENTITY
+    player check (`CMPI #1A0E` @ `$003766`); the player renders through its
+    OWN sprite uploader (render-table slot = `$FFFF` sentinel), so a companion
+    needs a real `$FF0AAA` slot (stride `$E`) or a second uploader; single
+    camera `$FF0698` (mirrors `06A0`/`06AC`) clamped by `$0017A0`/`$00175E`;
+    lives `$FF022E` / throws `$FF023C` / burps `$FF023E` / score `$FF0237-9`
+    are GLOBAL, health is per-object (`ctx+$30` = `$FF1A3E`).
+  * FINDING 7 — **online: the facade is vendored, the transport is not.**
+    Present: `runner/netplay/{genesis_netplay.c (738 lines),
+    genesis_netplay_rb.c, genesis_netplay_identity.c, genesis_host_lobby.c}` —
+    N-seat 1..6, ROLLBACK (default) or delay-sync, transports lan/hub/relay/
+    ice, published-input discipline (the local pad reaches the tick through
+    the session like everyone else's), a 4-byte pad blob (2 B GPAD bits +
+    **2 B game-defined deterministic sync bytes**), desync fork reporting,
+    `netplay_config_image`/`netplay_config_adopt` mod-set seal, host-only SRAM
+    writes. Every `main.c` call site already exists behind
+    `#if GENESIS_HAS_RECOMP_NET` (admit/stall loop; no pause, turbo, rewind or
+    save online). MISSING: `external/recomp-net/` — excluded from the s159
+    snapshot (NOTICE.md) but **MIT** per `THIRD-PARTY-LICENSES.md`, so
+    re-vendoring is license-compatible — and recomp-ui's
+    `recomp_target_launcher_netplay()` lobby backend, without which
+    `cmake/GenesisRecompNetplay.cmake` **FATAL_ERRORs** (we ship a clean-room
+    launcher instead; `genesis_host_lobby.c` is vendored but unbound).
+    rbengine + `rb_state.c` partitioned digests are already compiled and used
+    by local rewind. TWO GAPS: the adapter implements **no
+    `rb_state_save/load`** (host-side co-op state would not round-trip a
+    rollback/rewind — today only the level-select statics are affected and
+    they are inert after ~f360), and session identity is hashed from the RAW
+    dump (`main.c:3510` `genesis_identity_sha256(rom_raw,…)`), so a runtime
+    `g_rom` patch is INVISIBLE to it ⇒ the mod must be declared through
+    `netplay_config_image`.
+  * DECISION — design chosen (user): **B, the companion object.** P1 keeps the
+    authentic player; new 68K in the `$03003C` cave allocates a second ctx
+    through the guest allocator, reads `$FF0504`/`$FF050E`, reuses the
+    A0/A4-relative guest physics, renders via an `$FF0AAA` slot and is leashed
+    to the camera window. Design A (OR P2's pad into P1 at the sealed-input
+    seam) was offered as a ~1-day interim and REJECTED. Design C (make the
+    player object generic: rewrite the 154 input sites + 26 ctx refs + camera
+    + resources) is rejected as ≈ a game rewrite. Engine/interpreter build
+    first (runtime `g_rom` patch + `instruction_hook`); hybrid later via a
+    patched-ROM profile. EU is out of scope until the US companion is proven
+    (EU PCs differ — e.g. EU ReadJoypads is `$006D96` vs US `$006D60`).
+  * PLAN: ROADMAP Next Work 3d restaged d0-d5 (d0 = this docs receipt; d1 P2
+    liveness proof with no guest mod; d2 companion prototype; d3 companion
+    interaction; d4 camera/leash + resource policy; d5 battery/ANCHORS/PLAY/
+    package) and 3e restaged e1-e4 (e1 vendor recomp-net + optional-lobby
+    CMake; e2 two-process LAN rollback determinism ledger + tick-cost
+    measurement, delay-sync fallback; e3 `rb_state_save/load` + mod-set seal +
+    peer refusal; e4 LAN/direct-IP shipping + docs — no internet transport).
+  * PITFALL (re-hit, already in HARNESS §10): PS 5.1 `[byte] -shl 8` wraps to
+    0 — the first caller/pointer scan silently produced an all-zero opcode
+    stream and reported "no callers of 006D60". Cast `[int]` before shifting.
+    Also: `native/generated/` is the **EU** copy — grepping it for US PCs
+    yields addresses shifted by ~$36 (func_006D96 vs func_006D60); always use
+    `build/generated/boogerman_us/` for US RE.
+  * TOOLING: no new scripts; `captures-us/coopd1-disasm.txt` +
+    `coopd2-disasm.txt` hold the two disassembly listings cited above
+    (gitignored captures dir, reproducible with `s70-disasm.ps1`).
+  * RUNS: none (docs-only session; no build, no battery, no anchor touched).
+  * => Next: M7d stage d1 (P2 liveness: `logical_players = 2` behind a `[coop]`
+    knob, launcher CONTROLS P2 page + CO-OP row, `PLAYER 2` .input + OBJ-TL
+    taps on FF0504/FF050A/FF050E; OFF and ON-with-no-P2-input must keep the
+    census + f13000 hash), then d2 companion prototype. Still open: hybrid
+    drift bisect (Next Work 8), raster-phase hardening (Next Work 9), F-001
+    after M7, user re-tests (v0.6.0 labels, F-007).
 

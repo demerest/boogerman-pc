@@ -34,7 +34,10 @@ level config), s75 (HUD), s91 (flush chain).
 | level counter | $FF0258 | word: 0 field / 1 sewers / 2 return; bumped by 00882A | s91/s126 |
 | flush fade gate / hurt invuln | $FF0248 | word; fade-wait 008238 gated on it (s93); ALSO the hurt invuln timer (00A06A/00A07E set 0x40; hit routines 0036CC/003722/00376E TST it to skip hits) — do NOT pin it nonzero for cheats (breaks sewers flush) | s93/s150 |
 | HUD per-load fade flag | $FF0212 | never cleared natively pre-s98 assist retirement | s95 |
-| processed joy | $FF050C/050E | words (title reads these, not raw pad) | s35 |
+| P1 held pad (port A) | $FF0502 | word, GPAD bits (Up=1,DOWN=2,Left=4,Right=8,B=0x10,C=0x20,A=0x40,Start=0x80); written EVERY VBlank by ReadJoypads 006D60 (US) from $A10003 — skipped only when $FF0516==8 | s34/s71/s160 |
+| P2 held pad (port B) | $FF0504 | word, same layout; SAME routine, port index 1, data reg $A10005 / ctrl $A1000B. **The guest already polls both ports every frame** — s34/s35's "0504 = pressed edge" is SUPERSEDED (s160) | s160 |
+| P1 / P2 previous-frame held | $FF0508 / $FF050A | words; latched by the edge routine 0058B6 (US) before the change masks are computed | s160 |
+| P1 / P2 change masks ("processed joy") | $FF050C / $FF050E | words = prev XOR held (EOR.W then AND.W: pulses on press AND release, not a pure rising edge). Title/menu read these, not the raw pads; menus OR both ports (`MOVE.W (FF0502),D0; OR.W (FF0504),D0`) so either pad navigates | s35/s160 |
 | title warm-up / gate flags | $FF05D4/05D6, $FF02BA, $FF0284 | words; dispatcher gates s57/s99 | s57/s99 |
 | player object ctx | $FF1A0E | logic chain head; type (+46) = 0014 player; full field table s126 | s78/s126 |
 | render table | $FF0AAA | stride 0xE; slot = ctx+0xC; player = FFFF sentinel (own uploader) | s75/s126 |
@@ -48,6 +51,8 @@ level config), s75 (HUD), s91 (flush chain).
 | Symbol | PC | Since |
 |---|---|---|
 | V-int vector handler (boot/title) | 004DF0 | s17; gameplay delivers a DIFFERENT entry — fixed-PC hooks miss mid-level (s148) |
+| ReadJoypads (BOTH ports) | 006D60 (US) / 006D96 (EU); pad protocol 006DE0 (US) / 006E16 (EU); called by the V-int handler 004DF0 every VBlank (US emitted C: boogerman_us_part02.c:1154) | s160 |
+| joy change-mask routine | 0058B6 (US): P1 0502+0508→050C, then P2 0504+050A→050E; clears all six at 006DB8 (US) | s160 |
 | main-loop V-int wait | 0007CE (block 000786) | s40; uniform trail here is normal, not a deadlock |
 | Start commit | 005AAC (US); EU commit tail 005158 @f2024 | s61/s122 |
 | mode dispatch | 00515A: 006EFE[mode*2] → 09CBC4[N*4] → decompress → FF0A50 (even modes 00..36) | s126 |
@@ -1971,3 +1976,82 @@ rows in the M2/M3 tables above.
   (flushsrc read 0024 instead of 1024); raw byte rows were the tell.
 - RUNS: s126n (13000f route + 10 snaps + 9-addr OBJ-TL), s126d1–d9 disasm.
   No engine change; gitlinks stay 9907e77f40/6f705f2.
+
+## s160: co-op RE — the joy block is TWO ports, and what a second character costs
+(2026-12-04, US unless marked). Research receipt for ROADMAP Next Work 3d/3e;
+SUPERSEDES the s34/s35 reading of `$FF0504` as P1's pressed edge (see the
+current-truth table). No engine change; no battery run.
+
+### Joy block = per-port, both ports polled every VBlank
+`ReadJoypads` US `$006D60` (EU `$006D96` — the whole routine is shifted by
+`$36` between regions; `native/generated/` is the EU copy, use
+`build/generated/boogerman_us/` for US PCs):
+
+```
+006D60: CMPI.W #0008,(FF0516).L   ; skip the whole read in V-int mode 8
+006D6A: MOVE.W #0000,D1           ; port index 0
+006D6E: BSR.W  006DE0             ; pad protocol -> D0
+006D8A: MOVE.W D0,(FF0502).L      ; P1 held
+006D90: MOVE.W #0001,D1           ; port index 1
+006D94: BSR.W  006DE0
+006DB0: MOVE.W D0,(FF0504).L      ; P2 held   <-- port B IS read
+006DB8: (mode-8 path) clears 0502/0504/0508/050A/050C/050E
+```
+
+Protocol `$006DE0`: `A0 = $A10003`, `D1 = 2*port`; TH select is written to the
+port CONTROL reg `(6,A0,D1)` = `$A10009`/`$A1000B`, data is read/written at
+`(0,A0,D1)` = `$A10003`/`$A10005`. `CMPI.W #0002,D1; BHI 006EF0` bounds it to
+three ports. Reads `$70` / `$3F` are the 6-button presence signatures. Matches
+the runtime exactly (`video/genesis_bus.c io_read`: `$A10002/3 → pad_read(b,0)`,
+`$A10004/5 → pad_read(b,1)`, ctrl `$A10008/9`, `$A1000A/B`).
+
+Change masks, US `$0058B6` (called after ReadJoypads):
+`0502→D0`, `0508→D1`, `D0→0508`, `EOR.W D0,D1`, `AND.W D1,D0`, `D1→050C`;
+then the same five steps for `0504/050A → 050E`. So `$FF050C`/`$FF050E` are
+**prev XOR held** (a pulse on press AND on release), one per port.
+
+Host side is already wired for P2 (`input_map.c` P2 bindings, `[input.p2]`
+persistence, `bus.pad[2]`, `GenesisSimInput.pad[6]` + `human_mask`,
+`PLAYER n` in `.input` scripts). Only `.logical_players = 1` (both profiles +
+the engine adapter) and `p2->device = INPUT_DEV_NONE` keep it dark; with
+`logical_players = 1`, `gamepad.c:open_pad_index` never assigns slot 1, so a
+second physical gamepad is not opened at all.
+
+### Constraints for a second character (M7d companion object)
+| Item | Fact | Address / count |
+|---|---|---|
+| free ROM for injected 68K | 32,710 B and 7,696 B of 0xFF runs (still to be proven unreferenced) | `$03003A-$037FFF`, `$01E1F0-$01FFFF` |
+| absolute P1-input reads | every one must stay P1's, or be re-pointed for the companion | 94 × `(FF0502).L`, 60 × `(FF050C).L` |
+| player-ctx immediates | hardcoded `#FF1A0E` (identity checks, chain setup) | 26 × `(FF1A0E).L` |
+| P2 reads that exist today | title/menu OR-in only | 6 × `(FF0504).L` |
+| object ctx | stride `$58`; chain head = player; `next = (0,A4)&7FFF`; terminus `CMPA #FF220E` | `$FF1A0E`, walker `0027FE`/`002844` |
+| allocator | free-list head `$FF02BC`, 207 slots; create → position → link | `003274` scan, create `011104` → `350A`/`3520` → `JMP 3450` |
+| hit targeting | WORD table of full ctx offsets + ADDRESS-IDENTITY player check | `$FF225A`, `CMPI #1A0E` @ `003766` |
+| rendering | the player uses its OWN sprite uploader (render slot = `$FFFF` sentinel) ⇒ a companion needs a real table slot or a second uploader | `$FF0AAA` stride `$E`, `00350A` `MULU #$E` |
+| camera | single, follows the player; left/right clamps | `$FF0698` (= `06A0`/`06AC`), `0017A0` / `00175E` |
+| resources | lives / throws / burps / score are GLOBAL; health is PER-OBJECT | `$FF022E`, `$FF023C`, `$FF023E`, `$FF0237-9`; cape counter `ctx+$30` = `$FF1A3E` |
+| player ctx pointer variable | a long holding `$FF1A0E`, read at 3 sites (a partial indirection already present) | `$FF0260`, readers `$000AFE`/`$000B0A`/`$005470` |
+
+### Injection seams (build-dependent)
+- **Engine / interpreter**: `g_rom[0x400000]` is writable host memory
+  (`glue.c:71`, copy at `glue.c:1747`, seam marked `main.c:3498`), the engine
+  spec has `expected_rom_crc32 = 0`, and `GameSpec.instruction_hook` +
+  `game_instruction_hook_site()` give audited per-PC hooks (return 1 = replace
+  the routine). Runtime ROM patching + hooks both work.
+- **Hybrid**: `instruction_hook` is interpreter-ONLY (`m68k_interp.c:318`);
+  emitted C bypasses it and `s_game_hook_sites[]` is empty. The hybrid
+  equivalents are the recompiler-baked `[[widescreen_site]]` transforms and
+  `[functions] extra` ⇒ a ROM-code mod needs a **patched-ROM profile**
+  re-run through GenesisRecomp (own CRC, injected entries in `extra`).
+- Rollback/netplay: a runtime `g_rom` patch is invisible to the session
+  identity (`main.c:3510` hashes the RAW dump), so any co-op mod must be
+  declared via `GameSpec.netplay_config_image`; the adapter currently has no
+  `rb_state_save/load`, which must exist before host-side co-op state can
+  survive a rollback or rewind.
+
+- Tooling: `captures-us/coopd1-disasm.txt` (`$006D50-$006E60`),
+  `coopd2-disasm.txt` (`$0058A0-$005920`), both via `tools/s70-disasm.ps1`.
+- PITFALL re-hit: PS 5.1 `[byte] -shl 8` wraps to 0 (HARNESS §10) — the first
+  caller/pointer scan silently decoded an all-zero opcode stream and reported
+  "no callers of 006D60". Cast `[int]` first.
+- RUNS: none (docs-only). No engine change.

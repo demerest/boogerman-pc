@@ -47,7 +47,7 @@ verifiable much sooner.
 
 ## Milestones
 
-State as of session 159 (2026-12-02). Per-session evidence lives in
+State as of session 160 (2026-12-04). Per-session evidence lives in
 SESSIONS.md (indexed); the ordered open plan lives in Next Work below.
 s149 restructure: session history split out of this file; harness rules
 consolidated in HARNESS.md; user reports tracked in FEEDBACK.md; regression
@@ -93,7 +93,9 @@ constants in ../tests/ANCHORS.md.
   START-confirmers, and the +300f injection delay let a START-at-title press
   commit level 1 first — now START confirms and the injection re-asserts the
   mode/commit bits until the load countdown begins; engine Win+Linux
-  battery-proven, off byte-identical). d/e local/online co-op research-heavy. F-001 WS end-of-map fix deferred until M7 complete
+  battery-proven, off byte-identical). d/e local/online co-op RESEARCHED s160
+  (user decisions: M7d = companion object, the shared-input variant rejected;
+  M7e = LAN/direct-IP only) — staged plans in Next Work 3d/3e. F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
   (Next Work item 8), not caused by level select.
 
@@ -164,7 +166,18 @@ retired; trimmed snapshot at public bases 9907e77f40/6f705f2 with all engine
 work applied, keep-set verified byte-identical to base+diffs before conversion;
 root LICENSE PolyForm NC + NOTICE.md attribution; fresh clone builds with no
 submodule steps; engine Win 40/40 + Linux 33/33, off byte-identical;
-playable/ refreshed).
+playable/ refreshed);
+s160 M7 d/e co-op RESEARCH RECEIPT (docs only, no code, no battery run — the
+guest already polls BOTH pads every VBlank: US 004DF0→006D60 writes 0502/0504
+held + 0508/050A prev + 050C/050E change masks, so the RAM_MAP joy block is
+corrected; host P2 plumbing is complete and only gated off (logical_players=1
+⇒ gamepad.c never opens a second pad, p2 device NONE, launcher CONTROLS
+P1-only); 32,710 B free ROM at 03003A for injected 68K; hybrid cannot use
+instruction_hook (interp-only) ⇒ ROM mods need a patched-ROM profile; netplay
+facade vendored but recomp-net (MIT) + the lobby backend are absent and the
+adapter has no rb_state_save/load. USER DECISIONS: M7d = companion object
+only, shared-input merge rejected; M7e = LAN/direct-IP only. Next Work 3d/3e
+restaged d0-d5 / e1-e4).
 
 1. CLOSED s138: M6 stage 1 widescreen presentation — [widescreen] config
    in both profiles + engine adapter (M3 ram_layout refresh), launcher
@@ -257,10 +270,89 @@ playable/ refreshed).
       Password loads skip the level card, so world names come from the ROM
       intro-card text table (~007495+); s158 labels rows "<world> <level>" in
       progression order (Boogerville..Pus Palace) + mode word.
-   d. Local co-op mod — second player object via guest-code injection
-      (object create 011104, pad-2 pipeline); research-heavy.
-   e. Online co-op mod — netplay/rollback over the runner's rollback
-      digests; after local co-op; research-heavy.
+   d. Local co-op mod — RESEARCHED s160, design chosen by the user:
+      **COMPANION OBJECT** (the cheap "OR P2's pad into P1" shared-character
+      variant was offered and REJECTED; making the player object itself
+      generic — 154 absolute P1-pad reads + 26 `#FF1A0E` immediates + camera
+      + shared resources — is rejected as ≈ a game rewrite). Key facts: the
+      guest ALREADY polls both ports every VBlank (US ReadJoypads 006D60,
+      called by the V-int handler 004DF0: `$FF0502`=P1 held, `$FF0504`=P2
+      held, `$FF0508/050A`=prev, `$FF050C/050E`=change masks — RAM_MAP
+      corrected s160), the host P2 plumbing is complete and only gated off
+      (`.logical_players = 1` ⇒ `gamepad.c` never opens a second pad;
+      `p2->device = INPUT_DEV_NONE`; launcher CONTROLS is P1-only), and there
+      are 32,710 B of free ROM at `$03003A` for injected 68K. Stages:
+      d0. DONE s160: research receipt + RAM_MAP joy-block correction (docs
+          only; no build/battery — nothing changed).
+      d1. P2 liveness, NO guest mod: `.logical_players = 2` + a `[coop]`
+          section in settings.ini, launcher CONTROLS gains a P2 page and the
+          main menu a CO-OP row (OFF / COMPANION), P2 device enabled with the
+          row. Proof: a new `.input` using `PLAYER 2` ops + OBJ-TL taps on
+          FF0504/FF050A/FF050E showing P2 edges landing in guest RAM; census
+          and the f13000 hash unchanged with co-op OFF **and** ON-with-no-P2-
+          input (pad reads are data-only until a button is pressed).
+      d2. COMPANION prototype (the RE stage): injected 68K in the `$03003C`
+          cave, one audited hook site per frame (engine `instruction_hook` +
+          runtime `g_rom` patch; the hybrid needs a patched-ROM profile with
+          `[functions] extra` entries because `instruction_hook` is
+          interpreter-only). Allocate a second ctx through the guest allocator
+          (free list `$FF02BC`, create `011104`), drive walk/jump/flick by
+          calling the A0/A4-relative guest physics (`0026D4`/`002752`,
+          collision `004336-00435E`), read `$FF0504`/`$FF050E`, render via an
+          `$FF0AAA` slot (stride `$E`) since the player's own uploader is
+          reserved (`$FFFF` sentinel). Proof: OBJ-TL on the companion ctx +
+          captures + a P2-only route that moves the companion while P1 idles;
+          OFF ⇒ byte-identical.
+      d3. Interaction: register the companion in the hit-target table
+          `$FF225A` and audit the 26 `$FF1A0E` address-identity checks
+          (`CMPI #1A0E` @ `003766`) so enemies can hit/be hit by it; damage /
+          death / respawn for the companion.
+      d4. Camera leash + resource policy: the single camera (`$FF0698`,
+          clamps `0017A0`/`00175E`) keeps following P1 and the companion is
+          leashed to the window (a shared/average camera is a separate, later
+          decision). Lives `$FF022E` / throws `$FF023C` / burps `$FF023E` /
+          score stay GLOBAL (shared party resources) — documented in PLAY.txt;
+          health is already per-object (`ctx+$30` = `$FF1A3E`).
+      d5. Ship: canonical battery additions (Win+Linux) + ANCHORS entries,
+          PLAY.txt, EU parity decision (EU PCs differ by ~`$36`; EU stays out
+          of scope until the US companion is proven), public v0.7.0
+          (engine-only, co-op default OFF), `make-playable.ps1` refresh.
+   e. Online co-op mod — RESEARCHED s160; scope decided by the user:
+      **LAN / direct-IP only** (no ICE/libjuice, no lobby or relay server we
+      would have to run). The netplay facade is ALREADY vendored and complete
+      (`runner/netplay/genesis_netplay*.c` + `genesis_host_lobby.c`: N-seat
+      1..6, rollback default or delay-sync, transports lan/hub/relay/ice,
+      published-input discipline, 4-byte pad blob with 2 game-defined sync
+      bytes, desync fork reporting, `netplay_config_image`/`adopt` mod seal),
+      and every `main.c` call site exists behind `#if GENESIS_HAS_RECOMP_NET`.
+      Missing: `external/recomp-net/` (excluded from the s159 snapshot; **MIT**
+      per THIRD-PARTY-LICENSES ⇒ re-vendoring is license-compatible) and
+      recomp-ui's `recomp_target_launcher_netplay()` lobby backend, without
+      which `cmake/GenesisRecompNetplay.cmake` FATAL_ERRORs. rbengine +
+      `rb_state.c` partitioned digests are already linked (local rewind).
+      Stages:
+      e1. Vendor `external/recomp-net` in-tree (same treatment as s159:
+          NOTICE.md + THIRD-PARTY-LICENSES + vendored README provenance),
+          make the lobby requirement OPTIONAL in `GenesisRecompNetplay.cmake`
+          (or bind a minimal clean-room host lobby for the already-vendored
+          `genesis_host_lobby.c`), build both targets with
+          `-DGENESISRECOMP_NETPLAY=ON` on Win + WSL.
+      e2. Determinism + loopback proof: two processes on one machine, LAN
+          transport, rollback ON — digest-partition equality ledger over N
+          ticks (`GENESIS_RB_PROBE`, `genesis_netplay_input_desync`), plus a
+          tick-cost measurement. RISK: rollback replays N ticks per frame and
+          the engine build is interpreter-only, so it may not hold 60 fps;
+          `GENESIS_NET_MODE=delay` (delay-sync) is the fallback.
+      e3. Co-op over net: implement `GameSpec.rb_state_save/load` (the adapter
+          has none today — host-side co-op state would not survive a rollback
+          or rewind), seal the mod set through `netplay_config_image` /
+          `netplay_config_adopt` and refuse mismatched peers (a runtime
+          `g_rom` patch is invisible to `main.c:3510`'s raw-dump identity
+          hash, so the seal is the only guard), keep saves/rewind/turbo/pause
+          disabled online (the framework already gates them).
+      e4. Ship LAN/direct-IP: launcher CO-OP → HOST / JOIN (IP:port) rows or
+          env-only `GENESIS_NET_*` for the first cut, battery coverage on both
+          platforms, PLAY.txt (port-forwarding reality documented), release.
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.
