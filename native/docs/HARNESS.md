@@ -121,6 +121,48 @@ When a session changes behavior legitimately: update ANCHORS.md (old → new +
 session ref) AND the battery constants, with the proof in the session entry.
 Never retune a check just to make a run green.
 
+### Running the battery: background + notification, NOT sleep-polling (standing workflow, s162)
+
+The batteries are long (Win ~15-25 min: several 13000-frame routes; Linux
+similar on the 9P mount) but their OUTPUT is small. The token cost of a
+battery session is the WAITING, not the harness. User standing preference
+(s162): minimize token overhead on long checks; wall-clock runtime is fine.
+
+Every session that runs the battery:
+1. Finish the code + the result-independent docs first (ROADMAP / ANCHORS /
+   PLAY / RAM_MAP). The SESSIONS entry needs the real results, so write it last.
+2. Launch each battery as a BACKGROUND shell (`is_background: true`) teed to a
+   log file — Win: `... regression-win.ps1 > native\captures-us\battery-win-sNNN.log 2>&1`;
+   Linux: `wsl bash -lc "... regression-linux.sh > /tmp/battery-linux-sNNN.log 2>&1"`.
+   Run Win and Linux SEQUENTIALLY (both use TCP 4400; §10).
+3. END THE TURN. Do NOT `Start-Sleep` + re-grep in a loop. The background-task
+   completion notification wakes the session with the output tail — that is
+   the built-in, free, off-context way to absorb the wait.
+4. On wake, grep the log for `CHECK|TOTAL|ALL PASS|FAILED` + the hash (don't
+   read the whole log), verify the anchors, THEN write the SESSIONS entry from
+   the real results, refresh playable, commit, push.
+
+Judge results correctly: the Win battery exits 1 on the 4 PRE-EXISTING hybrid
+codegen-drift FAILs (Next Work 8: US census 1193038/61808, EU pc=000079). That
+is the known baseline, NOT a regression — confirm the engine/launcher checks
+and the f13000 hash are green and the only FAILs are those 4. Never retune an
+anchor to make a run green.
+
+Why not delegate the battery to a cheaper subagent: possible but marginal
+here. (a) Privacy override — battery logs are ROM-derived (guest PCs/RAM/
+hashes), so the free CoArena tier is blocked; only a PAID subagent qualifies
+(root QWEN.md). (b) The verdict needs project judgment (telling the
+pre-existing drift above from a real regression; never retune anchors).
+(c) Integrity — keep the actual CHECK lines + hash in the main transcript, not
+a trusted summary. Background + notification already absorbs the wait
+off-context for free, so a subagent adds cost/risk for little gain. A short
+bounded probe (seconds) may run foreground; it is the multi-minute battery
+wait that must be backgrounded.
+
+Pitfall: PS 5.1 `Start-Sleep` polling and complex inline `-Command` strings
+with pipes / backslash-escaped quotes break under cmd.exe (§10) — another
+reason to prefer background + notification and read log files directly.
+
 ## 4. Input scripts (`--input-script FILE`)
 
 Parser: `segagenesisrecomp/runner/input_script.c` (format spec in its header).

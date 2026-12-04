@@ -167,6 +167,7 @@ RETRACTED/SUPERSEDED markers.
 - s159 (2026-12-02): framework VENDORED in-tree — submodules + carrier diffs retired; trimmed snapshot at public bases, PolyForm NC LICENSE + NOTICE.md attribution; keep-set verified == base+diffs before conversion; Win 40/40 + Linux 33/33, off byte-identical both platforms.
 - s160 (2026-12-04): M7 d/e co-op RESEARCH RECEIPT (docs only, no code) — the guest already polls BOTH pads every VBlank (US 004DF0→006D60: 0502=P1/0504=P2 held, 0508/050A prev, 050C/050E change masks; RAM_MAP joy block corrected), host P2 plumbing is complete but gated off (logical_players=1 ⇒ no second gamepad; p2->device=NONE; launcher CONTROLS P1-only), 32,710 B free ROM at 03003A, hybrid cannot use instruction_hook (interp-only) ⇒ ROM mods need a patched-ROM profile; netplay facade vendored, recomp-net (MIT) + lobby backend absent, adapter has no rb_state_save/load. User decision: M7d = COMPANION OBJECT only (shared-input merge rejected), M7e = LAN/direct-IP only. Next Work 3d/3e restaged.
 - s161 (2026-12-04): M7d d1 P2 liveness (host-side, NO guest mod) — engine logical_players=2 + [coop] mode gate (OFF forces P2 device NONE, COMPANION enables it); launcher CO-OP row (menu idx7, QUIT→8) + CONTROLS P1/P2 page; coop-p2.input proves P2 edges land in FF0504/050A/050E (rising-edge change mask, s160 "XOR press+release" note SUPERSEDED); co-op OFF and ON-with-no-P2-input census+f13000 hash unchanged Win+Linux; hybrid profiles untouched (logical_players=1).
+- s162 (2026-12-04): standing harness workflow (DOCS ONLY, no code/build/battery) — run the regression battery as a background shell + END THE TURN (notification-driven), never sleep-poll; HARNESS §3 + QWEN.md quick-ref pointer. Token cost is the polling, not the harness; cheaper-subagent delegation judged marginal (privacy override ⇒ paid only, drift verdict needs judgment, keep CHECK lines/hash in main transcript).
 
 ## Log
 
@@ -4942,4 +4943,42 @@ RETRACTED/SUPERSEDED markers.
     a patched-ROM profile). Still open: hybrid drift bisect (Next Work 8),
     raster-phase hardening (Next Work 9), F-001 after M7, user re-tests (v0.6.0
     labels, F-007).
+
+- **Session 162 (2026-12-04): standing harness workflow — background +
+  notification, NOT sleep-polling. DOCS ONLY (no code, no build, no battery
+  run, no make-playable — nothing code changed).**
+  * SCOPE: user observed the regression harness "eats a lot of tokens during
+    each session" (the long runtime itself "not a problem") and asked whether
+    to outsource it to a cheaper-model subagent; then approved making the
+    notification-driven background workflow standing + noting it in HARNESS.md
+    so it survives continuation.
+  * DIAGNOSIS (from s161): the battery output never streamed into context —
+    both batteries ran as background shells teed to log files. The token cost
+    was the main-context POLLING loop (~10 `Start-Sleep` + ~12 progress
+    greps/reads with reasoning between), not the harness. The fix is workflow,
+    not model cost.
+  * CHANGE: HARNESS.md §3 gains "Running the battery: background +
+    notification, NOT sleep-polling (standing workflow, s162)" — finish code +
+    result-independent docs, launch each battery background teed to a log (Win
+    then Linux sequentially, TCP 4400), END THE TURN, let the completion
+    notification wake the session, then grep the log for CHECK/TOTAL/hash,
+    write SESSIONS from the real results, refresh playable, commit, push. It
+    also records that the 4 pre-existing hybrid drift FAILs are the expected
+    Win exit-1 baseline (never retune). QWEN.md "Build & test quick reference"
+    gains a one-line pointer to the HARNESS workflow. ROADMAP currency line
+    bumped to s162 (no plan change).
+  * DECISION — cheaper-subagent delegation judged MARGINAL for this project:
+    (a) privacy override — battery logs are ROM-derived (guest PCs/RAM/hashes)
+    ⇒ the free CoArena tier is blocked, only a PAID subagent qualifies;
+    (b) the verdict needs project judgment (pre-existing drift vs a real
+    regression; never retune anchors); (c) integrity — keep the actual CHECK
+    lines + f13000 hash in the main transcript, not a trusted summary.
+    Background + notification already absorbs the wait off-context for free, so
+    a subagent adds cost/risk for little gain. User token-cost preference
+    recorded (runtime fine, polling burns tokens).
+  * RUNS: none (docs-only). No build, no battery, no anchor touched, no
+    make-playable.
+  * => Next: unchanged — M7d d2 companion prototype; hybrid drift bisect
+    (Next Work 8), raster-phase hardening (Next Work 9), F-001 after M7, user
+    re-tests (v0.6.0 labels, F-007).
 

@@ -74,6 +74,11 @@ cd native && ./build-linux.sh
 bash native/tools/regression-linux.sh
 ```
 
+Run the regression battery as a BACKGROUND shell and END THE TURN
+(notification-driven), never sleep-poll — it is long but its output is small,
+and polling burns tokens. Win then Linux, sequentially. Standing workflow +
+the cheaper-subagent trade-off: HARNESS.md §3 "Running the battery" (s162).
+
 Play entry points: `native/BoogermanRecomp-US.bat` (hybrid),
 `BoogermanReplay-US.bat` (proven route auto-play), `BoogermanTrace-US.bat`
 (input recording + RAM taps). Engine build: `build/Release/BoogermanEngine.exe`
