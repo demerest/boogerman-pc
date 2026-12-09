@@ -1,0 +1,65 @@
+# s164 M7d d3 positive proof: companion takes thorn damage.
+# PHASE 1 = coop-companion-stable.input VERBATIM (known-good entry timing).
+# PHASE 2 (after spawn marker health=5 at FF1B9E): harness NUDGES companion
+# worldX (FF1B84) into the thorn band 0x0300 (first hazard, world ~02AF-
+# 0350). s164 MEASURED (v3/v4/v5): the guest DESTROYS the companion on
+# CONTACT - the $0032D8/$0032F6 zero-fill (destroy utility; US interp-only,
+# no codegen label) lands 2-3 frames after thorn contact (v4: nudge f6864,
+# wipe f6866) or P1 contact (v3), zeroing ctx+4 (resume) -> dispatcher
+# tail-JMP PC=0 -> HALT. NOT time-based: control (stable input, capture
+# 7600) and the safe-nudge discriminator (s164-d3-hit-v5.input, FF1B84=
+# 0060 on-screen, capture 7600) are both CLEAN. No cape-counter decrement
+# (0<v<5 @ FF1B9E) precedes the zero-fill - the $003744 damage pipeline
+# never runs; contact = instant destroy. Positive damage proof needs a
+# non-fatal source (approach open; SESSIONS s164).
+# Tap: GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1B9E,1B84.
+# Proof = FF1B9E writes with v < 5 after the nudges. Negative = pre-nudge
+# window has no FF1B9E decrements.
+# --- PHASE 1: stable prefix (verbatim) ---
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+PLAYER 2
+HOLD RIGHT
+WAIT 150
+RELEASE
+WAIT 60
+HOLD LEFT
+WAIT 150
+RELEASE
+WAIT 60
+PRESS B 12
+WAIT 150
+# --- PHASE 2: spawn gate, then thorn nudges (no walking) ---
+WAIT_RAM16 0xFF1B9E 0x0005
+WAIT 60
+# Nudge companion into 0x0300 (mid-thorns), 10x, 30-frame dwell each.
+WRITE_RAM16 0xFF1B84 0x0300
+WAIT 30
+WRITE_RAM16 0xFF1B84 0x0300
+WAIT 30
+WRITE_RAM16 0xFF1B84 0x0300
+WAIT 30
+WRITE_RAM16 0xFF1B84 0x0300
+WAIT 30
+WRITE_RAM16 0xFF1B84 0x0300
+WAIT 30
+WRITE_RAM16 0xFF1B84 0x0300
+WAIT 30
+WRITE_RAM16 0xFF1B84 0x0300
+WAIT 30
+WRITE_RAM16 0xFF1B84 0x0300
+WAIT 30
+WRITE_RAM16 0xFF1B84 0x0300
+WAIT 30
+WRITE_RAM16 0xFF1B84 0x0300
+WAIT 30
+# Hold the zone; the hit handler pulses (0266 invuln cadence).
+WAIT 400
+# No EXIT op: run to --capture-to so the run ends cleanly.

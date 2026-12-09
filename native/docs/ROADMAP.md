@@ -322,7 +322,13 @@ restaged d0-d5 / e1-e4).
       d3. Interaction: register the companion in the hit-target table
           `$FF225A` and audit the 26 `$FF1A0E` address-identity checks
           (`CMPI #1A0E` @ `003766`) so enemies can hit/be hit by it; damage /
-          death / respawn for the companion.
+          death / respawn for the companion. IN PROGRESS s164: d3a field inits
+          (hit-category ctx+$2C=1, health ctx+$30=5) landed, uncommitted;
+          positive damage proof BLOCKED — measured: contact = instant destroy
+          (`$0032D8`/`$0032F6` zero-fill, contact-triggered NOT time-based;
+          control + safe-nudge at capture 7600 CLEAN), the `$003744` damage
+          pipeline never fires first. Next: non-fatal damage path / ctx-field
+          RE (SESSIONS s164).
       d4. Camera leash + resource policy: the single camera (`$FF0698`,
           clamps `0017A0`/`00175E`) keeps following P1 and the companion is
           leashed to the window (a shared/average camera is a separate, later

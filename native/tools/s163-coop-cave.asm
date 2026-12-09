@@ -13,8 +13,12 @@
 ; player's data-driven type (FF0A5C), then re-pointed at the yield stub so the
 ; guest dispatcher $0031B2 runs it and the integration pass $002752 moves it.
 ; Priority 2 => integrated by $002752 but skipped by the row-mirror $0027FE.
-; Collision type stays FFFF (create default) => inert to hit code (d2 prototype;
-; interaction is d3). Player hit entry FF225A[0x50] is restored after create.
+; s164 d3 RE correction: the gate $3A2E ANDs victim.$2C against the attack mask
+; and create leaves +0x2C (hit category) / +0x30 (health) UNSET — +0x2C is the
+; real hittability switch, NOT the +0x2E "collision type" FFFF the d2 comment
+; blamed (the gate/hit path never reads +0x2E). Spawn sets +0x2C=bit0 (the only
+; known gate caller passes mask 1) and +0x30=5. Player hit entry FF225A[0x50]
+; is restored after create.
 
 entry:                          ; $03003C — called from patched $000776
     MOVE.W  $FF0244.L,D0        ; mode word
@@ -64,6 +68,12 @@ scan_next:
     MOVE.L  #yield,(4,A4)       ; resume = our yield stub
     MOVE.W  #$0050,(20,A4)      ; ctx+0x14 dispatch idx -> A6 = player (ignored)
     MOVE.W  #$1A0E,$FF22AA.L    ; restore player hit entry FF225A[0x50]
+    MOVE.W  #$0001,(44,A4)      ; s164 d3: ctx+0x2C hit-category bit0 — gate $3A2E
+                                ; (victim.$2C & mask) must be nonzero or the scan
+                                ; skips the companion; create leaves it unset.
+    MOVE.W  #$0005,(48,A4)      ; s164 d3: ctx+0x30 health=5 — hit handler $3744
+                                ; does SUB.W D0,$30(A0) clamp 0; observable via
+                                ; RAM tap FF1B9E (death/respawn reaction = d3b).
 spawn_done:
     RTS
 

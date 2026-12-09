@@ -5056,4 +5056,61 @@ RETRACTED/SUPERSEDED markers.
     re-spawn), d5 (ship: PLAY.txt, EU parity decision, public v0.7.0). Still
     open: hybrid drift bisect (Next Work 8), raster-phase hardening (Next Work
     9), F-001 after M7, user re-tests (v0.6.0 labels, F-007).
+- **Session 164 (2026-12-09, IN PROGRESS — checkpoint): M7d d3 companion
+  interaction. d3a field inits landed; positive damage proof BLOCKED by a
+  measured contact-destroy behavior. RE question open: what routes companion
+  contact through the damage pipeline vs. the destroy utility.**
+  * d3a (carried from the prior s164 work segment, uncommitted): cave spawn
+    section now writes ctx+`$2C`=1 (hit-category bit0 — gate `$003A2E` ANDs
+    victim.`$2C` against the attack mask) and ctx+`$30`=5 (intended health;
+    hit handler `$003744` does SUB.W D0,`$30(A0)`). Verified behaviorally:
+    probe `s164-d3-hit.input` gate `WAIT_RAM16 FF1B9E 0x0005` passes =>
+    health init lands. NOTE: health=5 is OUT of the documented cape-counter
+    range (2=red/1=yellow/3=flicker/0=death, RAM_MAP s75/s150) — moot until a
+    non-fatal damage source exists, but flagged for the d3 RE pass.
+  * MEASURED (OBJ-TL taps `1B9E,1B84`; logs `.qwen/tmp/s164-d3-hit*.log`,
+    `captures-us/s164ctl2*`, `captures-us/s164v5*`):
+    - CONTROL: `coop-companion-stable.input` verbatim, `--capture-to 7600` =>
+      CLEAN (RUN_DONE). The battery's 6900-frame window simply ended before
+      the probe trigger points; the wipe is NOT time-based.
+    - DISCRIMINATOR v5 (`tools/s164-d3-hit-v5.input`): stable prefix + single
+      safe nudge `FF1B84`=`$0060` (on-screen, no hazards) + capture 7600 =>
+      CLEAN (RUN_DONE frames=7601). Harness worldX writes per se are safe.
+    - v4 (thorn nudge `FF1B84`=`$0300`, mid-thorn band): zero-fill at f6866,
+      2 frames after the nudge at f6864 => HALT PC=$000000.
+    - v3 (prior segment, P1 walks into companion): zero-fill ~3 frames after
+      spawn => HALT.
+    - NO `FF1B9E` write with `0<v<5` ever precedes the zero-fill in any probe:
+      the `$003744` damage pipeline NEVER runs for the companion. Contact =
+      instant destroy; ctx+`$4` (resume)=0 => dispatcher `$0031B2` tail-JMP
+      PC=0 => HALT.
+  * RE FINDING: `$0032D8` = destroy/zero-fill utility (reads base pointer from
+    ctx+`$4E`, zero-fills a range; the `$0032F6` loop is its body). US =
+    interp-only (no codegen label in US generated C; EU part08.c has it).
+    Called from `$014CB6` (near level-transition code, `$014CA4` writes
+    mode=1). The s163 "field-entry arena wipe" trigger phrasing is SUPERSEDED
+    (RAM_MAP corrected): the wipe is CONTACT-triggered; the 120-frame
+    stability gate itself remains valid (commit-time churn was real).
+  * OPEN (d3 next): the companion lacks whatever the player/enemies have to
+    route contact through `$003744` (damage + invuln) instead of `$0032D8`
+    (destroy). Candidates: collision type ctx+`$2E` (currently unset by
+    create; `FFFF` = inert per RAM_MAP), invuln/damage flags, or the hazard
+    classification itself. Approaches: (a) find a non-fatal hit source that
+    goes gate `$003A2E` => `$003744`; (b) complete the companion ctx fields so
+    the destroy path takes a normal branch (more RE); (c) re-stage d3: prove
+    hit-target registration (gate scan finds the companion) separately from
+    durability (d3b).
+  * TOOLING: `tools/s164-d3-hit.input` (v4 thorn-nudge probe, header corrected
+    this session), `tools/s164-d3-hit-v5.input` (safe-nudge discriminator).
+  * BATTERY (d3a cave-word change): Win TOTAL 55 / 51 PASS / 4 FAIL — the 4
+    are the pre-existing hybrid drift checks (Next Work 8), unchanged; all
+    d2/d3 companion checks PASS. Linux (fresh build-linux) 41/41 ALL PASS.
+    OFF f13000 hash
+    85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C EXACT
+    (Win). Logs: `captures-us/battery-win-s164.log` + WSL
+    `/tmp/battery-linux-s164.log`.
+  * => Next: d3 RE pass — decide approach (a)/(b)/(c) above after reading the
+    `$003744` handler + hazard-contact classification; then d3b (death/
+    respawn), d4 (camera + transitions), d5 (ship). d3a commit rides with the
+    first verified d3 increment.
 

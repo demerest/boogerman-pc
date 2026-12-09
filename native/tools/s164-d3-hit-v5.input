@@ -1,0 +1,35 @@
+# s164 d3 discriminating probe v5: SAFE nudge test.
+# v4 fact: nudge into thorn band (0x0300) -> guest DESTROYS companion 2 frames
+# later ($0032D8 destroy/tile-clear zeroes ctx -> dispatcher HALT). Control
+# (no phase-2 ops, capture 7600) is CLEAN -> wipe is action-triggered, not time.
+# This probe: single nudge to 0x0060 (40px right of spawn 0x38, ON-screen,
+# no hazards, no P1 contact). If CLEAN -> trigger is the thorn/location;
+# if WIPE -> any harness worldX write triggers destruction.
+# --- PHASE 1: stable prefix (verbatim) ---
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+PLAYER 2
+HOLD RIGHT
+WAIT 150
+RELEASE
+WAIT 60
+HOLD LEFT
+WAIT 150
+RELEASE
+WAIT 60
+PRESS B 12
+WAIT 150
+# --- PHASE 2: spawn gate, then ONE safe nudge ---
+WAIT_RAM16 0xFF1B9E 0x0005
+WAIT 60
+WRITE_RAM16 0xFF1B84 0x0060
+# Hold and watch: does the companion survive at 0x0060?
+WAIT 600
+# No EXIT op: run to --capture-to so the run ends cleanly.

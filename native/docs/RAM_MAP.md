@@ -2118,6 +2118,19 @@ cost" table and several s126 rows were WRONG; corrected here.
   overwrite/re-init its ctx → re-create loop → arena exhaustion → PC=0 crash.
   Install/spawn only after ~120 consecutive gameplay frames (settled arena).
   Level-TRANSITION robustness (wipe → re-spawn) is d3/d4, not d2.
+- **s164 CORRECTION — `$0032F6` is not a time-based "field-entry arena wipe":**
+  it is a contact-triggered destroy/zero-fill utility. `$0032D8` reads a
+  base pointer from ctx+`$4E` and zero-fills a range (the `$0032F6` loop; US =
+  interp-only, no codegen label). Measured discriminators: stable input +
+  capture-to 7600 = CLEAN (no wipe); single safe nudge (`FF1B84`=`$0060`,
+  on-screen, no hazards) + capture-to 7600 = CLEAN; nudge into the thorn band
+  (`$0300`) = zero-fill 2 frames later; P1 walking into the companion =
+  zero-fill ~3 frames after spawn. NO cape-counter decrement (`0<v<5` @
+  `FF1B9E`) ever precedes it — the standard damage pipeline (`$003744`
+  SUB.W) never runs; contact = instant destroy, then ctx+`$4` (resume)=0 →
+  dispatcher `$0031B2` tail-JMPs to PC=0 → HALT. The s163 "field-entry arena
+  wipe" trigger phrasing is SUPERSEDED; the 120-frame stability gate itself is
+  still valid (commit-time churn was real in the s163 probes).
 - **cave trampoline pitfall:** the `$000776` patch is a JSR, so the cave entry
   must end with RTS (pop the return), NOT JMP — a JMP leaks 4 stack bytes/frame.
 - Tooling: `tools/s163-asm68k.py` (minimal self-tested 68K assembler; no m68k
