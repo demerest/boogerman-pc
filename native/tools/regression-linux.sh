@@ -181,6 +181,24 @@ fi
 grep -q 'RUN_DONE frames=' "$CAP/s163lcp.log"; check engine-coop-companion-done $?
 rm -f "$INI"
 
+# --- s166 M7d d3b: co-op companion host-side damage reaction (Option A) ----
+# Guest hit system is P1-addressed end to end (gate $3A2E hardcodes FF1A0E;
+# hit routines take the victim from FF225A[type*4]) => the host replicates the
+# contact test (boogerman_coop.c). Probe: stable prefix (no walk), spawn gate,
+# worldX sweep, health poke to 1 forcing KO -> respawn. Gated: positive damage,
+# KO/respawn, no halt, done.
+echo '== s166 d3b: co-op companion damage reaction (host-side, Option A) =='
+printf '[coop]\nmode = 1\n' > "$INI"
+GENESIS_RUN_DONE=1 \
+  "$E" "$U" --input-script "$R/native/tools/s166-d3b-damage.input" --capture-out "$CAP/s166dmg" --capture-to 7200 --capture-every 7200 > "$CAP/s166dmg.log" 2>&1
+grep -E 'RUN_DONE' "$CAP/s166dmg.log"
+grep -q '\[COOP\] companion hit' "$CAP/s166dmg.log"; check engine-coop-damage-hit $?
+grep -q 'KO -> respawn' "$CAP/s166dmg.log"; check engine-coop-damage-ko-respawn $?
+if grep -q 'HALT st=' "$CAP/s166dmg.log"; then nh=1; else nh=0; fi
+check engine-coop-damage-nohalt $nh
+grep -q 'RUN_DONE frames=' "$CAP/s166dmg.log"; check engine-coop-damage-done $?
+rm -f "$INI"
+
 echo '== co-op ON + P2-only route: P2 edges land in the guest joy block =='
 printf '[coop]\nmode = 1\n' > "$INI"
 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E \

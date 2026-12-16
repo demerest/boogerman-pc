@@ -40,8 +40,9 @@ level config), s75 (HUD), s91 (flush chain).
 | P1 / P2 change masks ("processed joy") | $FF050C / $FF050E | words = prev XOR held (EOR.W then AND.W: pulses on press AND release, not a pure rising edge). Title/menu read these, not the raw pads; menus OR both ports (`MOVE.W (FF0502),D0; OR.W (FF0504),D0`) so either pad navigates | s35/s160 |
 | title warm-up / gate flags | $FF05D4/05D6, $FF02BA, $FF0284 | words; dispatcher gates s57/s99 | s57/s99 |
 | player object ctx | $FF1A0E | logic chain head; type (+46) = 0014 player; full field table s126 | s78/s126 |
-| render table | $FF0AAA | stride 0xE; slot = ctx+0xC; player = FFFF sentinel (own uploader) | s75/s126 |
+| level SPAWN table | $FF0AAA | stride 0xE; slot = ctx+0xC; writing a slot spawns an object — NOT a render table (s163 correction; the sprite truth is the SAT mirror $FF146E); player = FFFF sentinel (own uploader) | s75/s126/s163 |
 | hit-target table | $FF225A | WORD table of full ctx offsets | s126 |
+| object collision box | ctx+$20..$26 | 4 words = ABSOLUTE X0/X1/Y0/Y1 bounds (player wx±~$C, wy−$18/+$18, feet ~$100 ground; enemy 004E wx±$10, wy±$8); integration $2752 updates them with world X/Y (s163 RE); guest gate $3A2E overlaps them | s166 |
 | 68K stack | $FF0100–01FF | init SP $FF0200 — NOT an object table (s78 correction) | s78 |
 | loader DMA/command list | $FF146E–1506 | 20 words of 0180; $FF1506 = V-int routine index (160 title / 180 level) | s91 |
 | level config block | $FF0A50 | decompressed per-mode config: +08/+0A spawn X/Y, +12 ($0A62) next-mode, +15 ($0A65) header flags (bit0 VRAM init / bit1 02BA init), +44/+46 exit-return spawn, +48 ($0A98) flush next-mode | s99/s126 |

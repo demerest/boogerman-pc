@@ -401,6 +401,25 @@ Check 'engine-coop-companion-done' ([bool](Select-String -Path "$cap\s163cp.log"
 Remove-Item $ini -ErrorAction SilentlyContinue
 ClearGenesisEnv
 
+# --- s166 M7d d3b: co-op companion host-side damage reaction (Option A) ----
+# The guest hit system is P1-addressed end to end (gate $3A2E hardcodes
+# FF1A0E; hit routines take the victim from FF225A[type*4]) => the host
+# replicates the contact test (boogerman_coop.c). s166-d3b-damage.input:
+# stable prefix (no walk), spawn gate, worldX sweep across the threat band,
+# then a health poke to 1 forcing the KO -> respawn path. Gated evidence:
+# positive damage (0 < hp < 5 in the hit log), KO/respawn, no halt, done.
+echo '== s166 d3b: co-op companion damage reaction (host-side, Option A) =='
+Set-Content -Path $ini -Value "[coop]`nmode = 1`n" -Encoding ASCII
+$env:GENESIS_RUN_DONE = '1'
+& $E $U --input-script "$nat\tools\s166-d3b-damage.input" --capture-out "$cap\s166dmg" --capture-to 7200 --capture-every 7200 > "$cap\s166dmg.log" 2>&1
+Show "$cap\s166dmg.log" '\[COOP\]' 6
+Check 'engine-coop-damage-hit' ([bool](Select-String -Path "$cap\s166dmg.log" -Pattern '\[COOP\] companion hit'))
+Check 'engine-coop-damage-ko-respawn' ([bool](Select-String -Path "$cap\s166dmg.log" -Pattern 'KO -> respawn'))
+Check 'engine-coop-damage-nohalt' (-not [bool](Select-String -Path "$cap\s166dmg.log" -Pattern 'HALT st='))
+Check 'engine-coop-damage-done' ([bool](Select-String -Path "$cap\s166dmg.log" -Pattern 'RUN_DONE frames='))
+Remove-Item $ini -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
 echo '== engine co-op ON + P2-only route: P2 edges land in the guest joy block =='
 # taps FF0504 (held) / FF050A (prev) / FF050E (rising-edge change). coop-p2.input
 # presses RIGHT@400, B@2200, C@2400, DOWN@2600, UP@2800 on P2 only.

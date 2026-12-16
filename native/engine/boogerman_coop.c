@@ -18,6 +18,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+extern uint64_t g_frame_count;   /* runner frame counter (OBJ-TL 'f=') */
+
 #define COOP_CAVE_ORG   0x03003Cu
 #define COOP_PATCH_PC   0x000776u
 #define COOP_YIELD_PC   0x0300FAu   /* s165: cave grew 6 bytes (cull-pin init) */
@@ -53,6 +55,10 @@ static const uint16_t s_cave_words[] = {
 };
 
 static int s_installed;
+
+/* s166 d3b: damage-reaction state, shared between the frame hook (owner:
+ * decrement/KO/respawn) and the render hook (flicker/blackout reader). */
+static int s_invuln, s_ko;
 
 void boogerman_coop_install(void) {
     if (s_installed) return;
@@ -141,6 +147,32 @@ void boogerman_coop_destroy_trace(uint32_t pc) {
     }
 }
 
+/* s166 d3b: one chain dump (diagnostic; GENESIS_COOP_DUMP only). */
+static void coop_dump_chain(uint32_t fc) {
+    fprintf(stderr, "[COOP-DUMP] === chain dump (fc=%u) ===\n", fc);
+    for (uint32_t a = 0x00FF1A0Eu; a < 0x00FF220Eu;) {
+        uint16_t link = glue_peek16(a);
+        fprintf(stderr,
+                "[COOP-DUMP] blk=%06X link=%04X pri=%04X resume=%06X "
+                "type=%04X cat=%04X wx=%04X wy=%04X slot=%04X "
+                "box=%04X/%04X/%04X/%04X hp=%04X\n",
+                a, link, glue_peek16(a + 2), glue_peek32(a + 4),
+                glue_peek16(a + 0x2E), glue_peek16(a + 0x2C),
+                glue_peek16(a + 0x16), glue_peek16(a + 0x18),
+                glue_peek16(a + 0x12),
+                glue_peek16(a + 0x20), glue_peek16(a + 0x22),
+                glue_peek16(a + 0x24), glue_peek16(a + 0x26),
+                glue_peek16(a + 0x30));
+        uint16_t step = link & 0x7FFF;
+        if (!step) break;
+        a += step;
+    }
+    for (uint32_t t = 0; t <= 0x60; t += 4) {
+        uint16_t v = glue_peek16(0x00FF225Au + t);
+        if (v) fprintf(stderr, "[COOP-DUMP] tbl[%02X]=%04X\n", t, v);
+    }
+}
+
 void boogerman_coop_frame(void) {
     uint16_t mode = glue_peek16(0x00FF0244) & 0x00FF;
     int gameplay = (mode == 0x10 || mode == 0x24);
@@ -191,24 +223,121 @@ void boogerman_coop_frame(void) {
             b += st;
         }
     }
-    if (!ctx) return;   /* not spawned yet (cave spawn runs after this hook) */
+    /* s166: one-shot loss report — if the companion was found before and is
+     * not found now, dump the chain so the state at the loss is visible
+     * (silent ctx loss would freeze impulse injection with no trace). */
+    static int s_ever_found, s_lost_reported;
+    if (!ctx) {
+        if (s_ever_found && !s_lost_reported) {
+            s_lost_reported = 1;
+            fprintf(stderr, "[COOP] ctx LOST at fc=%u — chain dump:\n", s_fc);
+            coop_dump_chain(s_fc);
+        }
+        return;
+    }
+    s_ever_found = 1;
 
     static int s_logged;
     if (!s_logged) {
         s_logged = 1;
-        fprintf(stderr, "[COOP] companion ctx=$%06X (world X/Y tap +$16/+$18)\n", ctx);
-        /* s165 d3: one-shot field diff — real player ctx vs companion ctx.
-         * The guest object lifecycle (sweep revive $30B8->$30D2 def-resume
-         * loader, destroy tail $A486 jsr $32D8/jmp $3450) reads ctx fields a
-         * bare create never inits ($E def idx, $3E/$4E claim ptrs, ...).
-         * Dump both so the cave spawn can init the deltas. */
-        if (getenv("GENESIS_COOP_DUMP")) {
-            for (uint32_t base = 0; base <= 0x5E; base += 2) {
-                fprintf(stderr,
-                        "[COOP-DUMP] +%02X player=%04X comp=%04X\n", base,
-                        glue_peek16(0x00FF1A0Eu + base),
-                        glue_peek16(ctx + base));
+        fprintf(stderr, "[COOP] companion ctx=$%06X (world X/Y tap +$16/+$18) f=%llu\n",
+                ctx, (unsigned long long)g_frame_count);
+    }
+    /* s166 d3b: diagnostics under GENESIS_COOP_DUMP (inert by default) —
+     * heartbeat every 500 frames (hook liveness + ctx state) and a repeating
+     * chain dump 4x/1500 frames for the host-side threat classifier (Option
+     * A). RE: the guest hit system is P1-addressed end to end — gate $3A2E
+     * hardcodes $FF1A0E (box +$20..$26 overlap + category AND with the
+     * attack mask), hit routines $36BA/$36F4/$3744 take the victim from the
+     * per-type slot table FF225A[type*4] (create $2D14 writes it; the cave
+     * restored P1's slot, and the companion's own slot exists — tbl[08] per
+     * the s166 dump — but no attacker aims at it). The companion can never
+     * appear in a guest hit event, so the host must find threats itself;
+     * the dataset separates enemies from pickups via +$2E type / +$2C
+     * category / world X/Y (movers vs statics). */
+    static int s_dump_n;
+    static uint32_t s_dump_next, s_beat_next;
+    if (getenv("GENESIS_COOP_DUMP")) {
+        if (s_fc >= s_beat_next) {
+            s_beat_next = s_fc + 500;
+            fprintf(stderr, "[COOP-BEAT] fc=%u ctx=%06X\n", s_fc, ctx);
+        }
+        if (s_dump_n < 4 && s_fc >= s_dump_next) {
+            s_dump_next = s_fc + 1500;
+            s_dump_n++;
+            coop_dump_chain(s_fc);
+        }
+    }
+
+    /* s166 d3b: host-side damage reaction (Option A, user-approved). RE: the
+     * guest hit system is P1-addressed end to end — gate $3A2E hardcodes
+     * $FF1A0E, and hit routines $36BA/$36F4/$3744 take the victim from the
+     * per-type slot table FF225A[type*4]; the cave restored P1's slot and no
+     * attacker aims at the companion's, so the host replicates the contact
+     * test itself: threat = a LIVE chain block (link bit15 clear) that is
+     * neither the player nor the companion and carries the guest's own
+     * aliveness/hittability signals (category != 0 — the mask $3A2E ANDs
+     * against the attack mask; health > 0). Geometry is center-to-center
+     * Chebyshev <= 28px, NOT box overlap: the cave stub never maintains
+     * +$20..$26 (stale at spawn), and the d2 floor clamp floats the companion
+     * ~8px above the enemies' ground (spawn-point dump: companion feet $F8
+     * vs ground $100, centers 25px apart — 28 covers it). On hit: health -= 1
+     * (ctx+$30, tap FF1B9E), invulnerability 64 frames — the guest's own
+     * hurt-invuln length ($FF0248 = $40 at $00A06A/$00A07E) — with a render
+     * flicker. At 0 health: KO (no draw) for 90 frames, then respawn beside
+     * the player, health restored. v1 costs no lives (party-shared resource;
+     * revisit on play feedback). The host NEVER calls guest destroy on the
+     * companion — the arena-wipe hazard ($2F38/$32D8 zero-fill) is what
+     * silently killed d2's mid-run companions (s166 beat run: hook silence +
+     * FF1B84 slot reused by a guest object). */
+    if (s_ko) {
+        if (--s_ko > 0) return;   /* KO'd: no movement injection */
+        /* Respawn beside the player, health/velocity restored. */
+        glue_poke16(ctx + 0x16,
+                    (uint16_t)((int16_t)glue_peek16(0x00FF1A0Eu + 0x16) - 16));
+        glue_poke16(ctx + 0x18, glue_peek16(0x00FF1A0Eu + 0x18));
+        glue_poke16(ctx + 0x30, 5);
+        glue_poke16(ctx + 0x32, 0);
+        glue_poke16(ctx + 0x34, 0);
+        glue_poke16(ctx + 0x36, 0);
+        glue_poke16(ctx + 0x38, 0);
+        s_invuln = 64;
+        fprintf(stderr, "[COOP] companion KO -> respawn beside player "
+                        "(fc=%u f=%llu)\n",
+                s_fc, (unsigned long long)g_frame_count);
+    } else if (s_invuln) {
+        s_invuln--;
+    } else {
+        int16_t cwx = (int16_t)glue_peek16(ctx + 0x16);
+        int16_t cwy = (int16_t)glue_peek16(ctx + 0x18);
+        for (uint32_t b = 0x00FF1A0Eu; b < 0x00FF220Eu;) {
+            uint16_t link = glue_peek16(b);
+            if (!(link & 0x8000) && b != ctx && b != 0x00FF1A0Eu) {
+                uint16_t cat = glue_peek16(b + 0x2C);
+                uint16_t hp  = glue_peek16(b + 0x30);
+                if (cat && hp) {
+                    int16_t dx = (int16_t)((int16_t)glue_peek16(b + 0x16) - cwx);
+                    int16_t dy = (int16_t)((int16_t)glue_peek16(b + 0x18) - cwy);
+                    if (dx < 0) dx = -dx;
+                    if (dy < 0) dy = -dy;
+                    if (dx <= 28 && dy <= 28) {
+                        int16_t h = (int16_t)glue_peek16(ctx + 0x30);
+                        if (h > 0) h--;
+                        glue_poke16(ctx + 0x30, (uint16_t)h);
+                        s_invuln = 64;
+                        if (h == 0) s_ko = 90;
+                        fprintf(stderr,
+                                "[COOP] companion hit: threat=%06X type=%04X "
+                                "cat=%04X hp=%d (fc=%u f=%llu)\n",
+                                b, glue_peek16(b + 0x2E), cat, h, s_fc,
+                                (unsigned long long)g_frame_count);
+                        break;
+                    }
+                }
             }
+            uint16_t step = link & 0x7FFF;
+            if (!step) break;
+            b += step;
         }
     }
 
@@ -260,6 +389,10 @@ void boogerman_coop_render(void) {
         a += step;
     }
     if (!ctx) return;
+    /* s166 d3b: invulnerability flicker — skipping the SAT insert entirely
+     * hides the companion for that frame (the guest parks unused entries);
+     * bit-1 parity gives a 2-frame on/off blink (~15Hz). KO = blackout. */
+    if (s_ko || (s_invuln & 2)) return;
     int16_t wx   = (int16_t)glue_peek16(ctx + 0x16);
     int16_t wy   = (int16_t)glue_peek16(ctx + 0x18);
     int16_t camx = (int16_t)glue_peek16(0x00FF0698);

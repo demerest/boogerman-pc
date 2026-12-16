@@ -5202,4 +5202,82 @@ RETRACTED/SUPERSEDED markers.
     candidate), then d4 (camera + transitions), d5 (ship). Still open:
     hybrid drift bisect (Next Work 8), raster-phase hardening (Next Work 9),
     F-001 after M7, user re-tests (v0.6.0 labels, F-007).
+- **Session 166 (2026-12-17): M7d d3b — host-side damage reaction (Option A,
+  user-approved) IMPLEMENTED and PROVEN: the companion takes contact damage
+  (natural hit 5→4, threat identified), blinks through invulnerability, KOs at
+  0 and respawns beside the player. The guest hit system is confirmed
+  P1-addressed end-to-end (gate `$3A2E` hardcodes `$FF1A0E`; victims come from
+  the per-type slot table `FF225A[type*4]`; 122 gate callers = enemy attack
+  sites), so no guest-code path can hit the companion without invasive
+  gate/attacker edits — the s165 d3b design question is CLOSED (Option A).**
+  * DESIGN (user decision, Option A): host-side reaction in the coop frame
+    hook — NOT resume=player-def-code (would mirror P1 input and conflict with
+    host impulse injection; and the guest hit system is P1-only anyway).
+    Threat classifier uses the guest's own aliveness/hittability signals: live
+    chain block (link bit15 clear), ≠ P1 (`$FF1A0E`) and ≠ companion, cat
+    (+`$2C`) != 0 (the mask `$3A2E` ANDs against the attack mask), hp (+`$30`)
+    > 0. Spawn-dump dataset: enemy 004E (cat 0200, hp 3) qualifies; the
+    FFFF/cat0080 trigger pair (hp 0) and cat=0 pickups are excluded by the
+    guest's own semantics — no type taxonomy needed for v1. Geometry =
+    center-to-center Chebyshev <= 28px, NOT box overlap: boxes are
+    integration-updated (s163 RE) but the d2 floor clamp floats the companion
+    ~8px above enemy ground (spawn dump: companion feet `$F8` vs ground
+    `$100`, centers 25px apart — dy=25 needs the margin); 28px ≈ guest box
+    edges (enemy wx±$10, companion wx±$9).
+  * IMPLEMENTATION (`boogerman_coop.c`): frame hook scans the chain per hook
+    call; hit = health −1 (ctx+`$30`, tap `FF1B9E`) + invuln 64 hook calls —
+    the guest's own hurt-invuln length (`$FF0248`=`$40` @ `$00A06A`/`$00A07E`,
+    re-verified by disasm this session; NOTE the guest counts per FRAME while
+    the host counts per `$776` hook call (~every 2 frames measured) ⇒
+    effective ~2.1s vs guest ~1.07s — v1 feel item). Render hook: invuln
+    flicker = SAT-insert skip on bit-1 parity (2-frame blink); KO = blackout.
+    KO at hp 0 → 90 hook calls → respawn beside player (X−16, player Y), hp 5,
+    invuln 64. No life cost (v1; lives stay the party-shared resource). The
+    host NEVER calls guest destroy (`$2F38`/`$32D8` hazard). Known v1 edge:
+    P1's own projectiles (chain objects with cat/hp) count as threats —
+    friendly fire until a type taxonomy says otherwise; user feedback decides.
+  * PROOF (`tools/s166-d3b-damage.input`, capture 7200; logs
+    `.qwen/tmp/s166-dmg.log` + `captures-us/s166dmg/`): stable prefix (NO
+    walk) + spawn gate + worldX sweep `$B0..$188` ×24f + health poke→1 +
+    sweep. ctx f6467; NATURAL hit f6593: `threat=$FF1A66 type=004E cat=0200
+    hp=4` — 0<hp<5 ⇒ the s164 "damage pipeline never fires for the companion"
+    blocker is RESOLVED (the guest never will; the host does). The enemy
+    closed on the stationary companion at spawn (no pokes involved).
+    Re-contact at fc+72 (invuln 64 + 8 reacquire); hp poke f6735 → hit f6737
+    hp=0 → KO → respawn f6917 = +90 EXACT. RUN_DONE 7201, no HALT. Guest
+    OBJ-TL taps `1B9E`: written exactly ONCE post-spawn (cave init f6465
+    pc=`$0300F2`) ⇒ the host is the sole health writer. Two runs identical
+    (deterministic inputs).
+  * RE/dataset (chain dumps, `GENESIS_COOP_DUMP`): object box fields
+    +`$20`/+$`22`/+$`24`/+$`26` = ABSOLUTE X0/X1/Y0/Y1 bounds (player wx±~$C,
+    wy−$18/+$18, feet ~$100; RAM_MAP current-truth updated). Field entry
+    double-wipes at f6064/f6241 (`$2F4A`); the first create attempt FAILS
+    (f6307 carve, no hp init) and the second succeeds (f6465). `$776` hook
+    fires ~every 2 frames (fc ≠ frames; hit spacing consistent across runs).
+    RETRACTED (this session's earlier mid-run attribution, SUPERSEDED):
+    "arena-kill `$2F38` fires at f2409/f2903 killing the companion slot" —
+    those taps are BOOT-CHURN (pre-spawn f6465) and cannot kill a companion
+    that does not exist yet; the beat run's companion survived to capture end
+    (heartbeats through fc=1002 ≈ f8471, ctx-lost never fired), and the late
+    `FF1B84`=`$38` writes are `$279C` integration on the LIVE companion —
+    the stable script's LEFT walk overshoots the spawn and pins it at the
+    level-left edge ($38 boundary = inference), not slot reuse. No unexplained
+    mid-run companion loss exists; cross-transition lifecycle stays a d4 item.
+  * BATTERY: +4 gated checks per platform (damage-hit / ko-respawn / nohalt /
+    done) over the probe in `regression-win.ps1` + `regression-linux.sh`.
+    Win TOTAL 59 / 55 PASS / 4 FAIL — the 4 are the pre-existing hybrid drift
+    checks (Next Work 8), unchanged. Linux (fresh build-linux) 45/45 ALL PASS.
+    OFF f13000 hash
+    85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C EXACT
+    (Win). Logs: `.qwen/tmp/battery-{win,linux}-s166.log` +
+    `build-linux-s166.log`.
+  * TOOLING: `tools/s166-d3b-damage.input` (damage/KO/respawn probe); `[COOP]`
+    log lines carry `f=` (runner `g_frame_count`) for tap correlation;
+    repeating chain dumps + heartbeat + ctx-lost detector (`GENESIS_COOP_DUMP`,
+    inert by default) from the d3b RE pass.
+  * => Next: d4 — camera leash + level-transition companion lifecycle
+    (re-spawn across the guest's arena churn; the field-entry double-wipe
+    pattern), then d5 (ship). Still open: hybrid drift bisect (Next Work 8),
+    raster-phase hardening (Next Work 9), F-001 after M7, user play-test of
+    the damage feel (invuln length, friendly-fire edge, 28px range).
 

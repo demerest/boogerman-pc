@@ -47,7 +47,7 @@ verifiable much sooner.
 
 ## Milestones
 
-State as of session 163 (2026-12-04). Per-session evidence lives in
+State as of session 166 (2026-12-17). Per-session evidence lives in
 SESSIONS.md (indexed); the ordered open plan lives in Next Work below.
 s149 restructure: session history split out of this file; harness rules
 consolidated in HARNESS.md; user reports tracked in FEEDBACK.md; regression
@@ -99,7 +99,13 @@ constants in ../tests/ANCHORS.md.
   DONE s161 (host-side only: logical_players=2 + [coop] gate + launcher CO-OP
   row / CONTROLS P2 page; P2 edges proven in guest RAM, off byte-identical).
   d2 companion prototype DONE s163 (real guest object via injected 68K + P2
-  movement + SAT-chain render; interaction/camera/level-transitions = d3/d4).
+  movement + SAT-chain render). d3 damage interaction DONE s164–s166: field
+  inits (96bbc72), contact-destroy attributed + cull-pin fixed (s165),
+  host-side damage reaction (Option A) s166 — contact threat scan on the
+  guest's own cat/hp signals, health −1 + invuln flicker, KO→respawn;
+  probe-proven (natural hit hp 5→4 + KO/respawn +90 exact). The guest hit
+  system is P1-addressed end-to-end, so guest-code resume is closed.
+  Camera leash + level-transition lifecycle = d4.
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
   (Next Work item 8), not caused by level select.
@@ -319,28 +325,33 @@ restaged d0-d5 / e1-e4).
           + captures; OFF ⇒ byte-identical (no patch). Placeholder sprite art
           (self-calibrated); flick/attack, collision, level-transition re-spawn
           and dedicated art are d3/d4. Hybrid still needs a patched-ROM profile.
-      d3. Interaction: register the companion in the hit-target table
-          `$FF225A` and audit the 26 `$FF1A0E` address-identity checks
-          (`CMPI #1A0E` @ `003766`) so enemies can hit/be hit by it; damage /
-          death / respawn for the companion. IN PROGRESS: d3a field inits
-          (hit-category ctx+$2C=1, health ctx+$30=5) committed 96bbc72.
-          s165: the "contact = instant destroy" mechanism is ATTRIBUTED and
-          FIXED — camera-cull sweep `$305E` reloads the resume of off-view
-          objects from def table `$3848[ctx+$E·4]`; the companion's garbage
-          +`$E` returned string-data word `$007F72`, which executed as code
-          and strayed into destroy tail `$A486` → `$32D8` (claim ptrs 0 ⇒
-          wrapped count ⇒ 2.6MB arena zero-fill). Cave now sets ctx+$8 bit6
-          (guest cull-skip); probe CLEAN 9001 frames, companion survives
-          contact. Positive damage proof still BLOCKED: the yield stub never
-          processes guest hits (`$3744` lives in the object's own def code) —
-          d3b = host-side damage reaction vs. guest-code resume decision
-          (SESSIONS s165).
+      d3. Interaction — DONE s164–s166 (history: d3a field inits ctx+$2C=1 /
+          ctx+$30=5 committed 96bbc72; s165 attributed the "contact destroy"
+          to the camera-cull def-resume reload and pinned the companion
+          (ctx+$8 bit6); s166 RE showed the guest hit system is P1-addressed
+          end-to-end — gate `$3A2E` hardcodes `$FF1A0E`, victims come from
+          `FF225A[type*4]`, 122 gate callers = enemy attack sites — so
+          Option A (user-approved) implemented: host-side damage reaction in
+          the coop frame hook. Threat scan (live block, ≠P1/companion,
+          cat≠0, hp>0, center Chebyshev ≤28px), health −1 ctx+$30, 64-call
+          invuln + render flicker, KO→90→respawn beside player, no life cost.
+          Probe `s166-d3b-damage.input`: natural hit hp 5→4 (threat $FF1A66
+          type 004E), KO→respawn +90 exact, guest taps confirm the host is
+          the sole writer of FF1B9E. Battery +4 checks/platform PASS. Known
+          v1 feel items for user play-test: invuln counts hook calls (~2.1s
+          vs guest ~1.07s), P1 projectiles count as threats (friendly fire),
+          28px range.)
       d4. Camera leash + resource policy: the single camera (`$FF0698`,
           clamps `0017A0`/`00175E`) keeps following P1 and the companion is
           leashed to the window (a shared/average camera is a separate, later
           decision). Lives `$FF022E` / throws `$FF023C` / burps `$FF023E` /
           score stay GLOBAL (shared party resources) — documented in PLAY.txt;
-          health is already per-object (`ctx+$30` = `$FF1A3E`).
+          health is already per-object (`ctx+$30` = `$FF1A3E`; the companion
+          reacts to damage host-side since s166). ALSO d4: companion
+          lifecycle across level transitions — the guest's arena churn
+          (field-entry double-wipe pattern f6064/f6241, `$2F4A`) wipes the
+          companion ctx on re-init; re-spawn policy needed (s166: single-level
+          runs survive to capture end, no unexplained mid-run loss).
       d5. Ship: canonical battery additions (Win+Linux) + ANCHORS entries,
           PLAY.txt, EU parity decision (EU PCs differ by ~`$36`; EU stays out
           of scope until the US companion is proven), public v0.7.0

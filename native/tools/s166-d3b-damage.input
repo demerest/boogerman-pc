@@ -1,0 +1,73 @@
+# s166 M7d d3b: host-side damage reaction proof (Option A).
+# RE basis: guest hit system is P1-addressed end to end (gate $3A2E hardcodes
+# $FF1A0E; hit routines $36BA/$36F4/$3744 take the victim from FF225A[type*4];
+# no attacker aims at the companion) => the host replicates the contact test
+# (boogerman_coop.c: threat = live chain block, not P1/companion, cat!=0,
+# hp>0, center Chebyshev <= 28px; hit = health-1 @ ctx+$30, invuln 64f,
+# KO at 0 -> respawn beside player after 90f).
+# Timeline (s166 beat run + this input's own header): field mode 0x10 ~f6056
+# (the early WAITs are title/crawl, NOT the field); install = +120 stable
+# frames ~f6176; companion spawns then; hook-alive window ~f6178..~f7178
+# (beat heartbeats fc 2/502/1002 then silence). NO walking here (the stable
+# trajectory's walk phase precedes a silent companion loss after hook
+# silence); gate ~f6256, sweep f6290..f6530, hp poke, KO 90f + respawn all
+# inside the window; capture 7200.
+# Sweep: spawn-point dump (fc=2) shows threat 004E @ wx $011F wy $00F9,
+# companion floor $E0 (dy=25 <= 28). Pokes walk worldX ($FF1B84) across
+# $00B0..$0188 in $18 steps, 24f dwell each (guest never rewrites companion
+# worldX while the hook drives it; s164 showed FF1B84 rewrites are slot-reuse
+# after hook silence, which this window precedes).
+# Phase 2: poke health $FF1B9E -> 1, sweep again => contact -> hp 0 -> KO ->
+# 90f -> respawn log + health back to 5. Guest does not write FF1B9E for the
+# companion (s164: no 0<v<5 guest write ever preceded the destroy wipe), so
+# the poke persists; the tap on 1B9E should stay silent = host is the only
+# writer.
+# EXPECTED EVIDENCE: "[COOP] companion hit: threat=FF1A66 type=004E cat=0200
+# hp=4" (positive damage: 0 < hp < 5), then "hp=0" + "KO -> respawn" + hp 5;
+# RUN_DONE frames=7200; no HALT.
+# --- PHASE 1: stable prefix through PLAYER 2 (verbatim from
+# coop-companion-stable.input; walk phase deliberately omitted) ---
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+PLAYER 2
+WAIT_RAM16 0xFF1B9E 0x0005
+WAIT 30
+# --- PHASE 2: worldX sweep across the threat band ---
+WRITE_RAM16 0xFF1B84 0x00B0
+WAIT 24
+WRITE_RAM16 0xFF1B84 0x00C8
+WAIT 24
+WRITE_RAM16 0xFF1B84 0x00E0
+WAIT 24
+WRITE_RAM16 0xFF1B84 0x00F8
+WAIT 24
+WRITE_RAM16 0xFF1B84 0x0110
+WAIT 24
+WRITE_RAM16 0xFF1B84 0x0128
+WAIT 24
+WRITE_RAM16 0xFF1B84 0x0140
+WAIT 24
+WRITE_RAM16 0xFF1B84 0x0158
+WAIT 24
+WRITE_RAM16 0xFF1B84 0x0170
+WAIT 24
+WRITE_RAM16 0xFF1B84 0x0188
+WAIT 24
+# --- PHASE 3: force the KO path (health 1 -> contact -> 0 -> respawn) ---
+WRITE_RAM16 0xFF1B9E 0x0001
+WRITE_RAM16 0xFF1B84 0x0110
+WAIT 24
+WRITE_RAM16 0xFF1B84 0x00E0
+WAIT 24
+WRITE_RAM16 0xFF1B84 0x0128
+WAIT 24
+WRITE_RAM16 0xFF1B84 0x0158
+WAIT 240
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints.
