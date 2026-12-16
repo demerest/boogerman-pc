@@ -1,5 +1,6 @@
 #ifndef BOOGERMAN_COOP_H
 #define BOOGERMAN_COOP_H
+#include <stdint.h>
 /* s163 M7d d2: co-op COMPANION prototype (engine/interpreter build, US only).
  *
  * A second player-typed guest object is created by injected 68K in the free
@@ -24,5 +25,14 @@ void boogerman_coop_frame(void);
  * sprite builder, before the V-int DMA). Inserts the companion into the sprite
  * link chain so it is actually drawn. */
 void boogerman_coop_render(void);
+/* s165 d3 RE diagnostic (GENESIS_COOP_DESTROY_TRACE=1, inert by default):
+ * non-zero when the $0032D8 destroy-trace hook site should arm (needs coop
+ * active too — the adapter gates both). */
+int  boogerman_coop_trace_on(void);
+/* Called from the instruction_hook at the destroy utility entry $0032D8.
+ * Logs attribution (caller return address, victim ctx, the zero-fill range
+ * derived from the companion's UNSET ctx+$3E/+$4E) when the victim is the
+ * companion. Returns nothing; the hook must return 0 (normal execution). */
+void boogerman_coop_destroy_trace(uint32_t pc);
 
 #endif /* BOOGERMAN_COOP_H */

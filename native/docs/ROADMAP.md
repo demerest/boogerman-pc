@@ -322,13 +322,19 @@ restaged d0-d5 / e1-e4).
       d3. Interaction: register the companion in the hit-target table
           `$FF225A` and audit the 26 `$FF1A0E` address-identity checks
           (`CMPI #1A0E` @ `003766`) so enemies can hit/be hit by it; damage /
-          death / respawn for the companion. IN PROGRESS s164: d3a field inits
-          (hit-category ctx+$2C=1, health ctx+$30=5) landed, uncommitted;
-          positive damage proof BLOCKED — measured: contact = instant destroy
-          (`$0032D8`/`$0032F6` zero-fill, contact-triggered NOT time-based;
-          control + safe-nudge at capture 7600 CLEAN), the `$003744` damage
-          pipeline never fires first. Next: non-fatal damage path / ctx-field
-          RE (SESSIONS s164).
+          death / respawn for the companion. IN PROGRESS: d3a field inits
+          (hit-category ctx+$2C=1, health ctx+$30=5) committed 96bbc72.
+          s165: the "contact = instant destroy" mechanism is ATTRIBUTED and
+          FIXED — camera-cull sweep `$305E` reloads the resume of off-view
+          objects from def table `$3848[ctx+$E·4]`; the companion's garbage
+          +`$E` returned string-data word `$007F72`, which executed as code
+          and strayed into destroy tail `$A486` → `$32D8` (claim ptrs 0 ⇒
+          wrapped count ⇒ 2.6MB arena zero-fill). Cave now sets ctx+$8 bit6
+          (guest cull-skip); probe CLEAN 9001 frames, companion survives
+          contact. Positive damage proof still BLOCKED: the yield stub never
+          processes guest hits (`$3744` lives in the object's own def code) —
+          d3b = host-side damage reaction vs. guest-code resume decision
+          (SESSIONS s165).
       d4. Camera leash + resource policy: the single camera (`$FF0698`,
           clamps `0017A0`/`00175E`) keeps following P1 and the companion is
           leashed to the window (a shared/average camera is a separate, later

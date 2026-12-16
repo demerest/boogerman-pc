@@ -65,6 +65,21 @@ scan_next:
     BEQ.S   spawn_done
     ANDI.W  #$7FFF,(0,A4)       ; link active (bit15 clear)
     MOVE.W  #2,(2,A4)           ; priority 2
+    ORI.W   #$0040,(8,A4)       ; s165 d3: ctx+0x8 pin/no-cull bit6. The camera-
+                                ; cull sweep $305E reloads resume from the def
+                                ; table ($30D2->$30DA: $3848[+$E*4]) for any
+                                ; object with bit6 CLEAR that sits outside the
+                                ; view box FF0222-FF0228. The companion's +$E is
+                                ; create-flag garbage, so the reload returns the
+                                ; string-table data word $007F72; the dispatcher
+                                ; then JMPs into it, stray control reaches the
+                                ; destroy tail $A486 (jsr $32D8 / jmp $3450), and
+                                ; $32D8 with +$3E/+$4E=0 derives its count from
+                                ; the wrapped [$FFFFFE] read => a ~2.6MB zero-fill
+                                ; sweep wipes the arena => HALT PC=0. That is the
+                                ; real s164 "contact destroy" chain (SUPERSEDES
+                                ; the damage-pipeline reading). bit6 = the
+                                ; guest's own skip-this-object switch.
     MOVE.L  #yield,(4,A4)       ; resume = our yield stub
     MOVE.W  #$0050,(20,A4)      ; ctx+0x14 dispatch idx -> A6 = player (ignored)
     MOVE.W  #$1A0E,$FF22AA.L    ; restore player hit entry FF225A[0x50]

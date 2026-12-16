@@ -1,6 +1,8 @@
 # s164 d3 discriminating probe v5: SAFE nudge test.
-# v4 fact: nudge into thorn band (0x0300) -> guest DESTROYS companion 2 frames
-# later ($0032D8 destroy/tile-clear zeroes ctx -> dispatcher HALT). Control
+# v4 fact: nudge into thorn band (0x0300) -> guest DESTROYS companion
+# (s165: "2 frames later" unsupported - guest rewrites the poke within ~2
+# frames; wipes tapped at f6866/f6890, no nudge tap) ($0032D8
+# destroy/tile-clear zeroes ctx -> dispatcher HALT). Control
 # (no phase-2 ops, capture 7600) is CLEAN -> wipe is action-triggered, not time.
 # This probe: single nudge to 0x0060 (40px right of spawn 0x38, ON-screen,
 # no hazards, no P1 contact). If CLEAN -> trigger is the thorn/location;

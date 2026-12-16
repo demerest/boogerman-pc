@@ -5056,11 +5056,13 @@ RETRACTED/SUPERSEDED markers.
     re-spawn), d5 (ship: PLAY.txt, EU parity decision, public v0.7.0). Still
     open: hybrid drift bisect (Next Work 8), raster-phase hardening (Next Work
     9), F-001 after M7, user re-tests (v0.6.0 labels, F-007).
-- **Session 164 (2026-12-09, IN PROGRESS — checkpoint): M7d d3 companion
-  interaction. d3a field inits landed; positive damage proof BLOCKED by a
-  measured contact-destroy behavior. RE question open: what routes companion
-  contact through the damage pipeline vs. the destroy utility.**
-  * d3a (carried from the prior s164 work segment, uncommitted): cave spawn
+- **Session 164 (2026-12-09): M7d d3 companion interaction. d3a field inits
+  landed; positive damage proof BLOCKED by a measured contact-destroy
+  behavior. RE question open: what routes companion contact through the
+  damage pipeline vs. the destroy utility. (s165 correction: the heading's
+  "IN PROGRESS — checkpoint" is stale — d3a committed 96bbc72.)**
+  * d3a (carried from the prior s164 work segment; s165 correction:
+    "uncommitted" is stale — committed 96bbc72): cave spawn
     section now writes ctx+`$2C`=1 (hit-category bit0 — gate `$003A2E` ANDs
     victim.`$2C` against the attack mask) and ctx+`$30`=5 (intended health;
     hit handler `$003744` does SUB.W D0,`$30(A0)`). Verified behaviorally:
@@ -5076,8 +5078,16 @@ RETRACTED/SUPERSEDED markers.
     - DISCRIMINATOR v5 (`tools/s164-d3-hit-v5.input`): stable prefix + single
       safe nudge `FF1B84`=`$0060` (on-screen, no hazards) + capture 7600 =>
       CLEAN (RUN_DONE frames=7601). Harness worldX writes per se are safe.
-    - v4 (thorn nudge `FF1B84`=`$0300`, mid-thorn band): zero-fill at f6866,
-      2 frames after the nudge at f6864 => HALT PC=$000000.
+    - v4 (thorn nudge `FF1B84`=`$0300`, mid-thorn band): zero-fill => HALT
+      PC=$000000. (s165 correction: "wipe f6866, 2 frames after the nudge at
+      f6864" is only half supported — f6866 IS a real `pc=$0032F6` wipe tap in
+      `s164-d3-hit5.log`, but NO nudge tap exists at f6864 (the tap stream
+      records guest writes; harness pokes are invisible), and hit4's (the
+      health=5-gate tap run) only wipe is f6890; hit2/hit3 wiped at f6468.
+      The guest integration rewrites `FF1B84`=`$38` every ~2 frames
+      (pc=`$00279C`), so `$0300` never survives as a guest write. Thorn
+      contact is INFERENCE from discrimination (v4-type wipes / v5 safe-nudge
+      CLEAN / control CLEAN), not a tapped in-band position.)
     - v3 (prior segment, P1 walks into companion): zero-fill ~3 frames after
       spawn => HALT.
     - NO `FF1B9E` write with `0<v<5` ever precedes the zero-fill in any probe:
@@ -5093,9 +5103,13 @@ RETRACTED/SUPERSEDED markers.
     stability gate itself remains valid (commit-time churn was real).
   * OPEN (d3 next): the companion lacks whatever the player/enemies have to
     route contact through `$003744` (damage + invuln) instead of `$0032D8`
-    (destroy). Candidates: collision type ctx+`$2E` (currently unset by
-    create; `FFFF` = inert per RAM_MAP), invuln/damage flags, or the hazard
-    classification itself. Approaches: (a) find a non-fatal hit source that
+    (destroy). Candidates: collision type ctx+`$2E` — s165: REFUTED by this
+    entry's own cave-asm correction + disasm (gate `$3A2E` reads victim
+    ctx+`$2C`; no hit-path read of +`$2E` was ever shown), plus invuln/damage
+    flags, hazard classification, and the missing `$FF225A` hit-target
+    registration (create aimed the companion's type slot at the companion,
+    then the cave restored P1's entry — the companion sits in NO slot).
+    Approaches: (a) find a non-fatal hit source that
     goes gate `$003A2E` => `$003744`; (b) complete the companion ctx fields so
     the destroy path takes a normal branch (more RE); (c) re-stage d3: prove
     hit-target registration (gate scan finds the companion) separately from
@@ -5111,6 +5125,81 @@ RETRACTED/SUPERSEDED markers.
     `/tmp/battery-linux-s164.log`.
   * => Next: d3 RE pass — decide approach (a)/(b)/(c) above after reading the
     `$003744` handler + hazard-contact classification; then d3b (death/
-    respawn), d4 (camera + transitions), d5 (ship). d3a commit rides with the
-    first verified d3 increment.
+    respawn), d4 (camera + transitions), d5 (ship). (s165 correction: "d3a
+    commit rides with the first verified d3 increment" is stale — d3a is
+    committed, 96bbc72.)
+- **Session 165 (2026-12-16): M7d d3 — the s164 "contact = instant destroy"
+  is fully attributed and FIXED: it was the guest's camera-cull → def-resume
+  reload → stray-control destroy tail, not a contact damage/destroy event.
+  Cave now pins the companion (ctx+$8 bit6); probe CLEAN 9001 frames.
+  Positive damage proof still BLOCKED (d3b): the yield stub never processes
+  guest hits — `$3744` lives in the object's own def code.**
+  * DOCS HYGIENE FIRST (s164 verdict items): corrected the stale "IN PROGRESS —
+    checkpoint" heading, the "uncommitted" d3a wording (96bbc72), and the
+    unreproducible f6864 "nudge tap" citation in SESSIONS/RAM_MAP/ROADMAP and
+    both s164-d3-hit*.input headers; ctx+$2E "collision type" marked
+    unverified (gate `$3A2E` reads +`$2C`); "zero-fill 2 frames later" marked
+    unsupported. All corrections carry "(s165 correction: …)" markers.
+  * ATTRIBUTION CHAIN (all measured this session, US interp; tools:
+    `s165-m68k.py` capstone disasm/callers/scan/words + OBJ-TL taps +
+    env-gated `GENESIS_COOP_DESTROY_TRACE` DESTROY/FILL-TRACE hooks at
+    `$32D8`/`$32F6`):
+    1. The fatal `$32D8` run on the companion WAS caught by the hook —
+       `[DESTROY-TRACE] caller=$00A486 a4=$FF1B6E resume=007F72 h3E=0000
+       h4E=$000000` (the s165 run-2 ":COMPANION" filter keyed on resume==yield
+       and missed it because resume was already corrupted — filter lesson).
+    2. `$00A486` = `jsr $32D8; jmp $3450` — the guest's standard object
+       destroy tail (claim release + free).
+    3. `$32D8` decoded: base = `FF02BC + 2·ctx+$3E − $262`, count =
+       `[ctx+$4E−2] − 1`, body = the `$32F6` zero-fill loop. With the
+       bare-create ctx+$3E/$4E=0 the count comes from a WRAPPED `[$FFFFFE]`
+       read ⇒ ~1.3M words ⇒ ~2.6MB sweep from base `FF005A` ⇒ arena wipe
+       (taps: the fill zeroes FF1B72/1BAC/1BBC — resume/$3E/$4E — and the
+       companion ctx) ⇒ HALT PC=0. NOTE: dbra can never run zero iterations
+       (count 0 ⇒ 65536) — any future claim-init must pick count ≥ 1.
+    4. Resume corruption: the camera-cull sweep `$305E` (per-object, view box
+       `FF0222`-`FF0228`, margins ctx+$28/$2A) reloads resume for any object
+       with ctx+$8 bit6 CLEAR outside the view: `$0030B8 bsr $30D2` →
+       `$0030DA move.l $3848[ctx+$E·4],$4(a4)`. The companion's ctx+$E is
+       create-flag garbage ⇒ def-table read lands in the string table ⇒
+       resume = `$007F72` (DATA word; tapped at f=6864, pc=$0030DA).
+    5. Dispatcher JMPs to `$7F72` ⇒ string data executes as code ⇒ stray
+       control reaches the `$A486` destroy tail ⇒ the chain of 3. Contact
+       timing correlation survives as inference (companion knocked out of the
+       view — candidate: hit impulse; not separately proven).
+  * FIX: cave spawn now sets ctx+$8 bit6 (`ORI.W #$0040,(8,A4)` — the guest's
+    own cull-skip switch, `$306E and.w $8(a4),d0; bne skip`). Cave grew to
+    198 B / 99 words (SELFTEST PASS); yield stub moved `$0300F4/$0300FA` →
+    `$0300FA/$030100`; `COOP_YIELD_PC/CONT` updated in lockstep. The field-diff
+    dump (`GENESIS_COOP_DUMP`, player FF1A0E vs companion FF1B6E) shows the
+    remaining bare-create gaps (+$2E `FFFF` vs `0014`, +$3E/$4E/$50 claim
+    ptrs 0, tail +$58..$5E garbage, +$8 `0000` vs `0001`) — all latent now
+    that cull skips the companion; revisit in d3b if damage/death needs them.
+  * EVIDENCE (`.qwen/tmp/s165-fix-probe.log`, v4 thorn probe + taps
+    1B9E/1B84/1B72 + DESTROY_TRACE): NO HALT, `[DONE] 9001 frames`; companion
+    ctx FF1B6E; health FF1B9E = 5 (cave init, pc=$0300F2, f=6465) and NEVER
+    written again (no `0<v<5` — damage still unprocessed, as expected for the
+    yield stub); resume yields `$030100` via `$31E0` every 2 frames (2537
+    yields through f8999); worldX integrated by `$279C` through f8999; only
+    the 6 legit `$32D8` fills (boot + `$00DF0A` despawns), zero companion
+    destroys. Pre-fix logs: s165-destroy-trace{,2,3,4}.log (attribution),
+    s165-coop-dump{,2}.log (field diff; HALT reproduced).
+  * BATTERY: Win TOTAL 55 / 51 PASS / 4 FAIL — the 4 are the pre-existing
+    hybrid drift checks (Next Work 8), unchanged; all companion + P2 checks
+    PASS with the new cull-pin cave words (companion-worldX range 96 ≥ 32);
+    OFF f13000 hash
+    85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C EXACT.
+    Linux (fresh build-linux) 41/41 ALL PASS. Logs: Win background-shell
+    output + WSL `/tmp/battery-linux-s165.log`.
+  * TOOLING: `tools/s165-m68k.py` (capstone m68k dis/callers/scan/words for
+    the US ROM; binutils has no m68k target on this host); `GENESIS_COOP_
+    DESTROY_TRACE=1` + `GENESIS_COOP_DUMP=1` diagnostic knobs (inert by
+    default; hook sites gated on coop ON + env). Logs/captures gitignored.
+  * => Next: d3b — decide the damage-reaction design (host-side decrement +
+    invuln flicker in the coop frame hook vs. resume = player def code so the
+    guest's own `$3744`/death path runs — the latter conflicts with host
+    impulse injection and would mirror P1 input, so host-side is the
+    candidate), then d4 (camera + transitions), d5 (ship). Still open:
+    hybrid drift bisect (Next Work 8), raster-phase hardening (Next Work 9),
+    F-001 after M7, user re-tests (v0.6.0 labels, F-007).
 

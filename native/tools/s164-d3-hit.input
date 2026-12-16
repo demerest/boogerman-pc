@@ -4,8 +4,11 @@
 # worldX (FF1B84) into the thorn band 0x0300 (first hazard, world ~02AF-
 # 0350). s164 MEASURED (v3/v4/v5): the guest DESTROYS the companion on
 # CONTACT - the $0032D8/$0032F6 zero-fill (destroy utility; US interp-only,
-# no codegen label) lands 2-3 frames after thorn contact (v4: nudge f6864,
-# wipe f6866) or P1 contact (v3), zeroing ctx+4 (resume) -> dispatcher
+# no codegen label) lands after thorn contact (s165 correction: v4 taps show
+# wipes at f6866 (hit5) / f6890 (hit4) but NO nudge tap exists - pokes are
+# invisible to the guest-write stream and the guest rewrites FF1B84=$38 every
+# ~2 frames; "2-3 frames after contact" was inference) or P1 contact (v3),
+# zeroing ctx+4 (resume) -> dispatcher
 # tail-JMP PC=0 -> HALT. NOT time-based: control (stable input, capture
 # 7600) and the safe-nudge discriminator (s164-d3-hit-v5.input, FF1B84=
 # 0060 on-screen, capture 7600) are both CLEAN. No cape-counter decrement

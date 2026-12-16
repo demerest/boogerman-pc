@@ -2107,7 +2107,9 @@ cost" table and several s126 rows were WRONG; corrected here.
 - **coll offsets CORRECTED (s126 had X/Y swapped):** +`$20/$22` (32/34 dec) = coll
   X left/right; +`$24/$26` (36/38 dec) = coll Y top/bottom. Cape health = ctx+`$30`
   (hex) = +48 = `FF1A3E`; s126 "+30 dY" was DECIMAL 30 = +`$1E` (a different field).
-  ctx+`$2E` (46 dec) = collision type (`FFFF` inert); +`$46` (70 dec) = flags class.
+  ctx+`$2E` (46 dec) = collision type (`FFFF` inert) — s164/s165: the hit
+  gate `$3A2E` reads ctx+`$2C`, NOT +`$2E`; no hit-path read of +`$2E` is
+  evidenced, treat the "collision type" label as unverified; +`$46` (70 dec) = flags class.
 - **cave:** `$03003A-$037FFF` is INSIDE the 4MB `g_rom` host window but PAST the
   3MB dump (file ends `$2FFFFF` with zeros); zero-filled host memory, bus maps
   a<`$400000`. Safe (0 abs.L / PC-rel refs). Do NOT cross `$038000` (live
@@ -2124,13 +2126,38 @@ cost" table and several s126 rows were WRONG; corrected here.
   interp-only, no codegen label). Measured discriminators: stable input +
   capture-to 7600 = CLEAN (no wipe); single safe nudge (`FF1B84`=`$0060`,
   on-screen, no hazards) + capture-to 7600 = CLEAN; nudge into the thorn band
-  (`$0300`) = zero-fill 2 frames later; P1 walking into the companion =
+  (`$0300`) = zero-fill (s165: "2 frames later" unsupported — wipe taps are
+  f6468/f6866/f6890 across runs, no nudge frame is ever tapped, and the guest
+  rewrites `FF1B84`=`$38` every ~2 frames, so "contact" is discrimination
+  inference; see SESSIONS s164 correction); P1 walking into the companion =
   zero-fill ~3 frames after spawn. NO cape-counter decrement (`0<v<5` @
   `FF1B9E`) ever precedes it — the standard damage pipeline (`$003744`
   SUB.W) never runs; contact = instant destroy, then ctx+`$4` (resume)=0 →
   dispatcher `$0031B2` tail-JMPs to PC=0 → HALT. The s163 "field-entry arena
   wipe" trigger phrasing is SUPERSEDED; the 120-frame stability gate itself is
   still valid (commit-time churn was real in the s163 probes).
+- **s165 CORRECTION — the "contact-destroy" chain is fully attributed and
+  FIXED (s164's mechanism reading SUPERSEDED):** the wipe was neither contact
+  damage nor a direct destroy call on the companion. The camera-cull sweep
+  `$00305E` (main loop, per-object; view box `FF0222`-`FF0228`, margins
+  ctx+`$28/$2A`) reloads the resume of any object with ctx+`$8` **bit6 clear**
+  that sits outside the view: `$0030D2`→`$0030DA`
+  (`move.l $3848[ctx+$E·4],$4(a4)`). The companion's ctx+`$E` is create-flag
+  garbage ⇒ the def-table read returns `$007F72` — a **string-table data
+  word**; the dispatcher then JMPs into it, string data executes as code, and
+  stray control reaches the destroy tail `$00A486` (`jsr $32D8; jmp $3450`).
+  `$32D8` (base = `FF02BC + 2·ctx+$3E − $262`, count = `[ctx+$4E−2] − 1`,
+  `$32F6` loop) with the bare-create ctx+`$3E/$4E`=0 derives its count from a
+  wrapped `[$FFFFFE]` read ⇒ ~2.6MB zero-fill from base `FF005A` ⇒ arena
+  wipe ⇒ HALT PC=0. Contact timing = companion knocked out of the view
+  (candidate: hit impulse — not separately proven). **FIX:** cave spawn sets
+  ctx+`$8` bit6 (`$0040`) — the guest's own cull-skip switch (`$306E:
+  and.w $8(a4),d0; bne skip`); cave grew to 198 B/99 words, yield moved to
+  `$0300FA`/`$030100`. Probe `.qwen/tmp/s165-fix-probe.log`: 9001 frames
+  CLEAN, health stays 5 (no `0<v<5` — damage still unprocessed; the yield
+  stub never calls `$3744`, which lives in the object's own def code), yields
+  + integration live through f8999, zero companion destroys. d3b = decide
+  host-side damage reaction vs. guest-code resume.
 - **cave trampoline pitfall:** the `$000776` patch is a JSR, so the cave entry
   must end with RTS (pop the return), NOT JMP — a JMP leaks 4 stack bytes/frame.
 - Tooling: `tools/s163-asm68k.py` (minimal self-tested 68K assembler; no m68k
