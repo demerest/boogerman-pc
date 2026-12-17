@@ -51,11 +51,14 @@ Keep ROMs out of report zips.
 - **Reported:** 2026-12-17 (post-s166), playable build, US, PC. User: "Collisions
   for companion are not working (jump on the branch at the very beginning of the
   level). As far as I know it is not implemented yet, right?"
-- **Status:** confirmed — NOT A BUG, unimplemented by design: the d2 prototype walks
-  the companion on an invisible floor at the config spawn Y (`FF0A5A`) with fixed
-  gravity/jump impulses (`boogerman_coop.c` floor clamp; s163 listed collision under
-  "d3/d4"; d3 shipped damage first). Platforms, branches and slopes are not detected.
-  Fix = companion world collision, head of ROADMAP 3d d4. User re-test after fix.
+- **Status:** fixed s168 — harness-proven; user re-test pending (playable/
+  refreshed). The cave's yield_cont now JSRs the guest ground clamp `$00453E`
+  (real per-X surface; the d2 `FF0A5A` invisible-floor clamp removed, host
+  pokes dy=0 + refreshes y1 each hook). Probe `s168-coop-collision.input`:
+  settle $E0->$E8, staircase climb onto the row-12 platform ($E8->$A8), jump
+  apex $B3, platform walk (ANCHORS s168 block; Win 66/62 + Linux 52/52, OFF
+  hash EXACT). Residuals: the 53px jump cannot reach branch tops (~80px up),
+  ledge falls have no bottom-kill.
 
 ### F-008 — Companion looks like a small icon near the lives counter, not Boogerman
 - **Reported:** 2026-12-17 (post-s166), playable build, US, PC. User: "Companion

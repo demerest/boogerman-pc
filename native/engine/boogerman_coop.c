@@ -25,9 +25,15 @@ extern uint64_t g_frame_count;   /* runner frame counter (OBJ-TL 'f=') */
 #define COOP_YIELD_PC   0x0300FAu   /* s165: cave grew 6 bytes (cull-pin init) */
 #define COOP_YIELD_CONT 0x030100u
 
-/* tools/s163-asm68k.py tools/s163-coop-cave.asm 03003C  (198 bytes, 99 words).
+/* tools/s163-asm68k.py tools/s163-coop-cave.asm 03003C  (204 bytes, 102 words).
  * entry trampoline -> spawn (guest create $002CDA, player type FF0A5C) ->
  * yield stub. Regenerate with that command if the .asm changes.
+ * s168 d4: yield_cont grew +6 bytes — JSR $00453E (the guest's own ground
+ * clamp) before re-yielding. The dispatcher resumes the companion at
+ * yield_cont with a4 = companion ctx, and $453E preserves a4, so the clamp
+ * runs against the companion every resume: real per-X tile surface (F-009),
+ * no host-side formula replication (the $F58 height-table static decode
+ * remains an open RE residual — SESSIONS s168). COOP_YIELD_PC/CONT unchanged.
  * s164 d3: spawn also sets ctx+0x2C=1 (hit-category mask; gate $3A2E ANDs it
  * against the attack mask) and ctx+0x30=5 (health; hit handler $3744 decrements
  * it). Companion ctx $FF1B6E != $FF1A0E => the CMPI #1A0E player-death path is
@@ -51,7 +57,7 @@ static const uint16_t s_cave_words[] = {
     0x0002, 0x0002, 0x006C, 0x0040, 0x0008, 0x297C, 0x0003, 0x00FA,
     0x0004, 0x397C, 0x0050, 0x0014, 0x33FC, 0x1A0E, 0x00FF, 0x22AA,
     0x397C, 0x0001, 0x002C, 0x397C, 0x0005, 0x0030, 0x4E75, 0x4EB9,
-    0x0000, 0x31E0, 0x60F8,
+    0x0000, 0x31E0, 0x4EB9, 0x0000, 0x453E, 0x60F2,
 };
 
 static int s_installed;
@@ -351,18 +357,29 @@ void boogerman_coop_frame(void) {
     glue_poke16(ctx + 0x32, (uint16_t)ix);
 
     /* Jump/gravity via velocity Y (+0x38): $0026D4 folds it into impulse Y
-     * (+0x34), $002752 integrates. Floor = config spawn Y (no tile collision
-     * in the d2 prototype; that is d3/d4). B rising edge jumps from the floor. */
-    int16_t wy    = (int16_t)glue_peek16(ctx + 0x18);
-    int16_t floor = (int16_t)glue_peek16(0x00FF0A5A);
-    int16_t vy    = (int16_t)glue_peek16(ctx + 0x38);
-    if (wy >= floor) {
-        wy = floor;
-        glue_poke16(ctx + 0x18, (uint16_t)wy);
-        vy = (edge & 0x10) ? (int16_t)-0x0500 : 0;
+     * (+0x34), $002752 integrates. s168 d4 (F-009): the floor is no longer the
+     * config spawn Y — the cave's yield_cont now calls the guest's own ground
+     * clamp $00453E every dispatcher resume (a4 = companion ctx), giving a
+     * real per-X tile surface. The clamp zeroes +$38 on landing, so vy == 0
+     * is the grounded signal and the B rising edge only fires from rest.
+     * Two pokes keep the clamp on its safe path: +$1E (dy) = 0 makes its ride
+     * pre-check $004744 take the beq -> $47EE return-0 branch (no ride
+     * coupling in v1), and +$26 (y1/feet) is refreshed from the integrated
+     * world Y so the clamp scans the CURRENT row pair (y1 is stale between
+     * integration and the next resume otherwise). Gravity is capped at 0x600
+     * so a fall cannot tunnel past the clamp's 2-row scan window. */
+    int16_t wy = (int16_t)glue_peek16(ctx + 0x18);
+    int16_t vy0 = (int16_t)glue_peek16(ctx + 0x38);  /* clamp-zeroed => grounded */
+    int16_t vy;
+    if (vy0 == 0 && (edge & 0x10)) {
+        vy = (int16_t)-0x0500;   /* jump from grounded */
     } else {
-        vy += 0x0040;   /* gravity */
+        vy = vy0 + 0x0040;       /* gravity (always: walking off an edge must
+                                  * fall, so no "rest at vy 0" shortcut) */
+        if (vy > 0x0600) vy = 0x0600;
     }
+    glue_poke16(ctx + 0x1E, 0);                          /* dy: $4744 skip path */
+    glue_poke16(ctx + 0x26, (uint16_t)(wy + 0x18));      /* y1: fresh feet */
     glue_poke16(ctx + 0x38, (uint16_t)vy);
 
 }

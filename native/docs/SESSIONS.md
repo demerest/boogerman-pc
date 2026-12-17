@@ -5327,4 +5327,82 @@ RETRACTED/SUPERSEDED markers.
     (ship). Still open: hybrid drift bisect (Next Work 8), raster-phase
     hardening (Next Work 9), F-001 after M7, v1 damage-feel tuning (invuln
     ~2.1s, friendly-fire, 28px) pending further play-test.
+- **Session 168 (2026-12-17): M7d d4(1) companion TILE COLLISION (F-009) —
+  the cave's yield_cont now JSRs the guest's own ground clamp $00453E and the
+  host floor physics were rebuilt around the clamp-zeroed vy. Probe-proven:
+  settle at the TRUE per-X surface (spawn wy $E0->$E8; d2's invisible floor
+  floated 8px high), staircase climb (map cols 36-43) onto the row-12
+  platform (wy ramps $E8->$A8 from col 36, platform walk to X $2E1+), jump
+  apex $B3 landing back on the surface; battery +7 checks/platform Win 66/62
+  PASS (4 pre-existing hybrid drift, Next Work 8) + Linux 52/52 ALL PASS;
+  OFF f13000 hash EXACT both platforms; playable/ refreshed.**
+  * RE (guest ground clamp, US): $00453E — col=(X>>4)*2, row=Y1>>4 (Y1=ctx
+    +$26 feet); map base $FF0A38 (abs long = $FF3872), row width $FF06C4
+    (=682B), rows $FF0A7A (=21); tile word at base+row*width+col*2, solid =
+    (tile & $FC00) >= $4000; scans rows r0-1..r0 ONLY; surface = (r+1)*16-h;
+    d3=surface-Y1<0 => +d3 to $24(y0)/$18(wy)/$26(y1)/$1E(dy), zero $38(vy),
+    return 1. $004744 = type-6 ride pre-check at entry (dy<0 -> $3F5A
+    chain-walk; dy==0 -> $47EE return-0 safe skip; ride found -> push up +
+    zero vy + return 1 @ $47C8). $004612 = bottom clamp (no direct callers);
+    $004622/$00462A = mask variants. Dispatcher $0031B2 tail-JMPs ctx+4 with
+    a4=ctx and $00453E preserves a4 => the cave can call the clamp against
+    the companion ctx (RAM_MAP current-truth row added).
+  * DESIGN (cave, not host formula): yield_cont grows +6B — JSR $00453E +
+    BRA.S yield (cave 198->204B/102 words; COOP_YIELD_PC/CONT unchanged, so
+    host ctx-detection + spawn-scan stay valid; `tools/s163-coop-cave.asm`
+    regenerated via s163-asm68k.py). Host: FF0A5A fixed-floor clamp REMOVED;
+    per hook pokes +$1E(dy)=0 ($4744 safe skip) + $26(y1)=wy+$18 (fresh
+    feet); vy0==0 (clamp-zeroed) gates the jump (-$500); gravity +$40 always
+    (ledge walks must fall), cap $600 (2-row scan anti-tunnel).
+  * H-TABLE MYSTERY (OPEN residual — documented, not papered over): h =
+    word[$F58+idx], idx=(((tile>>10)-$10)&$1F)<<5+((X&$F)<<1); static decode
+    for spawn tile C043/X=$80 gives h=$23=35 => surface $ED, runtime rests
+    y1=$100 (effective h=16; word[$F62]=$0010 matches). $F58 holds 14-byte
+    records [0023][2000][0000][VAR1][VAR2][0010][0020], not a height array;
+    table static (no OBJ-TL writes f2061-f7099); probed mask polarity, col/
+    row math, dump offsets, tile identity, animation, byte-vs-word, re-disasm
+    from $45B8 — unresolved. RESOLUTION BY DESIGN: the cave calls the guest's
+    own $00453E; nothing host-side replicates the formula.
+  * PROOF (`tools/s168-coop-collision.input`, capture 8300; logs
+    `captures-us/s168/probe-col.log` + `probe-col2.log`): settle wy $E0->$E8
+    (~16 hooks; standing churn $E8/$E9 = guest-native 1px sink+restore);
+    walk $98->$11F; jump apex wy $B3 (53px rise) -> lands $E8; PHASE 3
+    staircase: wy ramps $E8->$A8 from f7571 at col 36 (X $240, the CD9B
+    row-15 step) and the companion walks the row-12 platform (surface $C0 ->
+    wy $A8) to X $2E1+; damage hits still fire (enemy 004E; HP pokes held 4,
+    no KO confound); no HALT; RUN_DONE 8301. Battery wy-tap stats Win ==
+    Linux EXACT (rest-e8 505, rest-a8 282, max $ED, min $00 spawn).
+  * BATTERY: +7 gated checks/platform (spawned/settles/jumps/climbs/nofall/
+    nohalt/done; ANCHORS s168 block). Win TOTAL 66 / 62 PASS / 4 FAIL — the
+    4 are the pre-existing hybrid drift (Next Work 8), unchanged. Linux
+    (fresh build-linux) 52/52 ALL PASS. OFF: Win engine-off-byte-identical
+    PASS + Linux f13000 hash
+    85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C EXACT.
+    s163 moves (range 96) + s166 damage (hit/KO-respawn) still PASS at the
+    new landing height (enemy dy 17 <= 28).
+  * PITFALLS: (1) cmd `echo mode = 1>>file` — `1>>` parses as a HANDLE
+    redirect and silently drops the `1` (first probe ran with an empty coop
+    value; zero [COOP] lines). Use write_file / PS Set-Content. (2) PS 5.1
+    `> log` writes UTF-16 — findstr/python can't grep it; Select-String can
+    (scratch parsers needed encoding='utf-16'). (3) PS 5.1 `'{0,4:X}' -f
+    $var` inside a battery double-quoted string threw a context-dependent
+    "Format specifier was invalid" (runs 1-3) though the identical line
+    works standalone with correct values (in-battery DBG: wmin=0 wmax=237) —
+    replaced with plain decimal interpolation; the CHECKS were always
+    computed from real values (cross-verified against an independent python
+    parse of the same capture). (4) A one-shot "grounded" stderr log spammed
+    ~180 lines (vy churn re-arms it; the apex vy0==0 false-positives) —
+    removed before any battery ran it; the wy taps are the evidence.
+  * TOOLING: `tools/s168-coop-collision.input` (settle/walk/jump/staircase
+    probe with HP pokes); battery s168 sections (Win+Linux); ANCHORS s168
+    block; scratch parsers `.qwen/tmp/s168-*.py`.
+  * => Next: d4(2) dedicated art (F-008), then camera leash + resources
+    (d4-3), transition lifecycle (d4-4), d5 (ship). Residuals from this
+    session: the 53px jump cannot reach the row-10/11 branch TOPS (~80px up;
+    guest-player jump parity not RE'd — the user's literal "jump on the
+    branch" repro now respects terrain but branch-top landings still need a
+    jump-height decision), ledge falls have no bottom-kill, h-table mystery
+    open. Still open: hybrid drift bisect (Next Work 8), raster-phase
+    hardening (Next Work 9), F-001 after M7, v1 damage-feel tuning pending
+    play-test.
 

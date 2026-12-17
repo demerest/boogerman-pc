@@ -47,7 +47,7 @@ verifiable much sooner.
 
 ## Milestones
 
-State as of session 167 (2026-12-17). Per-session evidence lives in
+State as of session 168 (2026-12-17). Per-session evidence lives in
 SESSIONS.md (indexed); the ordered open plan lives in Next Work below.
 s149 restructure: session history split out of this file; harness rules
 consolidated in HARNESS.md; user reports tracked in FEEDBACK.md; regression
@@ -109,6 +109,10 @@ constants in ../tests/ANCHORS.md.
   the s163 placeholder art (intentional), missing platform collision =
   unimplemented d2 floor clamp (confirmed) ⇒ d4 restaged: companion tile
   collision + dedicated art first, then camera leash + transition lifecycle.
+  d4(1) TILE COLLISION DONE s168 (F-009): cave yield_cont JSRs the guest
+  ground clamp $00453E (host pokes dy=0 + refreshes y1; FF0A5A clamp
+  removed); probe-proven settle/staircase/platform/jump; Win 66/62 + Linux
+  52/52, OFF hash EXACT. Next: d4(2) dedicated art (F-008).
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
   (Next Work item 8), not caused by level select.
@@ -346,16 +350,22 @@ restaged d0-d5 / e1-e4).
           28px range.)
       d4. Companion world fidelity + lifecycle — RESTAGED s167 by the user
           co-op play-test (F-008/F-009). IN ORDER:
-          (1) TILE COLLISION (F-009, top priority — the companion currently
-          walks on an invisible floor at the config spawn Y `FF0A5A` with
-          fixed gravity and passes through every platform/branch): RE the
-          guest's ground lookup (candidates from the RAM_MAP RE notes: ground
-          clamp `0045F4`/`004600`, solid-platform top `0027D8` = toilet Y
-          `$81`, map ptrs `FF0A7A`/`FF0A38` + tile-attr mask `4000` @
-          `45E8`/`45F0`), then give the companion a real per-X floor height
-          (host-side lookup replacing the `FF0A5A` clamp in
-          `boogerman_coop_frame()`; probe = walk/jump onto the level-1 start
-          branch).
+          (1) DONE s168: TILE COLLISION (F-009). RE CORRECTION: the real
+          ground clamp is `$00453E` (map base `$FF0A38`, row width
+          `$FF06C4`, rows `$FF0A7A`; solid=(tile&$FC00)>=$4000, scans rows
+          r0-1..r0) — not the `0045F4`/`004600` candidates; `$004744` is the
+          ride pre-check (dy==0 → safe-skip). Cave yield_cont now JSRs the
+          guest clamp with a4=companion ctx (dispatcher tail-JMP + clamp both
+          preserve a4); host pokes dy=0, refreshes y1=wy+$18 per hook, gates
+          jump on the clamp-zeroed vy; the `FF0A5A` fixed-floor clamp is
+          REMOVED. Probe `s168-coop-collision.input`: settle wy $E0→$E8 (true
+          per-X surface), staircase climb to the row-12 platform (wy $E8→
+          $A8, platform walk to X $2E1+), jump apex $B3. Battery +7
+          checks/platform; Win 66/62 (4 pre-existing hybrid drift, Next Work
+          8) + Linux 52/52 ALL PASS; OFF hash EXACT. Residuals: 53px jump
+          cannot reach branch tops (~80px up — guest jump parity not RE'd),
+          ledge falls have no bottom-kill, h-table mystery (SESSIONS s168)
+          open but moot by design (the cave calls $00453E itself).
           (2) DEDICATED ART (F-008): replace the self-calibrated placeholder
           (first live guest sprite pattern — renders as a small icon) with
           real companion sprites.

@@ -60,6 +60,7 @@ level config), s75 (HUD), s91 (flush chain).
 | flush chain | 00882A counter++ / 008832 mode←(0A98) / 00883C 284\|=5; head 008848 → 00CAD0 chunks → 008238 fade-wait | s91/s93 |
 | coroutine yields | 49B0 / 31E0 / 3A14 (`move.l (a7)+,(slot,a4); rts`); resume 014CC2 | s104/s119 |
 | object create | 011104 | s77 |
+| guest ground clamp | 00453E: col=(X>>4)*2, row=Y1>>4 (Y1=ctx+$26 feet); map base $FF0A38 (abs long), row width $FF06C4 (682B), rows $FF0A7A (21); tile word at base+row*width+col*2; solid=(tile&$FC00)>=$4000; scans rows r0-1..r0 ONLY; surface=(r+1)*16-h; d3=surface-Y1<0 => +d3 to $24(y0)/$18(wy)/$26(y1)/$1E(dy), zero $38(vy), return 1. Ride pre-check $004744 at entry (dy<0 -> $3F5A; dy==0 -> $47EE return-0 skip; ride -> push up + zero vy + return 1 @ $47C8). h from the $00F58 table — static decode UNRESOLVED (predicts 35 for C043, runtime effective 16; s168 residual): do NOT replicate — the co-op cave JSRs $00453E directly (dispatcher a4=ctx, clamp preserves a4) | s168 |
 | damage / death | contact hit routines 0036BA/0036F4/003744 → 0266=1 + `SUB.W D0,(48,A0)` cape counter (0036E4/003734/003780); death handler 003680 (fade states); 0037C0 = score BCD add, NOT damage (s77 mislabel corrected s150); 003790 = word table lookup FF028C→FF02A0 (SFX), NOT health-setter | s75/s79/s150 |
 | sound-driver interp excursion | 014AF0 (dispatch @098A30) | s115/s118 |
 
@@ -2164,3 +2165,50 @@ cost" table and several s126 rows were WRONG; corrected here.
 - Tooling: `tools/s163-asm68k.py` (minimal self-tested 68K assembler; no m68k
   binutils on this host) + `tools/s163-coop-cave.asm`; probes
   `captures-us/coopd2*`. RUNS: s163 probes (see SESSIONS s163).
+
+## s168: M7d d4(1) companion tile collision — guest ground clamp $00453E (US)
+
+The F-009 fix: the companion no longer walks an invisible floor at the config
+spawn Y (`FF0A5A`). The cave's `yield_cont` grew +6B (`JSR $00453E` +
+`BRA.S yield`; cave 198->204B/102 words, `COOP_YIELD_PC/CONT` unchanged) so
+the guest's own ground clamp runs against the companion ctx on every
+dispatcher resume — the dispatcher `$0031B2` tail-JMPs ctx+4 with a4=ctx and
+`$00453E` preserves a4. No host-side surface formula (see the h-table
+residual below). Host (`boogerman_coop.c`): the `FF0A5A` floor clamp was
+REMOVED; per hook it pokes `+$1E`(dy)=0 — making the clamp's ride pre-check
+`$004744` take the `beq $47EE` return-0 safe-skip path (no ride coupling in
+v1) — and refreshes `+$26`(y1)=wy+$18 (fresh feet; y1 is stale between
+integration and the next resume otherwise). Jump gates on the clamp-zeroed
+vy (`+$38`==0 => grounded); gravity `+$40` always (ledge walks must fall),
+capped `$600` (anti-tunnel vs the 2-row scan window). Clamp fields written on
+a snap: `$24`(y0)/`$18`(wy)/`$26`(y1)/`$1E`(dy) + `$38`(vy)=0.
+
+**MEASURED (field row 16, spawn ground):** surface y1=$100 => companion rests
+wy=$E8 (was $E0 = feet $F8, floating 8px high — the invisible floor).
+Standing churn wy $E8/$E9 = the guest-native 1px sink+restore (same as guest
+objects; the clamp only snaps when d3<0). Staircase (map cols 36-43, solid
+rows 15->12: CD9B/D195/D3A2/CFAE/D335/D19C/C1AB/CFEE/D19C/C1AB tiles,
+(X&$FC00)>=$4000): walking right ramps wy $E8->$A8 from col 36 (X $240)
+smoothly (the 2-row window catches each ~16px step) and the companion walks
+the row-12 platform (cols 44-65, surface $C0 => wy $A8) to X $2E1+. Jump:
+apex wy $B3 = 53px rise (vy0 -$500), lands back on the surface. Residuals:
+53px cannot reach the row-10/11 branch tops (~80px up; guest-player jump
+parity not RE'd); ledge falls have no bottom-kill.
+
+**H-TABLE MYSTERY (OPEN):** the clamp's h comes from word[$F58+idx],
+idx=(((tile>>10)-$10)&$1F)<<5 + ((X&$F)<<1). Static decode for the spawn
+tile C043/X=$80 gives idx 0 => h=$23=35 => surface $ED, but the runtime
+rests y1=$100 (effective h=16; word[$F62]=$0010 matches that). `$F58` holds
+14-byte records [0023][2000][0000][VAR1][VAR2][0010][0020], not a plain
+height array; the table is static (no OBJ-TL writes f2061-f7099). Probed:
+mask polarity, col/row math, dump offsets, tile identity, animation,
+byte-vs-word reads, re-disasm from $45B8 — unresolved. Resolution by design:
+the cave calls `$00453E`; nothing host-side replicates the formula.
+
+Field map facts (WRAM dump f6467): ground row 16 solid cols 0-37 (X
+$000-$25F), gap cols 38-70 (slope tiles D56D/D960/C16C/DA26/CFAE/D335/...
+rows 12-15), row-12 platform cols 42-65 (X $2A0-$41F, C043/C0A1/C046/C044),
+overhead branches cols 4-10 + 32-36 (rows 10-11, 4C2D/5030/8039-803A/80C9/
+4D13/502F — all solid-class), spawn X $80 (companion $98 = FF0A58+$18).
+Tooling: `tools/s168-coop-collision.input`; battery s168 sections
+(Win+Linux, wy-tap gated); parsers `.qwen/tmp/s168-*.py` (scratch).

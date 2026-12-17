@@ -199,6 +199,43 @@ check engine-coop-damage-nohalt $nh
 grep -q 'RUN_DONE frames=' "$CAP/s166dmg.log"; check engine-coop-damage-done $?
 rm -f "$INI"
 
+# --- s168 M7d d4(1): co-op companion tile collision (F-009) ----------------
+# Cave yield_cont JSRs the guest ground clamp $00453E (a4 = companion ctx);
+# host pokes dy=0 ($4744 safe-skip), refreshes y1=wy+$18, jump gated on the
+# clamp-zeroed vy. Probe input: settle on flat ground row 16, walk, jump,
+# walk, then walk the slope staircase (map cols 36-43) onto the row-12
+# platform (cols 44-65). Gated via wy taps (FF1B86, field frames 6400-8399):
+# rest $E8 = surface $100 - feet $18 (d2 invisible floor was $E0), apex <
+# $E0 (measured $B3), platform rest $A8 >= 8 (the climb; surface $C0 - $18),
+# no fall-through (max <= $F0), no halt, done.
+echo '== s168 d4: co-op companion tile collision (guest clamp $453E) =='
+printf '[coop]\nmode = 1\n' > "$INI"
+GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1B84,1B86 GENESIS_RUN_DONE=1 \
+  "$E" "$U" --input-script "$R/native/tools/s168-coop-collision.input" --capture-out "$CAP/s168lcol" --capture-to 8300 --capture-every 8300 > "$CAP/s168lcol.log" 2>&1
+grep -E 'RUN_DONE' "$CAP/s168lcol.log"
+grep -q '\[COOP\] companion ctx=' "$CAP/s168lcol.log"; check engine-coop-collision-spawned $?
+WYV=$(grep -oE 'f=(6[4-9][0-9][0-9]|7[0-9][0-9][0-9]|8[0-3][0-9][0-9]) pc=[0-9A-Fa-f]{6} a=FF1B86 v=[0-9A-Fa-f]{6}' "$CAP/s168lcol.log" \
+      | grep -oE 'v=[0-9A-Fa-f]{6}' | cut -d= -f2 | sort)
+WMIN=$(echo "$WYV" | head -1); WMAX=$(echo "$WYV" | tail -1)
+REST=$(echo "$WYV" | grep -c '0000E8')
+RESTA8=$(echo "$WYV" | grep -c '0000A8')
+if [ -n "$WMIN" ] && [ -n "$WMAX" ]; then
+  echo "companion-wy min=$WMIN max=$WMAX rest-e8=$REST rest-a8=$RESTA8 (expect min<E0, max<=F0, rest>=8, a8>=8)"
+  [ $((16#$WMIN)) -lt $((16#E0)) ]; check engine-coop-collision-jumps $?
+  [ $((16#$WMAX)) -le $((16#F0)) ]; check engine-coop-collision-nofall $?
+  [ "$REST" -ge 8 ]; check engine-coop-collision-settles $?
+  [ "$RESTA8" -ge 8 ]; check engine-coop-collision-climbs $?
+else
+  check engine-coop-collision-jumps 1
+  check engine-coop-collision-nofall 1
+  check engine-coop-collision-settles 1
+  check engine-coop-collision-climbs 1
+fi
+if grep -q 'HALT st=' "$CAP/s168lcol.log"; then nh=1; else nh=0; fi
+check engine-coop-collision-nohalt $nh
+grep -q 'RUN_DONE frames=' "$CAP/s168lcol.log"; check engine-coop-collision-done $?
+rm -f "$INI"
+
 echo '== co-op ON + P2-only route: P2 edges land in the guest joy block =='
 printf '[coop]\nmode = 1\n' > "$INI"
 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E \

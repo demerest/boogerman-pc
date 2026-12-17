@@ -94,5 +94,15 @@ spawn_done:
 
 yield:                          ; companion per-frame logic = just yield;
     JSR     $0031E0             ; host hook sets impulses + SAT before this runs
-yield_cont:
+yield_cont:                     ; s168 d4: the dispatcher resumes us HERE with
+                                ; a4 = companion ctx, so call the guest's own
+                                ; ground clamp (F-009): $453E scans the 2 rows
+                                ; under the feet (y1 = ctx+$26, poked fresh by
+                                ; the host each hook), snaps y0/wy/y1/dy to the
+                                ; tile surface and zeroes +$38 (vy) on landing
+                                ; = the host's grounded signal. Its ride
+                                ; pre-check $4744 sees dy=+$1E poked 0 by the
+                                ; host and takes the beq -> $47EE return-0 path
+                                ; (no ride coupling in v1). $453E preserves a4.
+    JSR     $00453E
     BRA.S   yield               ; continuation saved into ctx+4 by $0031E0

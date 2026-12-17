@@ -420,6 +420,49 @@ Check 'engine-coop-damage-done' ([bool](Select-String -Path "$cap\s166dmg.log" -
 Remove-Item $ini -ErrorAction SilentlyContinue
 ClearGenesisEnv
 
+# --- s168 M7d d4(1): co-op companion tile collision (F-009) ----------------
+# The cave's yield_cont JSRs the guest's own ground clamp $00453E (a4 =
+# companion ctx from the dispatcher); the host pokes dy=0 ($4744 safe-skip
+# path), refreshes y1=wy+$18 each hook, and gates the jump on the clamp-
+# zeroed vy. s168-coop-collision.input: settle on flat ground row 16, walk
+# right, jump, walk again, then walk the slope staircase (map cols 36-43)
+# onto the row-12 platform (cols 44-65). Gated via the wy taps (FF1B86,
+# field frames 6400-8399): rest at surface-$18 = $E8 (d2's invisible floor
+# was $E0 = feet $F8 floating 8px high), jump apex < $E0 (measured $B3),
+# platform rest $A8 >= 8 (the climb; surface $C0 - $18), no fall-through
+# (max <= $F0; the standing churn is $E8/$E9), no halt, done.
+echo '== s168 d4: co-op companion tile collision (guest clamp $453E) =='
+Set-Content -Path $ini -Value "[coop]`nmode = 1`n" -Encoding ASCII
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '1B84,1B86'
+$env:GENESIS_RUN_DONE = '1'
+& $E $U --input-script "$nat\tools\s168-coop-collision.input" --capture-out "$cap\s168col" --capture-to 8300 --capture-every 8300 > "$cap\s168col.log" 2>&1
+Show "$cap\s168col.log" 'RUN_DONE'
+Check 'engine-coop-collision-spawned' ([bool](Select-String -Path "$cap\s168col.log" -Pattern '\[COOP\] companion ctx='))
+$wy = @(Select-String -Path "$cap\s168col.log" -Pattern 'f=(6[4-9][0-9][0-9]|7[0-9][0-9][0-9]|8[0-3][0-9][0-9]) pc=[0-9A-Fa-f]{6} a=FF1B86 v=([0-9A-Fa-f]{6})' |
+    ForEach-Object { [Convert]::ToInt32($_.Matches[0].Groups[2].Value, 16) })
+if ($wy.Count) {
+    $wmin = ($wy | Measure-Object -Minimum).Minimum
+    $wmax = ($wy | Measure-Object -Maximum).Maximum
+    $rest = @($wy | Where-Object { $_ -eq 0x00E8 }).Count
+    $restA8 = @($wy | Where-Object { $_ -eq 0x00A8 }).Count
+    # s168: plain interpolation only — '$('{0,4:X}' -f $var)' throws a
+    # context-dependent FormatError here despite working standalone (runs 1-3).
+    "companion-wy min=$wmin max=$wmax rest-e8=$rest rest-a8=$restA8 (decimal; expect min<224, max<=240, rest>=8, a8>=8)"
+    Check 'engine-coop-collision-settles' ($rest -ge 8)
+    Check 'engine-coop-collision-jumps' ($wmin -lt 0x00E0)
+    Check 'engine-coop-collision-climbs' ($restA8 -ge 8)
+    Check 'engine-coop-collision-nofall' ($wmax -le 0x00F0)
+} else {
+    Check 'engine-coop-collision-settles' $false
+    Check 'engine-coop-collision-jumps' $false
+    Check 'engine-coop-collision-climbs' $false
+    Check 'engine-coop-collision-nofall' $false
+}
+Check 'engine-coop-collision-nohalt' (-not [bool](Select-String -Path "$cap\s168col.log" -Pattern 'HALT st='))
+Check 'engine-coop-collision-done' ([bool](Select-String -Path "$cap\s168col.log" -Pattern 'RUN_DONE frames='))
+Remove-Item $ini -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
 echo '== engine co-op ON + P2-only route: P2 edges land in the guest joy block =='
 # taps FF0504 (held) / FF050A (prev) / FF050E (rising-edge change). coop-p2.input
 # presses RIGHT@400, B@2200, C@2400, DOWN@2600, UP@2800 on P2 only.

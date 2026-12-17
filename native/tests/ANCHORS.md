@@ -212,6 +212,35 @@ boot→title→START→DOWN→crawl→field, then P1 idles and P2 drives the com
   builder, before the V-int DMA). Appearance is a self-calibrated placeholder
   (first live guest sprite pattern); dedicated companion art is a later stage.
 
+s168 M7d d4(1) companion tile collision (`tools/s168-coop-collision.input`,
+`[coop] mode = 1`, `GENESIS_OBJ_TL_ADDRS=1B84,1B86`, `--capture-to 8300`):
+the cave's yield_cont JSRs the guest ground clamp `$00453E` (dispatcher runs
+it with a4 = companion ctx); the host pokes dy=0 ($4744 safe-skip path),
+refreshes y1=wy+$18 each hook, and gates the jump on the clamp-zeroed vy.
+Input phases: settle, walk+jump+walk on flat ground, then walk right onto
+the slope staircase (map cols 36-43, solid rows 15->12) and across the
+row-12 platform (cols 44-65, X $2C0-$41F); HP pokes bracket the enemy band.
+Field-phase wy taps (FF1B86, f6400-8399 only):
+- `engine-coop-collision-spawned`: `[COOP] companion ctx=` present.
+- `engine-coop-collision-settles`: wy == $00E8 (ground row 16 surface $100 -
+  feet offset $18) >= 8 samples. d2's invisible floor was $E0 (feet $F8,
+  8px high); the standing churn $E8/$E9 is the guest-native 1px sink+restore.
+- `engine-coop-collision-jumps`: wy min < $E0 (measured apex $B3 = 53px rise
+  with vy0 -$500, gravity +$40 per 2-frame hook, fall cap $600).
+- `engine-coop-collision-climbs`: wy == $00A8 (row-12 platform surface $C0 -
+  $18) >= 8 samples — the staircase climb ramps $E8->$A8 starting at col 36
+  (X $240, the CD9B row-15 step; measured f7571+) and the companion walks
+  the platform to X $2E1+ (wx taps).
+- `engine-coop-collision-nofall`: wy max <= $F0 (a fall-through companion
+  exceeds it within frames; the probe's field max was $ED).
+- `engine-coop-collision-nohalt` / `-done`: no `HALT st=`; `RUN_DONE frames=`.
+Supersedes the d2 note "RIGHT is clamp-limited at the spawn bound" (the floor
+is now the per-X guest clamp, not the config spawn Y; RIGHT walks freely).
+Residuals: the 53px jump cannot reach the row-10/11 branch tops (~80px up —
+guest-player jump parity is not RE'd; branch landings need a stronger jump
+decision), and walking off a ledge now falls (real physics) with no
+bottom-kill handling yet.
+
 P2 edge proof (`tools/coop-p2.input`, `[coop] mode = 1`,
 `GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E`, `--capture-to 3100`):
 P2-only presses RIGHT@400, B@2200, C@2400, DOWN@2600, UP@2800 (GPAD bits
