@@ -169,6 +169,10 @@ RETRACTED/SUPERSEDED markers.
 - s161 (2026-12-04): M7d d1 P2 liveness (host-side, NO guest mod) — engine logical_players=2 + [coop] mode gate (OFF forces P2 device NONE, COMPANION enables it); launcher CO-OP row (menu idx7, QUIT→8) + CONTROLS P1/P2 page; coop-p2.input proves P2 edges land in FF0504/050A/050E (rising-edge change mask, s160 "XOR press+release" note SUPERSEDED); co-op OFF and ON-with-no-P2-input census+f13000 hash unchanged Win+Linux; hybrid profiles untouched (logical_players=1).
 - s162 (2026-12-04): standing harness workflow (DOCS ONLY, no code/build/battery) — run the regression battery as a background shell + END THE TURN (notification-driven), never sleep-poll; HARNESS §3 + QWEN.md quick-ref pointer. Token cost is the polling, not the harness; cheaper-subagent delegation judged marginal (privacy override ⇒ paid only, drift verdict needs judgment, keep CHECK lines/hash in main transcript).
 - s163 (2026-12-04): M7d d2 COMPANION prototype (engine, US) — injected 68K cave $03003C (new self-tested assembler tools/s163-asm68k.py) patched over $000776; companion = real guest chain object via create $002CDA gated on 120 settled gameplay frames; P2→impulse host hook $000776 + guest integration $002752; render hook $000782 inserts SAT entry 76 into the VDP sprite link chain. RE CORRECTIONS: $FF0AAA=spawn table (not render), sprites=SAT mirror $FF146E, allocator $002E30/create $002CDA/dispatcher $0031B2, $FF02BC=VRAM-tile bitmap, coll X/Y swapped in s126. Fixed: cave JMP→RTS stack leak, arena-churn spawn crash, SAT self-loop crash, case-insensitive nohalt check. Win 55/51 PASS (4 pre-existing hybrid FAILs) + Linux 41/41 ALL PASS; OFF f13000 hash 85BE2764… EXACT both; s161 full-route ON hash anchor RETIRED (coop ON in-level is a mod).
+- s164 (2026-12-09): M7d d3a companion field inits (cave spawn sets hit-category ctx+$2C=1 + health ctx+$30=5, gate verified) + contact-destroy findings (contact = instant destroy via $32D8/$32F6 zero-fill; damage pipeline $3744 never fires — victim table P1-addressed); probes s164-d3-hit.input + v5 discriminator.
+- s165 (2026-12-16): M7d d3 contact-destroy ATTRIBUTED+FIXED — camera-cull sweep $305E reloads off-view companion resume from the def table via garbage ctx+$E -> stray control -> destroy tail $A486 -> arena zero-fill -> HALT PC=0; cave pins ctx+$8 bit6 (guest cull-skip); probe CLEAN 9001f; s164 blemish corrections; Win 51/55 + Linux 41/41.
+- s166 (2026-12-17): M7d d3b host-side damage reaction (Option A, user-approved) — threat scan (live chain, cat!=0, hp>0, Chebyshev<=28px), hp−1 + 64-call invuln flicker, KO->90->respawn beside player; guest hit system P1-addressed end-to-end => guest-code resume CLOSED; probe-proven (natural hit 5→4 threat FF1A66, KO/respawn +90 exact); +4 checks/platform; Win 55/59 + Linux 45/45.
+- s167 (2026-12-17): co-op play-test feedback triage (DOCS ONLY, no code/build/battery) — icon-like companion = intentional s163 placeholder art (F-008); no platform collision = unimplemented d2 floor clamp at FF0A5A (F-009); d4 restaged: tile collision + dedicated art first, then camera leash + transition lifecycle; index lines backfilled s164–s166.
 
 ## Log
 
@@ -5280,4 +5284,47 @@ RETRACTED/SUPERSEDED markers.
     pattern), then d5 (ship). Still open: hybrid drift bisect (Next Work 8),
     raster-phase hardening (Next Work 9), F-001 after M7, user play-test of
     the damage feel (invuln length, friendly-fire edge, 28px range).
+- **Session 167 (2026-12-17): co-op PLAY-TEST feedback triage (DOCS ONLY, no
+  code/build/battery). The user played COMPANION mode and reported three
+  items; both open questions answered from the code: the icon-like companion
+  look is the INTENTIONAL s163 placeholder art, and the missing platform
+  collision is UNIMPLEMENTED as scoped (d2 floor clamp = config spawn Y
+  `FF0A5A`). Logged F-008 (art) + F-009 (collision); d4 restaged: tile
+  collision + dedicated art first, then camera leash + transition lifecycle.
+  Index lines backfilled s164–s166 (pre-existing gap: full entries existed
+  without index lines).**
+  * USER REPORT (2026-12-17, playable build, US, PC): (1) "Companion
+    character model looks the same as an icon near number of lives, and not
+    like main character model. Is it intentional temporary placeholder or a
+    bug?" (2) movement + jumps seem to work, but "smaller model makes it not
+    obvious" how they differ from P1. (3) "Collisions for companion are not
+    working (jump on the branch at the very beginning of the level). As far
+    as I know it is not implemented yet, right?"
+  * ANSWER (1) = intentional placeholder, not a bug: `boogerman_coop_render()`
+    self-calibrates size + pattern from the first live guest SAT sprite (s163
+    "placeholder sprite art (self-calibrated)"), so the companion draws as
+    that borrowed small tile (user reads it as the lives icon); no animation,
+    no dedicated art (s163 explicitly deferred "dedicated art" to d3/d4).
+    => F-008.
+  * ANSWER (3) = correct, unimplemented: `boogerman_coop_frame()` walks the
+    companion on an invisible floor at the config spawn Y (`FF0A5A`) with
+    fixed gravity (+$0040/frame) and jump impulse (−$0500); platforms,
+    branches and slopes are not detected (the floor clamp comment says "no
+    tile collision in the d2 prototype; that is d3/d4"; d3 shipped damage
+    first). => F-009.
+  * ANSWER (2): movement/jump are host-side impulses folded by the guest
+    integrator (`$0026D4`/`$002752`) — there is no animation/attack/boost
+    differentiation from P1 yet; flick/attack was explicitly deferred in s163.
+  * ACTIONS: FEEDBACK F-008/F-009 (status confirmed; fix slots in ROADMAP
+    3d d4); ROADMAP M7 state bumped to s167 + d4 restaged IN ORDER:
+    (1) tile collision (RE candidates from RAM_MAP notes: ground clamp
+    `0045F4`/`004600`, solid-platform top `0027D8`, map ptrs `FF0A7A`/
+    `FF0A38` + tile-attr mask `4000` @ `45E8`/`45F0`), (2) dedicated art,
+    (3) camera leash + resources, (4) transition lifecycle. No code change =>
+    no build, no battery, no make-playable (s162 precedent).
+  * => Next: d4(1) companion tile collision (F-009) — the top playability
+    gap; then dedicated art (F-008), camera leash, transition lifecycle, d5
+    (ship). Still open: hybrid drift bisect (Next Work 8), raster-phase
+    hardening (Next Work 9), F-001 after M7, v1 damage-feel tuning (invuln
+    ~2.1s, friendly-fire, 28px) pending further play-test.
 

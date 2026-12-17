@@ -47,7 +47,7 @@ verifiable much sooner.
 
 ## Milestones
 
-State as of session 166 (2026-12-17). Per-session evidence lives in
+State as of session 167 (2026-12-17). Per-session evidence lives in
 SESSIONS.md (indexed); the ordered open plan lives in Next Work below.
 s149 restructure: session history split out of this file; harness rules
 consolidated in HARNESS.md; user reports tracked in FEEDBACK.md; regression
@@ -105,7 +105,10 @@ constants in ../tests/ANCHORS.md.
   guest's own cat/hp signals, health −1 + invuln flicker, KO→respawn;
   probe-proven (natural hit hp 5→4 + KO/respawn +90 exact). The guest hit
   system is P1-addressed end-to-end, so guest-code resume is closed.
-  Camera leash + level-transition lifecycle = d4.
+  User co-op PLAY-TEST 2026-12-17 (F-008/F-009): the icon-like companion =
+  the s163 placeholder art (intentional), missing platform collision =
+  unimplemented d2 floor clamp (confirmed) ⇒ d4 restaged: companion tile
+  collision + dedicated art first, then camera leash + transition lifecycle.
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
   (Next Work item 8), not caused by level select.
@@ -341,17 +344,33 @@ restaged d0-d5 / e1-e4).
           v1 feel items for user play-test: invuln counts hook calls (~2.1s
           vs guest ~1.07s), P1 projectiles count as threats (friendly fire),
           28px range.)
-      d4. Camera leash + resource policy: the single camera (`$FF0698`,
+      d4. Companion world fidelity + lifecycle — RESTAGED s167 by the user
+          co-op play-test (F-008/F-009). IN ORDER:
+          (1) TILE COLLISION (F-009, top priority — the companion currently
+          walks on an invisible floor at the config spawn Y `FF0A5A` with
+          fixed gravity and passes through every platform/branch): RE the
+          guest's ground lookup (candidates from the RAM_MAP RE notes: ground
+          clamp `0045F4`/`004600`, solid-platform top `0027D8` = toilet Y
+          `$81`, map ptrs `FF0A7A`/`FF0A38` + tile-attr mask `4000` @
+          `45E8`/`45F0`), then give the companion a real per-X floor height
+          (host-side lookup replacing the `FF0A5A` clamp in
+          `boogerman_coop_frame()`; probe = walk/jump onto the level-1 start
+          branch).
+          (2) DEDICATED ART (F-008): replace the self-calibrated placeholder
+          (first live guest sprite pattern — renders as a small icon) with
+          real companion sprites.
+          (3) Camera leash + resource policy: the single camera (`$FF0698`,
           clamps `0017A0`/`00175E`) keeps following P1 and the companion is
           leashed to the window (a shared/average camera is a separate, later
           decision). Lives `$FF022E` / throws `$FF023C` / burps `$FF023E` /
           score stay GLOBAL (shared party resources) — documented in PLAY.txt;
           health is already per-object (`ctx+$30` = `$FF1A3E`; the companion
-          reacts to damage host-side since s166). ALSO d4: companion
-          lifecycle across level transitions — the guest's arena churn
-          (field-entry double-wipe pattern f6064/f6241, `$2F4A`) wipes the
-          companion ctx on re-init; re-spawn policy needed (s166: single-level
-          runs survive to capture end, no unexplained mid-run loss).
+          reacts to damage host-side since s166).
+          (4) Companion lifecycle across level transitions — the guest's arena
+          churn (field-entry double-wipe pattern f6064/f6241, `$2F4A`) wipes
+          the companion ctx on re-init; re-spawn policy needed (s166:
+          single-level runs survive to capture end, no unexplained mid-run
+          loss).
       d5. Ship: canonical battery additions (Win+Linux) + ANCHORS entries,
           PLAY.txt, EU parity decision (EU PCs differ by ~`$36`; EU stays out
           of scope until the US companion is proven), public v0.7.0

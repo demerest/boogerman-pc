@@ -47,6 +47,27 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-009 — Companion does not collide with level geometry (walks through platforms/branches)
+- **Reported:** 2026-12-17 (post-s166), playable build, US, PC. User: "Collisions
+  for companion are not working (jump on the branch at the very beginning of the
+  level). As far as I know it is not implemented yet, right?"
+- **Status:** confirmed — NOT A BUG, unimplemented by design: the d2 prototype walks
+  the companion on an invisible floor at the config spawn Y (`FF0A5A`) with fixed
+  gravity/jump impulses (`boogerman_coop.c` floor clamp; s163 listed collision under
+  "d3/d4"; d3 shipped damage first). Platforms, branches and slopes are not detected.
+  Fix = companion world collision, head of ROADMAP 3d d4. User re-test after fix.
+
+### F-008 — Companion looks like a small icon near the lives counter, not Boogerman
+- **Reported:** 2026-12-17 (post-s166), playable build, US, PC. User: "Companion
+  character model looks the same as an icon near number of lives, and not like main
+  character model. Is it intentional temporary placeholder or a bug?"
+- **Status:** confirmed — INTENTIONAL PLACEHOLDER, not a bug (s163 documented
+  "placeholder sprite art (self-calibrated)"): the render hook borrows the size +
+  pattern of the first live guest sprite, so the companion draws as that borrowed
+  small tile (user reads it as the lives icon); no animation, no dedicated art.
+  Fix = dedicated companion art, ROADMAP 3d d4 (after collision). User re-test
+  after fix.
+
 ### F-007 — LEVEL SELECT boots to the title, then START goes to level 1 as usual
 - **Reported:** 2026-12-01 (post-s153), v0.5.3, US, PC. User: "Level Select
   just loads game title for me instead and I proceed to level 1 as usual
