@@ -2212,3 +2212,26 @@ overhead branches cols 4-10 + 32-36 (rows 10-11, 4C2D/5030/8039-803A/80C9/
 4D13/502F — all solid-class), spawn X $80 (companion $98 = FF0A58+$18).
 Tooling: `tools/s168-coop-collision.input`; battery s168 sections
 (Win+Linux, wy-tap gated); parsers `.qwen/tmp/s168-*.py` (scratch).
+
+## s169: PLAYER SPRITE UPLOADER SAT RANGE + companion clone slots (US)
+(2026-12-18). Dump-diff RE (`captures-us/s169/sat-{idle,jump,walk}.bin`,
+`tools/s169-sat-probe.input`, parser `.qwen/tmp/s169-satdiff.py`): the
+per-frame player sprite uploader (unemitted def-block code, s163) writes SAT
+mirror entries **21-28**. The LIVE subset is the current animation pose:
+stand/walk/jump on the probe all use 21-24 (patterns 0531/0541/0549/054D-054B;
+Boogerman tile range 0531-0555); 25-28 are parked pose reserves (Y=$0180,
+stale patterns 0548-0555). Identification: the walk dump shifts 21-24 together
+(+51) with the camera (screen-anchored cluster) while HUD 0-20 and enemies
+move differently; the jump dump re-poses the same four (limbs splay). Entry 76
+($FF16CE, the s163 companion slot) borrows entry 0's pattern 86DF = the HUD
+lives-icon tile (the F-008 icon look, confirmed); its Y reads $0180 in a dump
+taken during an invuln-flicker frame (the render hook skips the insert then).
+**Clone slots 76-79** are unused by the guest (parked, pattern 0, never in the
+builder chain). The s169 render hook clones the live subset into 76-79 with
+word1/word2 verbatim (size + flip + pose tiles) and Y/X translated by the
+companion-player WORLD delta — screen = world - cam + bias is
+translation-invariant, so no per-sprite offsets are needed. Residual: the
+21-28 range is proven on the level-1 field only; the companion mirrors P1's
+frame (no per-companion animation state yet). Tooling:
+`tools/s169-sat-probe.input` + `tools/s169-coop-art.input`; battery s169
+sections (Win+Linux, `[COOP-ART]` gate); ANCHORS s169 block.

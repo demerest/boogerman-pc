@@ -1,0 +1,23 @@
+# s169 M7d d4(2): companion art probe (F-008) — visual + gate evidence.
+# Prefix = s168 stable prefix (companion spawns at the player). P1 jumps once
+# (pose change), then the run continues to --capture-to so the tail PNG shows
+# P1 + the companion clone side by side. Run with GENESIS_COOP_ART_CHECK=1:
+# the render hook prints one [COOP-ART] n=<live player tiles> match=<readback>
+# line (battery gate). RE basis: SESSIONS s169 (player SAT entries 21-28,
+# clone slots 76-79, translation = companion-player world delta).
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+PLAYER 2
+WAIT_RAM16 0xFF1B9E 0x0005
+WAIT 300
+PLAYER 1
+PRESS B 2
+WAIT 60
+# Run on to --capture-to for the tail PNG + RUN_DONE.

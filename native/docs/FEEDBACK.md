@@ -51,8 +51,9 @@ Keep ROMs out of report zips.
 - **Reported:** 2026-12-17 (post-s166), playable build, US, PC. User: "Collisions
   for companion are not working (jump on the branch at the very beginning of the
   level). As far as I know it is not implemented yet, right?"
-- **Status:** fixed s168 — harness-proven; user re-test pending (playable/
-  refreshed). The cave's yield_cont now JSRs the guest ground clamp `$00453E`
+- **Status:** fixed s168 — harness-proven; **USER-CONFIRMED 2026-12-18**
+  (playable build, US, PC): "Collisions are seem to be working." The cave's
+  yield_cont now JSRs the guest ground clamp `$00453E`
   (real per-X surface; the d2 `FF0A5A` invisible-floor clamp removed, host
   pokes dy=0 + refreshes y1 each hook). Probe `s168-coop-collision.input`:
   settle $E0->$E8, staircase climb onto the row-12 platform ($E8->$A8), jump
@@ -69,7 +70,14 @@ Keep ROMs out of report zips.
   pattern of the first live guest sprite, so the companion draws as that borrowed
   small tile (user reads it as the lives icon); no animation, no dedicated art.
   Fix = dedicated companion art, ROADMAP 3d d4 (after collision). User re-test
-  after fix.
+  after fix. **Fix landed s169** (harness-proven: the render hook clones the
+  player's own live SAT entries — the guest's Boogerman tiles + current pose —
+  into slots 76-79; tail PNG shows two Boogermans). User re-test pending.
+- **Update 2026-12-18 (post-s168 play-test):** collisions confirmed working
+  (F-009) and "I see damage blinking effect" — the s166 d3b invuln flicker is
+  field-visible. Damage-feel verdict EXPLICITLY DEFERRED by the user until a
+  "proper character model and animations" exist => d4(2) art is the gate for
+  the v1 damage-feel tuning items (invuln ~2.1s, friendly-fire, 28px).
 
 ### F-007 — LEVEL SELECT boots to the title, then START goes to level 1 as usual
 - **Reported:** 2026-12-01 (post-s153), v0.5.3, US, PC. User: "Level Select

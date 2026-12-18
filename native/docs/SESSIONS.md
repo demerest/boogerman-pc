@@ -5405,4 +5405,69 @@ RETRACTED/SUPERSEDED markers.
     open. Still open: hybrid drift bisect (Next Work 8), raster-phase
     hardening (Next Work 9), F-001 after M7, v1 damage-feel tuning pending
     play-test.
+- **Session 169 (2026-12-18): M7d d4(2) companion DEDICATED ART (F-008) —
+  the render hook clones the PLAYER's own live SAT entries into the unused
+  slots 76-79 (translated by the companion-player world delta), so the
+  companion draws as Boogerman with P1's current animation frame instead of
+  the borrowed HUD tile. Tail PNG: two Boogermans. Battery +3 checks/platform
+  Win 69/65 (4 pre-existing hybrid drift, Next Work 8) + Linux 55/55 ALL
+  PASS; OFF f13000 hash EXACT both; playable/ refreshed.**
+  * USER REPORT (2026-12-18, playable build, US, PC): "Collisions are seem to
+    be working. I see damage blinking effect but I can't say anything about
+    'damage-feel' until proper character model and animations got
+    implemented." => F-009 USER-CONFIRMED; F-008 note: damage-feel tuning
+    (invuln ~2.1s, friendly-fire, 28px) stays deferred by the user until
+    model+animations are re-tested; the s166 invuln flicker is field-visible.
+  * RE (dump-diff, `tools/s169-sat-probe.input` -> captures-us/s169/sat-
+    {idle,jump,walk}.bin, parser .qwen/tmp/s169-satdiff.py): the player
+    uploader writes SAT entries 21-28; the LIVE subset is the current pose
+    (stand/walk/jump all 21-24, patterns 0531/0541/0549/054D-054B; 25-28
+    parked reserves Y=$0180). Identification: walk dump shifts 21-24 +51
+    together WITH the camera (screen-anchored cluster) while HUD/enemies
+    differ; jump dump re-poses the same four (limb splay). Entry 76 borrowed
+    entry 0's pattern 86DF = the HUD lives-icon tile (F-008 icon confirmed at
+    the pixel level); entry 76 read Y=$0180 in the idle dump = a flicker-skip
+    frame (the render hook skips the insert while s_invuln&2), the jump dump
+    caught it live at Y=$0110. Clone slots 76-79 unused by the guest (parked,
+    pattern 0, never in the builder chain).
+  * DESIGN (clone, not new art): screen = world - cam + bias is
+    translation-invariant => clone_i = P_i + (comp - player) world delta
+    re-poses the companion with the player's exact frame; word1/word2 copied
+    verbatim (size + flip + pose tiles follow); live subset filtered at clone
+    time (pose-following), capped at 4 (slots 76-79); sub-chain 76->..->0
+    appended at the builder chain tail with the s163 self-loop guard. No
+    per-sprite offsets, no ROM-derived art committed (public-safe: the guest's
+    own VRAM tiles at runtime).
+  * PROOF: `[COOP-ART] n=4 match=1 dwx=24 dwy=-8` IDENTICAL Win and Linux
+    (one-shot read-back self-check under GENESIS_COOP_ART_CHECK); tail PNG
+    captures-us/s169/frame_000001.png shows two Boogermans side by side
+    (companion mirrors P1's pose). Battery +3 checks/platform (art-clones/
+    nohalt/done; ANCHORS s169 block). Win TOTAL 69 / 65 PASS / 4 FAIL — the 4
+    are the pre-existing hybrid drift (Next Work 8), unchanged. Linux 55/55
+    ALL PASS. OFF: Win engine-off-byte-identical PASS + hash
+    85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C EXACT
+    Win AND Linux.
+  * RESIDUALS: the 21-28 uploader range is proven on the level-1 field only
+    (single-level d-stage scope); the companion mirrors P1's animation frame
+    rather than driving its own animation state (walk/jump frames keyed to
+    companion motion = later stage); poses that use parked slots 25-28 clone
+    correctly (live filter) but a pose using entries outside 21-28 would miss.
+  * PITFALLS: (1) a config write_file and the engine launch that reads it were
+    issued in the SAME parallel tool block — the first probe ran with coop OFF
+    (no settings.ini yet) and blocked on the hp gate; sequence config writes
+    before dependent runs. (2) `findstr | more` hangs the tool shell (pager).
+    (3) capture-to must exceed the last dump frame (the walk dump at ~f6924
+    missed a 6900 tail). (4) WSL python needs /mnt/s paths + os.path.join
+    (the .input's Windows-absolute dump paths are runner-side literals).
+    (5) DUMP_RAM = the whole 64KB work window (offset = addr - $FF0000); its
+    frame boundary can sit between the guest builder and the $000782 hook.
+  * TOOLING: `tools/s169-sat-probe.input` (RE dumps), `tools/s169-coop-art.input`
+    (art probe + gate); battery s169 sections (Win+Linux); ANCHORS s169 block;
+    RAM_MAP s169 section; parser .qwen/tmp/s169-satdiff.py (scratch).
+  * => Next: d4(3) camera leash + resource policy (lives/throws/burps/score
+    stay global; health per-object; camera $FF0698 leash), then d4(4)
+    transition lifecycle, d5 (ship: EU parity decision, public v0.7.0).
+    Still open: hybrid drift bisect (Next Work 8), raster-phase hardening
+    (Next Work 9), F-001 after M7, v1 damage-feel tuning pending the user's
+    model+animation re-test.
 

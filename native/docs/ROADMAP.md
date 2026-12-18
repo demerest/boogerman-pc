@@ -47,7 +47,7 @@ verifiable much sooner.
 
 ## Milestones
 
-State as of session 168 (2026-12-17). Per-session evidence lives in
+State as of session 169 (2026-12-18). Per-session evidence lives in
 SESSIONS.md (indexed); the ordered open plan lives in Next Work below.
 s149 restructure: session history split out of this file; harness rules
 consolidated in HARNESS.md; user reports tracked in FEEDBACK.md; regression
@@ -112,7 +112,12 @@ constants in ../tests/ANCHORS.md.
   d4(1) TILE COLLISION DONE s168 (F-009): cave yield_cont JSRs the guest
   ground clamp $00453E (host pokes dy=0 + refreshes y1; FF0A5A clamp
   removed); probe-proven settle/staircase/platform/jump; Win 66/62 + Linux
-  52/52, OFF hash EXACT. Next: d4(2) dedicated art (F-008).
+  52/52, OFF hash EXACT; USER-CONFIRMED 2026-12-18. d4(2) DEDICATED ART
+  DONE s169 (F-008): the render hook clones the player's own live SAT
+  entries (uploader range 21-28, live subset = pose) into slots 76-79,
+  translated by the companion-player world delta — the companion now draws
+  as Boogerman with P1's current animation frame (tail PNG: two Boogermans);
+  battery +3 checks/platform. Next: d4(3) camera leash + resources.
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
   (Next Work item 8), not caused by level select.
@@ -366,9 +371,17 @@ restaged d0-d5 / e1-e4).
           cannot reach branch tops (~80px up — guest jump parity not RE'd),
           ledge falls have no bottom-kill, h-table mystery (SESSIONS s168)
           open but moot by design (the cave calls $00453E itself).
-          (2) DEDICATED ART (F-008): replace the self-calibrated placeholder
-          (first live guest sprite pattern — renders as a small icon) with
-          real companion sprites.
+          (2) DONE s169: DEDICATED ART (F-008) — replace the self-calibrated
+          placeholder (first live guest sprite pattern = a HUD/lives tile, the
+          icon look) with the player's own art: the render hook clones the
+          player uploader's LIVE SAT entries (RE s169: range 21-28, live
+          subset = current pose; dump-diff proof captures-us/s169) into the
+          unused slots 76-79 translated by the companion-player world delta
+          (translation-invariant screen mapping; word1/word2 verbatim so size
+          + flip + pose tiles follow). Tail PNG: two Boogermans; companion
+          mirrors P1's animation frame (per-companion-state animation = later
+          stage); range proven on the level-1 field only. Damage-feel tuning
+          stays deferred by the user until model+animations are re-tested.
           (3) Camera leash + resource policy: the single camera (`$FF0698`,
           clamps `0017A0`/`00175E`) keeps following P1 and the companion is
           leashed to the window (a shared/average camera is a separate, later

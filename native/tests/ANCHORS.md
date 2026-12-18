@@ -241,6 +241,28 @@ guest-player jump parity is not RE'd; branch landings need a stronger jump
 decision), and walking off a ledge now falls (real physics) with no
 bottom-kill handling yet.
 
+s169 M7d d4(2) companion dedicated art (`tools/s169-coop-art.input`,
+`[coop] mode = 1`, `GENESIS_COOP_ART_CHECK=1`, `--capture-to 6900`):
+the render hook clones the PLAYER's own live SAT entries into the unused
+slots 76-79 instead of borrowing the first live entry (s163 placeholder = a
+HUD/lives tile, the F-008 icon). RE (`captures-us/s169` dump-diff,
+`sat-idle/jump/walk.bin`): the player uploader writes SAT entries 21-28; the
+LIVE subset is the current pose (stand/walk/jump on the probe = 21-24, patterns
+0531-0555; 25-28 parked pose reserves at Y=$0180); the walk dump shifts 21-24
+together with the camera (+51) = the screen-anchored player cluster. Clone
+translation = companion-player WORLD delta (screen = world - cam + bias is
+translation-invariant), so no per-sprite offsets; word1/word2 copied verbatim
+(size + flip + pose tiles follow).
+- `engine-coop-art-clones`: `[COOP-ART] n=[2-9] match=1` (one-shot read-back
+  self-check: >= 2 live tiles cloned and the pokes landed in the mirror).
+- `engine-coop-art-nohalt` / `-done`: no `HALT st=`; `RUN_DONE frames=`.
+Visual proof: the s169 tail PNG (`captures-us/s169/frame_000001.png`) shows
+two Boogermans side by side (companion mirrors P1's current animation frame).
+Residuals: the 21-28 range is proven on the level-1 field only (single-level
+d-stage scope); the companion mirrors P1's frame rather than driving its own
+animation state (per-state animation is a later stage); damage-feel tuning
+stays deferred by the user until model+animations are re-tested.
+
 P2 edge proof (`tools/coop-p2.input`, `[coop] mode = 1`,
 `GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E`, `--capture-to 3100`):
 P2-only presses RIGHT@400, B@2200, C@2400, DOWN@2600, UP@2800 (GPAD bits

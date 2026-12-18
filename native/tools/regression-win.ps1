@@ -463,6 +463,28 @@ Check 'engine-coop-collision-done' ([bool](Select-String -Path "$cap\s168col.log
 Remove-Item $ini -ErrorAction SilentlyContinue
 ClearGenesisEnv
 
+# --- s169 M7d d4(2): co-op companion dedicated art (F-008) ------------------
+# The render hook clones the PLAYER's own live SAT entries (the guest uploader's
+# Boogerman tiles + current pose; RE s169: player entries 21-28, live subset =
+# pose) into the unused clone slots 76-79, translated by the companion-player
+# world delta (screen = world - cam + bias is translation-invariant). Replaces
+# the s163 self-calibrated placeholder that borrowed the first live entry (a
+# HUD/lives tile = the F-008 "icon" look). s169-coop-art.input: stable prefix +
+# one P1 jump; GENESIS_COOP_ART_CHECK gates the one-shot read-back self-check.
+# Gated: n >= 2 live tiles cloned with match=1, no halt, done. Visual proof:
+# captures-us/s169 tail PNG shows two Boogermans.
+echo '== s169 d4: co-op companion art = clone of the player SAT entries =='
+Set-Content -Path $ini -Value "[coop]`nmode = 1`n" -Encoding ASCII
+$env:GENESIS_COOP_ART_CHECK = '1'
+$env:GENESIS_RUN_DONE = '1'
+& $E $U --input-script "$nat\tools\s169-coop-art.input" --capture-out "$cap\s169art" --capture-to 6900 --capture-every 6900 > "$cap\s169art.log" 2>&1
+Show "$cap\s169art.log" 'COOP-ART'
+Check 'engine-coop-art-clones' ([bool](Select-String -Path "$cap\s169art.log" -Pattern '\[COOP-ART\] n=[2-9] match=1'))
+Check 'engine-coop-art-nohalt' (-not [bool](Select-String -Path "$cap\s169art.log" -Pattern 'HALT st='))
+Check 'engine-coop-art-done' ([bool](Select-String -Path "$cap\s169art.log" -Pattern 'RUN_DONE frames='))
+Remove-Item $ini -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
 echo '== engine co-op ON + P2-only route: P2 edges land in the guest joy block =='
 # taps FF0504 (held) / FF050A (prev) / FF050E (rising-edge change). coop-p2.input
 # presses RIGHT@400, B@2200, C@2400, DOWN@2600, UP@2800 on P2 only.

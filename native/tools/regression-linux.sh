@@ -236,6 +236,23 @@ check engine-coop-collision-nohalt $nh
 grep -q 'RUN_DONE frames=' "$CAP/s168lcol.log"; check engine-coop-collision-done $?
 rm -f "$INI"
 
+# --- s169 M7d d4(2): co-op companion dedicated art (F-008) ----------------
+# Clone of the player's live SAT entries (21-28 pose subset; RE s169) into the
+# unused slots 76-79, translated by the companion-player world delta; replaces
+# the s163 placeholder that borrowed the first live entry (a HUD tile). The
+# GENESIS_COOP_ART_CHECK gate line is a one-shot read-back self-check.
+# s169-coop-art.input: stable prefix + one P1 jump.
+echo '== s169 d4: co-op companion art = clone of the player SAT entries =='
+printf '[coop]\nmode = 1\n' > "$INI"
+GENESIS_COOP_ART_CHECK=1 GENESIS_RUN_DONE=1 \
+  "$E" "$U" --input-script "$R/native/tools/s169-coop-art.input" --capture-out "$CAP/s169lart" --capture-to 6900 --capture-every 6900 > "$CAP/s169lart.log" 2>&1
+grep -E 'COOP-ART' "$CAP/s169lart.log"
+grep -qE '\[COOP-ART\] n=[2-9] match=1' "$CAP/s169lart.log"; check engine-coop-art-clones $?
+if grep -q 'HALT st=' "$CAP/s169lart.log"; then nh=1; else nh=0; fi
+check engine-coop-art-nohalt $nh
+grep -q 'RUN_DONE frames=' "$CAP/s169lart.log"; check engine-coop-art-done $?
+rm -f "$INI"
+
 echo '== co-op ON + P2-only route: P2 edges land in the guest joy block =='
 printf '[coop]\nmode = 1\n' > "$INI"
 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E \

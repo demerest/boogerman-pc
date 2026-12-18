@@ -384,12 +384,28 @@ void boogerman_coop_frame(void) {
 
 }
 
+/* s169 d4(2) F-008: the player uploader's SAT entry range (RE: captures-us/
+ * s169 dump-diff — the live subset is the current pose; stand/walk/jump on the
+ * probe all use 21-24, 25-28 are parked pose reserves at Y=$0180). The clone
+ * takes the LIVE subset (pose-following) into clone slots 76-79. */
+static const uint8_t s_player_sat_idx[8] = {21,22,23,24,25,26,27,28};
+#define COOP_CLONE_BASE 76u
+#define COOP_CLONE_MAX  4u
+
 /* Render seam at $000782: AFTER the guest's per-frame sprite builder (player
  * def code during $0031B2 + $0039EC) and BEFORE the V-int DMA upload, so the
- * companion's SAT entry survives. The guest rebuilds the sprite LINK chain and
- * parks unused entries each frame, so writing entry 76 alone is not enough —
- * it must be INSERTED into the chain (terminator.link = 76, entry76.link = 0).
- * Size byte = SAT word1 high byte (0xFF00); link = low 7 bits (0x7F). */
+ * companion's SAT entries survive. The guest rebuilds the sprite LINK chain and
+ * parks unused entries each frame, so the clone slots must be INSERTED into
+ * the chain (terminator.link = 76, last clone's link = 0). Size/flip byte =
+ * SAT word1 high byte (0xFF00); link = low 7 bits (0x7F).
+ * s169 d4(2): dedicated art = clone the PLAYER's own live SAT entries (the
+ * guest uploader's Boogerman tiles + its current animation pose) translated by
+ * the companion-player WORLD delta. Screen = world - cam + bias is
+ * translation-invariant, so clone_i = P_i + (comp - player) re-poses the
+ * companion with the player's exact frame — no per-sprite offsets, no borrowed
+ * HUD tile (the s163 placeholder took the first live entry = the lives icon,
+ * F-008). Residual: the 21-28 range is proven on the level-1 field only
+ * (single-level d-stage scope). */
 void boogerman_coop_render(void) {
     if (!s_installed) return;
     uint16_t mode = glue_peek16(0x00FF0244) & 0x00FF;
@@ -412,17 +428,25 @@ void boogerman_coop_render(void) {
     if (s_ko || (s_invuln & 2)) return;
     int16_t wx   = (int16_t)glue_peek16(ctx + 0x16);
     int16_t wy   = (int16_t)glue_peek16(ctx + 0x18);
-    int16_t camx = (int16_t)glue_peek16(0x00FF0698);
-    int16_t camy = (int16_t)glue_peek16(0x00FF069A);
-    uint16_t size = 0, pattern = 0;
-    for (uint32_t s = 0x00FF146E; s < 0x00FF16CE; s += 8) {
+    int16_t dwx  = (int16_t)(wx - (int16_t)glue_peek16(0x00FF1A0Eu + 0x16));
+    int16_t dwy  = (int16_t)(wy - (int16_t)glue_peek16(0x00FF1A0Eu + 0x18));
+
+    /* Clone the player's live entries into 76-79 (translate by the world
+     * delta; word1/word2 copied verbatim so size + flip + pose tiles follow). */
+    uint16_t src_w1[COOP_CLONE_MAX], src_w2[COOP_CLONE_MAX];
+    uint16_t cy_[COOP_CLONE_MAX], cx_[COOP_CLONE_MAX];
+    int n = 0;
+    for (int i = 0; i < 8 && n < (int)COOP_CLONE_MAX; i++) {
+        uint32_t s = 0x00FF146Eu + s_player_sat_idx[i] * 8;
         uint16_t y = glue_peek16(s);
-        if (y != 0x0180 && y != 0) {
-            size = glue_peek16(s + 2) & 0xFF00;   /* size byte, NOT the link */
-            pattern = glue_peek16(s + 4);
-            break;
-        }
+        if (y == 0x0180 || y == 0) continue;   /* parked pose reserve */
+        src_w1[n] = glue_peek16(s + 2);
+        src_w2[n] = glue_peek16(s + 4);
+        cy_[n] = (uint16_t)(y + dwy);
+        cx_[n] = (uint16_t)(glue_peek16(s + 6) + dwx);
+        n++;
     }
+
     /* walk the VDP sprite link chain from entry 0 to its terminator */
     uint32_t idx = 0;
     for (int guard = 0; guard < 80; guard++) {
@@ -430,15 +454,39 @@ void boogerman_coop_render(void) {
         if (!lk) break;
         idx = lk;
     }
-    /* Insert 76 at the chain tail. If the guest chain ALREADY ends at 76 (its
-     * link survived from last frame), do NOT relink 76 -> 76: a self-loop in the
-     * VDP sprite chain hangs the guest sprite builder (s163 battery halt). */
-    if (idx != 76) {
+    /* Insert the clone sub-chain at the chain tail. If the guest chain ALREADY
+     * ends at 76 (its link survived from last frame), do NOT relink 76 -> 76:
+     * a self-loop in the VDP sprite chain hangs the guest sprite builder
+     * (s163 battery halt). */
+    if (idx != COOP_CLONE_BASE) {
         uint16_t tw = glue_peek16(0x00FF146E + idx * 8 + 2);
-        glue_poke16(0x00FF146E + idx * 8 + 2, (uint16_t)((tw & 0xFF00) | 76));
+        glue_poke16(0x00FF146E + idx * 8 + 2,
+                    (uint16_t)((tw & 0xFF00) | COOP_CLONE_BASE));
     }
-    glue_poke16(0x00FF16CE + 0, (uint16_t)((wy - camy + 0x80) & 0x1FF));
-    glue_poke16(0x00FF16CE + 2, size);            /* link 0 = new terminator */
-    glue_poke16(0x00FF16CE + 4, pattern);
-    glue_poke16(0x00FF16CE + 6, (uint16_t)((wx - camx + 0x80) & 0x1FF));
+    for (int i = 0; i < n; i++) {
+        uint32_t d = 0x00FF16CEu + i * 8;
+        uint16_t link = (i + 1 < n) ? (uint16_t)(COOP_CLONE_BASE + i + 1) : 0;
+        glue_poke16(d + 0, cy_[i]);
+        glue_poke16(d + 2, (uint16_t)((src_w1[i] & 0xFF00) | link));
+        glue_poke16(d + 4, src_w2[i]);
+        glue_poke16(d + 6, cx_[i]);
+    }
+
+    /* s169 battery gate (GENESIS_COOP_ART_CHECK): one-shot self-check that the
+     * clone pokes LANDED in the mirror (read-back == source) and that a real
+     * multi-tile pose was cloned (n >= 2). The mirror property itself is
+     * structural (the clones are read-and-copied from the player entries);
+     * the visual proof is the probe capture + dump diff (SESSIONS s169). */
+    static int s_art_checked;
+    if (!s_art_checked && getenv("GENESIS_COOP_ART_CHECK") && n) {
+        s_art_checked = 1;
+        int ok = (n >= 2);
+        for (int i = 0; i < n; i++) {
+            uint32_t d = 0x00FF16CEu + i * 8;
+            if (glue_peek16(d + 4) != src_w2[i] ||
+                (glue_peek16(d + 2) & 0xFF00) != (src_w1[i] & 0xFF00)) ok = 0;
+        }
+        fprintf(stderr, "[COOP-ART] n=%d match=%d dwx=%d dwy=%d\n",
+                n, ok, dwx, dwy);
+    }
 }

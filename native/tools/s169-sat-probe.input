@@ -1,0 +1,39 @@
+# s169 M7d d4(2): SAT mirror RE probe — identify the PLAYER's sprite-entry
+# cluster so the companion render hook can clone it (real Boogerman art instead
+# of the self-calibrated first-live-entry placeholder, which borrows a HUD tile
+# = the F-008 "icon" look).
+# Method: three full-RAM dumps (DUMP_RAM = whole 64KB work window $FF0000+):
+#   sat-idle.bin : P1 idle at spawn (companion settled beside it)
+#   sat-jump.bin : P1 mid-jump (~8f after a 2f B press) — ONLY the player
+#                  leaves the ground, so entries whose Y drops are the player's
+#   sat-walk.bin : P1 walked right 60f (camera follows) — the player cluster
+#                  stays near its screen anchor (camera-locked), layout stable
+# SAT mirror $FF146E (80 x 8B: +0 Y, +2 size/link, +4 pattern, +6 X); player
+# ctx $FF1A0E (+$16/+$18 world X/Y); camera $FF0698/$FF069A; companion entry 76
+# = $FF16CE (placeholder). Parser: .qwen/tmp/s169-satdiff.py (WSL python3).
+# --- PHASE 1: stable prefix (verbatim s168 through the companion spawn gate) ---
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+PLAYER 2
+WAIT_RAM16 0xFF1B9E 0x0005
+WAIT 300
+# --- PHASE 2: dumps ---
+PLAYER 1
+DUMP_RAM S:\home\dev\boogerman-pc\native\captures-us\s169\sat-idle.bin
+PRESS B 2
+WAIT 8
+DUMP_RAM S:\home\dev\boogerman-pc\native\captures-us\s169\sat-jump.bin
+WAIT 60
+HOLD RIGHT
+WAIT 60
+RELEASE RIGHT
+WAIT 30
+DUMP_RAM S:\home\dev\boogerman-pc\native\captures-us\s169\sat-walk.bin
+# Run on to --capture-to so a PNG + RUN_DONE land after the last dump.
