@@ -47,6 +47,22 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-010 — Companion mirrors P1's animation (both characters animate identically)
+- **Reported:** 2026-12-18 (post-s169), playable build, US, PC. User: "Assuming
+  animations are not implemented properly yet - they apply from P1 controlls to
+  both character models."
+- **Status:** confirmed — INTENTIONAL s169 placeholder design, not a bug: the
+  companion's dedicated art CLONES the player's own live SAT entries (the
+  guest uploader's Boogerman tiles + the player's current animation pose) into
+  clone slots 76-79, so both models display P1's pose — walk/jump frames follow
+  P1's input state, not the companion's own motion. The companion has no
+  independent animation state yet; companion-driven frames = a later d4 stage
+  (after the leash/lifecycle). Companion POSITION is P2-driven (d2, proven; the
+  s168 collision re-test had the user moving it). Caveat: if the user actually
+  observed P1 input MOVING the companion (input bleed), that contradicts the
+  d1/d2/s168 evidence — ask for the feedback replay bundle per the reporting
+  procedure.
+
 ### F-009 — Companion does not collide with level geometry (walks through platforms/branches)
 - **Reported:** 2026-12-17 (post-s166), playable build, US, PC. User: "Collisions
   for companion are not working (jump on the branch at the very beginning of the
@@ -70,9 +86,10 @@ Keep ROMs out of report zips.
   pattern of the first live guest sprite, so the companion draws as that borrowed
   small tile (user reads it as the lives icon); no animation, no dedicated art.
   Fix = dedicated companion art, ROADMAP 3d d4 (after collision). User re-test
-  after fix. **Fix landed s169** (harness-proven: the render hook clones the
-  player's own live SAT entries — the guest's Boogerman tiles + current pose —
-  into slots 76-79; tail PNG shows two Boogermans). User re-test pending.
+  after fix. **Fix landed s169 and USER-CONFIRMED 2026-12-18** (playable
+  build, US, PC): "character model for companion is the same as main
+  character." Residual — the companion's pose mirrors P1's animation (no
+  independent animation state yet) — tracked as F-010.
 - **Update 2026-12-18 (post-s168 play-test):** collisions confirmed working
   (F-009) and "I see damage blinking effect" — the s166 d3b invuln flicker is
   field-visible. Damage-feel verdict EXPLICITLY DEFERRED by the user until a

@@ -2235,3 +2235,29 @@ translation-invariant, so no per-sprite offsets are needed. Residual: the
 frame (no per-companion animation state yet). Tooling:
 `tools/s169-sat-probe.input` + `tools/s169-coop-art.input`; battery s169
 sections (Win+Linux, `[COOP-ART]` gate); ANCHORS s169 block.
+
+## s170: camera-window mapping G + companion leash (US)
+(2026-12-18). Dump-diff RE (`captures-us/s170/cal-a.bin`,
+`tools/s170-camcal.input`, parser `.qwen/tmp/s170-camcal.py`): the guest
+world->screen mapping is **screenX = worldX - camX(`$FF0698`) + G, G = $74**
+— measured from the SAT mirror: the player pose tile (SAT 21, x=$0124) and
+the companion clone tile (SAT 76, x=$FE7D = the lag phase off-screen left)
+give the IDENTICAL constant, and the s169 clone identity
+(satX76 == wx_comp - wx_player + satX21) holds exactly. The companion's
+rendered position is therefore exactly `wx_comp - camX + G`, so a worldX
+clamp is an exact screen clamp. **Leash (host, `boogerman_coop.c`):** clamp
+the companion's worldX into [camX-$74+16, camX-$74+320-16] every gameplay
+hook (widescreen widens symmetrically by `g_ws_margin`); X-only — Y stays
+with the guest (ground clamp `$00453E`, s168; pit falls keep their no-
+bottom-kill residual). Measured dynamics: the camera scrolls ~3px/frame
+during a sprint; the `$000776` hook reads camX BEFORE the scroll, so the
+clamped companion trails the window by a steady ~3px (one scroll step) —
+the battery's viol tolerance is +-8px for that reason. The `$000776` hook
+fires ~0.5x per guest frame (fc=601 <-> f=7665; the LEASH summary carries
+both counters). **Probe bonus (d4(4) evidence):** with no HP pokes, a P1
+death mid-sprint => guest arena churn wipes the companion ctx (chain dump at
+fc=438: player respawned at spawn wx=$80, companion block gone, one
+corrupted neighbour) — consistent with the d4(4) transition-lifecycle note;
+the battery probe therefore pokes both HP fields every 60f. Tooling:
+`tools/s170-camcal.input` (RE) + `tools/s170-coop-leash.input` (battery);
+ANCHORS s170 block; parsers `.qwen/tmp/s170-*.py` (scratch).

@@ -204,7 +204,9 @@ rm -f "$INI"
 # host pokes dy=0 ($4744 safe-skip), refreshes y1=wy+$18, jump gated on the
 # clamp-zeroed vy. Probe input: settle on flat ground row 16, walk, jump,
 # walk, then walk the slope staircase (map cols 36-43) onto the row-12
-# platform (cols 44-65). Gated via wy taps (FF1B86, field frames 6400-8399):
+# platform (cols 44-65). s170: PHASE 3 walks P1 in sync (the leash window
+# follows the camera; a P2-only walk is clamped at the spawn edge). Gated via
+# wy taps (FF1B86, field frames 6400-8399):
 # rest $E8 = surface $100 - feet $18 (d2 invisible floor was $E0), apex <
 # $E0 (measured $B3), platform rest $A8 >= 8 (the climb; surface $C0 - $18),
 # no fall-through (max <= $F0), no halt, done.
@@ -251,6 +253,34 @@ grep -qE '\[COOP-ART\] n=[2-9] match=1' "$CAP/s169lart.log"; check engine-coop-a
 if grep -q 'HALT st=' "$CAP/s169lart.log"; then nh=1; else nh=0; fi
 check engine-coop-art-nohalt $nh
 grep -q 'RUN_DONE frames=' "$CAP/s169lart.log"; check engine-coop-art-done $?
+rm -f "$INI"
+
+# --- s170 M7d d4(3): co-op companion camera-window leash --------------------
+# The single camera ($FF0698) keeps following P1; the s165 cull-pin keeps a
+# lagging companion ALIVE off-view. RE s170 (captures-us/s170/cal-a):
+# screenX = worldX - camX + $74 (player tile 21 and companion clone tile 76
+# agree exactly). The leash clamps the companion's worldX into
+# [camX-$74+16, camX-$74+320-16] every frame. Probe: P1 sprints right (lag =>
+# left-edge clamps), P2 catches up, P1 walks left (right-edge tracking); HP
+# pokes keep both alive (P1 death => arena churn wipes the companion = d4(4)
+# hazard; companion KO => respawn confounds the window). Gated: clamps >= 8
+# && viol == 0 (the +-8px tolerance absorbs the ~3px camera scroll phase),
+# no halt, done.
+echo '== s170 d4: co-op companion camera-window leash (G=$74) =='
+printf '[coop]\nmode = 1\n' > "$INI"
+GENESIS_COOP_LEASH_CHECK=1 GENESIS_RUN_DONE=1 \
+  "$E" "$U" --input-script "$R/native/tools/s170-coop-leash.input" --capture-out "$CAP/s170lsh" --capture-to 7800 --capture-every 7800 > "$CAP/s170lsh.log" 2>&1
+grep -E 'COOP-LEASH' "$CAP/s170lsh.log"
+grep -q '\[COOP\] companion ctx=' "$CAP/s170lsh.log"; check engine-coop-leash-spawned $?
+LAST=$(grep -oE '\[COOP-LEASH\] fc=[0-9]+ f=[0-9]+ frames=[0-9]+ clamps=[0-9]+ viol=[0-9]+' "$CAP/s170lsh.log" | tail -1)
+CL=$(echo "$LAST" | grep -oE 'clamps=[0-9]+' | cut -d= -f2)
+VI=$(echo "$LAST" | grep -oE 'viol=[0-9]+' | cut -d= -f2)
+echo "leash: ${LAST:-NONE} (expect clamps>=8, viol=0)"
+[ "${CL:-0}" -ge 8 ]; check engine-coop-leash-fired $?
+[ "${VI:-1}" -eq 0 ]; check engine-coop-leash-clean $?
+if grep -q 'HALT st=' "$CAP/s170lsh.log"; then nh=1; else nh=0; fi
+check engine-coop-leash-nohalt $nh
+grep -q 'RUN_DONE frames=' "$CAP/s170lsh.log"; check engine-coop-leash-done $?
 rm -f "$INI"
 
 echo '== co-op ON + P2-only route: P2 edges land in the guest joy block =='

@@ -117,7 +117,18 @@ constants in ../tests/ANCHORS.md.
   entries (uploader range 21-28, live subset = pose) into slots 76-79,
   translated by the companion-player world delta — the companion now draws
   as Boogerman with P1's current animation frame (tail PNG: two Boogermans);
-  battery +3 checks/platform. Next: d4(3) camera leash + resources.
+  battery +3 checks/platform; USER-CONFIRMED 2026-12-18 ("character model
+  for companion is the same as main character" — F-008 closed; the pose-
+  mirrors-P1 observation filed as F-010, confirmed intentional s169 design).
+  d4(3) CAMERA LEASH + RESOURCE POLICY DONE s170: RE (cal-a dump-diff)
+  screenX = worldX - camX($FF0698) + $74 (player tile 21 and companion clone
+  tile 76 agree exactly); the host clamps the companion's worldX into the
+  visible window every frame (+/- g_ws_margin), X-only; lives/throws/burps/
+  score already global (no code change), health per-object; policy documented
+  in PLAY.txt. Battery +5 checks/platform (clamps>=8, viol=0 over 600 hook
+  frames, all 3 phases); the probe also caught the d4(4) hazard live: a P1
+  death mid-sprint => guest arena churn wipes the companion ctx. Next:
+  d4(4) transition lifecycle, then d5 (ship).
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
   (Next Work item 8), not caused by level select.
@@ -382,13 +393,25 @@ restaged d0-d5 / e1-e4).
           mirrors P1's animation frame (per-companion-state animation = later
           stage); range proven on the level-1 field only. Damage-feel tuning
           stays deferred by the user until model+animations are re-tested.
-          (3) Camera leash + resource policy: the single camera (`$FF0698`,
-          clamps `0017A0`/`00175E`) keeps following P1 and the companion is
-          leashed to the window (a shared/average camera is a separate, later
-          decision). Lives `$FF022E` / throws `$FF023C` / burps `$FF023E` /
-          score stay GLOBAL (shared party resources) — documented in PLAY.txt;
-          health is already per-object (`ctx+$30` = `$FF1A3E`; the companion
-          reacts to damage host-side since s166).
+          (3) DONE s170: camera leash + resource policy — RE (`captures-us/
+          s170/cal-a` dump-diff): screenX = worldX - camX(`$FF0698`) + $74,
+          measured from the SAT mirror (player pose tile 21 and companion
+          clone tile 76 give the IDENTICAL constant — the s169 clone
+          identity); the host clamps the companion's worldX into
+          [camX-$74+16, camX-$74+320-16] every frame (+/- `g_ws_margin`
+          widescreen widening), X-only (Y stays with the guest: ground
+          clamp s168; pit falls keep their no-bottom-kill residual); a
+          shared/average camera remains a separate later decision. F-008
+          USER-CONFIRMED 2026-12-18; the pose-mirrors-P1 observation is
+          F-010 (confirmed intentional s169 design — companion-driven
+          animation = later stage). Resources: lives/throws/burps/score
+          already GLOBAL (no code change), health per-object (`ctx+$30` =
+          `$FF1A3E`); policy documented in PLAY.txt. Battery +5
+          checks/platform (`tools/s170-coop-leash.input`, clamps>=8 + viol=0
+          over 600 hook frames, all three phases; hook fires ~0.5x/guest
+          frame — fc=601 <-> f=7665). Probe bonus: caught the d4(4) hazard
+          live — a P1 death mid-sprint (unpoked) => guest arena churn wipes
+          the companion ctx (fc=438 chain dump).
           (4) Companion lifecycle across level transitions — the guest's arena
           churn (field-entry double-wipe pattern f6064/f6241, `$2F4A`) wipes
           the companion ctx on re-init; re-spawn policy needed (s166:

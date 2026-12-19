@@ -5470,4 +5470,78 @@ RETRACTED/SUPERSEDED markers.
     Still open: hybrid drift bisect (Next Work 8), raster-phase hardening
     (Next Work 9), F-001 after M7, v1 damage-feel tuning pending the user's
     model+animation re-test.
+- **Session 170 (2026-12-19): M7d d4(3) companion CAMERA-WINDOW LEASH —
+  the guest camera keeps following P1 and the s165 cull-pin keeps a lagging
+  companion alive off-view; the host now clamps the companion's worldX into
+  the visible window every frame, so it can never walk off-screen. RE-
+  calibrated screen mapping G=$74 via SAT mirror dump-diff. Probe-proven:
+  clamps=96 / viol=0 across all three phases; battery +5 checks/platform
+  Win 74/70 PASS (4 pre-existing hybrid drift, Next Work 8) + Linux 60/60
+  ALL PASS; OFF f13000 hash EXACT both; playable/ refreshed.**
+  * USER REPORT (2026-12-19, playable build, US, PC): companion model
+    confirmed same as main character (F-008 => USER-CONFIRMED); observed
+    "animations are not implemented properly yet - they apply from P1
+    controlls to both character models" => the s169 mirror design read as a
+    bug; confirmed INTENTIONAL (s169 residual), filed F-010 with status.
+    PLAY-public.txt CO-OP section rewritten from d1-era ("companion arrives
+    in a later update") to the shipped behavior (walks/jumps on terrain,
+    takes damage, leashes, mirrors P1's pose, shared resources, per-
+    character health).
+  * RE (camera + screen mapping, `tools/s170-camcal.input` -> cal-a dump-
+    diff): the single camera is `$FF0698` (mirrors 06A0/06AC, clamps
+    0017A0/00175E) and keeps following P1 alone; screenX = worldX - camX +
+    G. G calibrated by dump-diff: the player pose tile (SAT 21) and the
+    companion clone tile (SAT 76) give the IDENTICAL constant G=$74 — the
+    s169 clone identity makes the companion's rendered position exactly
+    worldX - camX + G, so the clamp is exact. The leash clamps worldX into
+    [camX-$74+M-ws, camX-$74+320+ws-M], M=16, symmetric widescreen widening.
+  * DESIGN (host-side clamp): inserted in `boogerman_coop_frame()` between
+    the KO/respawn handling and P2 input processing — every non-KO gameplay
+    frame the companion is dragged back into the window (hard-clamp chosen
+    semantics; a shared/average camera is a separate later decision). X-only:
+    Y stays with the guest (ground clamp s168; pit falls have no bottom-kill
+    yet). Violation tracking counts out-of-window frames past a +-8px
+    tolerance.
+  * HOOK TIMING (measured): the `$000776` instruction_hook fires ~0.5x per
+    guest frame (fc=601 <-> f=7665); the hook reads camX BEFORE the guest
+    scroll phase, so the clamped companion trails the window by ~one scroll
+    step (~3px) — tolerance +-8px absorbs it (viol=0 over 600 frames).
+  * d4(4) HAZARD OBSERVED LIVE: first probe (no HP pokes) LOST the
+    companion ctx at fc=438 — P1 died mid-sprint and the guest arena churn
+    wiped the companion (chain dump: player respawned at spawn, companion
+    block gone). This is the transition-lifecycle hazard d4(4) must handle;
+    probe fixed with HP pokes every 60f for BOTH P1 ($FF1A3E) and companion
+    ($FF1B9E) (a companion KO respawns beside P1 and confounds the window).
+  * PROOF (`tools/s170-coop-leash.input`, capture 7800,
+    GENESIS_COOP_LEASH_CHECK=1): `[COOP-LEASH] armed G=$74 M=16`; phases P1
+    sprint right 240f (lag => clamped at the LEFT window edge, camera moves
+    ~3px/f against the clamp), P2 walks right to catch up, P1 walks left
+    (right-edge tracking); summaries `fc=301 f=7065 clamps=68 viol=0` then
+    final `frames=600 clamps=96 viol=0`. IDENTICAL Win and Linux.
+  * BATTERY: +5 gated checks/platform (leash-spawned/fired/clean/nohalt/done;
+    ANCHORS s170 block). Win TOTAL 74 / 70 PASS / 4 FAIL — the 4 are the
+    pre-existing hybrid drift (Next Work 8), unchanged. Linux 60/60 ALL PASS
+    (fresh build-linux). OFF: Win engine-off-byte-identical PASS + hash
+    85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C EXACT
+    Win AND Linux. s168 collision checks all PASS with the s170 PHASE 3 fix.
+  * PITFALLS: (1) calibration probe at capture-to 5600 produced no dumps —
+    the spawn gate needs ~120 gameplay frames after ~6400 boot frames; use
+    7000 (the proven s169 prefix length). (2) First leash probe viol=66 at
+    +-4px — the ~3px scroll phase exceeded it; widened to +-8px => viol=0.
+    (3) Win battery collision-climbs FAIL: s168 PHASE 3 had P1 idle, so the
+    camera parked and the leash clamped the companion at the spawn window
+    edge (rest-a8 measured 0) — PHASE 3 now walks P1 right IN SYNC (rest-a8
+    = 60 after fix). (4) Linux leash checks FAIL "NONE": the WSL engine was
+    stale (only the MSVC tree was rebuilt) — the battery wrapper now rebuilds
+    build-linux/ first.
+  * TOOLING: `tools/s170-camcal.input` (G calibration dumps),
+    `tools/s170-coop-leash.input` (battery probe); battery s170 sections
+    (Win+Linux); ANCHORS s170 block; RAM_MAP s170 section (G=$74, leash
+    formula, hook timing, d4(4) hazard).
+  * => Next: d4(4) transition lifecycle (the fc=438 arena-churn wipe is the
+    concrete bug: P1 death must not destroy the companion; respawn/transition
+    re-spawn rules to decide), then d5 (ship: EU parity decision, public
+    v0.7.0). Still open: hybrid drift bisect (Next Work 8), raster-phase
+    hardening (Next Work 9), F-001 after M7, v1 damage-feel tuning pending
+    the user's model+animation re-test.
 

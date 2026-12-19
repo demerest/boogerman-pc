@@ -220,6 +220,9 @@ refreshes y1=wy+$18 each hook, and gates the jump on the clamp-zeroed vy.
 Input phases: settle, walk+jump+walk on flat ground, then walk right onto
 the slope staircase (map cols 36-43, solid rows 15->12) and across the
 row-12 platform (cols 44-65, X $2C0-$41F); HP pokes bracket the enemy band.
+s170 update: PHASE 3 walks P1 right IN SYNC (the s170 leash clamps a P2-only
+walk at the spawn window's right edge — rest-a8 measured 0 with P1 idle
+post-s170); the wy anchors are terrain-based and unchanged.
 Field-phase wy taps (FF1B86, f6400-8399 only):
 - `engine-coop-collision-spawned`: `[COOP] companion ctx=` present.
 - `engine-coop-collision-settles`: wy == $00E8 (ground row 16 surface $100 -
@@ -262,6 +265,36 @@ Residuals: the 21-28 range is proven on the level-1 field only (single-level
 d-stage scope); the companion mirrors P1's frame rather than driving its own
 animation state (per-state animation is a later stage); damage-feel tuning
 stays deferred by the user until model+animations are re-tested.
+
+s170 M7d d4(3) companion camera-window leash (`tools/s170-coop-leash.input`,
+`[coop] mode = 1`, `GENESIS_COOP_LEASH_CHECK=1`, `--capture-to 7800`):
+the single camera (`$FF0698`, clamps `0017A0`/`00175E`) keeps following P1
+and the s165 cull-pin keeps a lagging companion ALIVE off-view — without a
+leash it walks off-screen and stays invisible. RE (`captures-us/s170/cal-a`
+dump-diff): screenX = worldX - camX + G, G = $74 — the player pose tile (SAT
+21) and the companion clone tile (SAT 76) give the IDENTICAL constant (the
+s169 clone identity), so the companion's rendered position is exactly
+worldX - camX + G and the clamp is exact. The leash clamps the companion's
+worldX into [camX-$74+16, camX-$74+320-16] every frame (widescreen widens
+symmetrically by g_ws_margin). Input phases: P1 sprints right 240f (lag =>
+clamped at the left window edge; the camera moves ~3px/f against the clamp),
+P2 walks right to catch up, P1 walks left (right-edge tracking). HP pokes
+every 60f keep P1 alive (a P1 death => guest arena churn wipes the companion
+ctx = the d4(4) hazard, observed at fc=438 unpoked) and the companion out of
+KO (a respawn beside P1 confounds the window).
+- `engine-coop-leash-spawned`: `[COOP] companion ctx=` present.
+- `engine-coop-leash-fired`: last `[COOP-LEASH]` summary clamps >= 8
+  (measured 96 over 600 hook frames; the hook fires ~0.5x per guest frame —
+  fc=601 <-> f=7665 — the summary's f= field records the mapping).
+- `engine-coop-leash-clean`: viol == 0 for the whole run (the +-8px
+  tolerance absorbs the structural ~3px camera scroll phase: the hook reads
+  camX BEFORE the guest scroll, so the clamped companion trails the window
+  by one scroll step; measured viol=0 over 600 frames, all three phases).
+- `engine-coop-leash-nohalt` / `-done`: no `HALT st=`; `RUN_DONE frames=`.
+Residuals: X-only leash (Y stays with the guest: ground clamp s168; pit
+falls have no bottom-kill); hard window clamp = the companion is dragged at
+the window edge when P1 runs (chosen semantics; a shared/average camera is a
+separate later decision); the level-1 field range only (d-stage scope).
 
 P2 edge proof (`tools/coop-p2.input`, `[coop] mode = 1`,
 `GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E`, `--capture-to 3100`):

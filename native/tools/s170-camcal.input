@@ -1,0 +1,37 @@
+# s170 M7d d4(3): camera-window calibration probe (RE, not battery).
+# Goal: derive the guest world->screen mapping constant G in
+#   screenX = worldX - camX(FF0698) + G
+# from the SAT mirror, so the companion leash can clamp worldX into the
+# visible window. RE basis: s163 SAT mirror layout (FF146E, 80x8: +0 Y
+# +2 size/link +4 pattern +6 X), s169 clone (slots 76-79 = companion's
+# rendered tiles), s168 stable prefix.
+# PHASE A: P1 runs RIGHT ~240f while P2 idles => the companion lags far
+#   behind the camera window; dump A captures cam/player/companion/SAT.
+# PHASE B: P2 walks RIGHT ~200f (catch-up); dump B verifies G stability
+#   under a different camera position + companion motion.
+# Parser: .qwen/tmp/s170-camcal.py (WSL python3; reads both 64KB dumps).
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+PLAYER 2
+WAIT_RAM16 0xFF1B9E 0x0005
+WAIT 100
+PLAYER 1
+HOLD RIGHT
+WAIT 240
+RELEASE RIGHT
+WAIT 40
+DUMP_RAM S:\home\dev\boogerman-pc\native\captures-us\s170\cal-a.bin
+PLAYER 2
+HOLD RIGHT
+WAIT 200
+RELEASE RIGHT
+WAIT 40
+DUMP_RAM S:\home\dev\boogerman-pc\native\captures-us\s170\cal-b.bin
+WAIT 2

@@ -31,14 +31,17 @@ interpreter runs your own cartridge dump at runtime.
    CHEATS (all OFF by default): infinite lives, infinite health (cape
    hits), infinite throws (A attack), infinite burps (C attack). Opt-in
    mods applied by the engine; with everything off the game is untouched.
-   CO-OP (OFF by default): local co-op, built in stages. This release is
-   the first stage - it enables player 2's controller. The game already
-   reads both controller ports every frame, so with CO-OP set to COMPANION
-   a second player (P2 keyboard or a second gamepad) drives the menus
-   alongside P1, and P2 input is live in the game. The on-screen companion
-   character that P2 will control arrives in a later update. Toggle it on
-   the menu's CO-OP row; bind P2 in CONTROLS (PLAYER row -> P2). With
-   CO-OP off the game is untouched (pixel-identical). US dump first.
+   CO-OP (OFF by default): local co-op, built in stages. Set CO-OP to
+   COMPANION and a second player (P2 keyboard or a second gamepad, bound in
+   CONTROLS -> PLAYER row -> P2) drives a companion Boogerman: he walks and
+   jumps on the real level terrain, takes enemy damage (his cape flashes
+   when hit; at 0 hits he is knocked out briefly and respawns beside you at
+   no life cost), and he stays leashed to the screen (dragged along at the
+   screen edge instead of walking off). He draws with your current
+   animation pose - independent companion animation is a later stage.
+   Lives, throws, burps and score are shared party resources; health is
+   per character. Toggle CO-OP on the menu's CO-OP row. With CO-OP off the
+   game is untouched (pixel-identical). US dump first.
    LEVEL SELECT: the game's own password resume points (25 stages). Pick a
    stage and press A or START to boot straight into that level in a few
    seconds, skipping the boot/title/intro. Stages are labelled with their

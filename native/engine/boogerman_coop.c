@@ -25,6 +25,12 @@ extern uint64_t g_frame_count;   /* runner frame counter (OBJ-TL 'f=') */
 #define COOP_YIELD_PC   0x0300FAu   /* s165: cave grew 6 bytes (cull-pin init) */
 #define COOP_YIELD_CONT 0x030100u
 
+/* s170 d4(3) leash constants (RE: captures-us/s170/cal-a dump-diff — the
+ * player pose tile (SAT 21) and the companion clone tile (SAT 76) give the
+ * IDENTICAL world->screen constant): screenX = worldX - camX($FF0698) + G. */
+#define COOP_LEASH_G 0x0074u
+#define COOP_LEASH_M 16u   /* keep the companion body fully inside the window */
+
 /* tools/s163-asm68k.py tools/s163-coop-cave.asm 03003C  (204 bytes, 102 words).
  * entry trampoline -> spawn (guest create $002CDA, player type FF0A5C) ->
  * yield stub. Regenerate with that command if the .asm changes.
@@ -344,6 +350,61 @@ void boogerman_coop_frame(void) {
             uint16_t step = link & 0x7FFF;
             if (!step) break;
             b += step;
+        }
+    }
+
+    /* s170 d4(3): camera-window leash. The single camera ($FF0698, clamps
+     * 0017A0/00175E) keeps following P1, and the s165 cull-pin keeps a
+     * lagging companion ALIVE off-view — without a leash it simply walks
+     * off-screen and stays invisible. Clamp its worldX into the visible
+     * window every frame (RE s170: screenX = worldX - camX + $74, measured
+     * from the SAT mirror; the clone identity makes the companion's rendered
+     * position exactly worldX - camX + G, so the clamp is exact). The
+     * widescreen margin widens the window symmetrically (g_ws_margin).
+     * X-only: ground contact is the cave's $453E clamp (s168) and a pit
+     * fall has no bottom-kill (documented residual), so Y stays with the
+     * guest. Skipped while KO'd (the respawn already places it beside the
+     * player, on-screen). Shared/average camera = separate later decision. */
+    static uint32_t s_leash_frames, s_leash_clamps, s_leash_viol;
+    static int s_leash_announced, s_leash_chk = -1;
+    if (s_leash_chk < 0) s_leash_chk = getenv("GENESIS_COOP_LEASH_CHECK") ? 1 : 0;
+    if (!s_ko) {
+        int16_t camx = (int16_t)glue_peek16(0x00FF0698);
+        int16_t lwx  = (int16_t)glue_peek16(ctx + 0x16);
+        int16_t lo = (int16_t)(camx - COOP_LEASH_G + COOP_LEASH_M - g_ws_margin);
+        int16_t hi = (int16_t)(camx - COOP_LEASH_G + 320 + g_ws_margin - COOP_LEASH_M);
+        if (s_leash_chk) {
+            s_leash_frames++;
+            /* +-8px tolerance: the camera word is read BEFORE the guest scroll
+             * (RE s170 taps: the companion trails the clamp by a steady ~3px —
+             * one scroll step between hook and end-of-frame), so the strict
+             * [lo,hi] membership test would flag the working leash every
+             * sprint frame. 8 = 3px scroll phase + 4px impulse/phase slack;
+             * beyond that is a real failure. */
+            if (lwx < (int16_t)(lo - 8) || lwx > (int16_t)(hi + 8)) s_leash_viol++;
+        }
+        if (lwx < lo) {
+            glue_poke16(ctx + 0x16, (uint16_t)lo);
+            s_leash_clamps++;
+        } else if (lwx > hi) {
+            glue_poke16(ctx + 0x16, (uint16_t)hi);
+            s_leash_clamps++;
+        }
+        if (s_leash_chk) {
+            if (!s_leash_announced && s_leash_clamps) {
+                s_leash_announced = 1;
+                fprintf(stderr,
+                        "[COOP-LEASH] armed G=$%02X M=%u win=[%04X,%04X] "
+                        "camx=%04X first-clamp cwx=%04X (fc=%u)\n",
+                        COOP_LEASH_G, COOP_LEASH_M, (uint16_t)lo, (uint16_t)hi,
+                        (uint16_t)camx, (uint16_t)lwx, s_fc);
+            }
+            if (s_leash_frames && (s_leash_frames % 300) == 0) {
+                fprintf(stderr,
+                        "[COOP-LEASH] fc=%u f=%llu frames=%u clamps=%u viol=%u\n",
+                        s_fc, (unsigned long long)g_frame_count,
+                        s_leash_frames, s_leash_clamps, s_leash_viol);
+            }
         }
     }
 

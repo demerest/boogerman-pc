@@ -39,16 +39,51 @@ HOLD RIGHT
 WAIT 60
 RELEASE RIGHT
 WAIT 60
-# --- PHASE 3: walk right onto the slope staircase (map cols 36-43, solid
-# rows 15->12) and the row-12 platform (cols 44-65, X $2C0-$41F): the
-# per-X clamp should step the companion up ~16px/col (2-row scan window)
-# and carry it across the platform. HP pokes bracket the enemy patrol band
-# (a KO would respawn the companion beside P1 and confound the climb). ---
-WRITE_RAM16 0xFF1B9E 0x0005
+# --- PHASE 3 (s170 leash-compatible): P1 walks right IN SYNC so the camera
+# (and the s170 leash window) follows the companion; P2 alone cannot leave
+# the spawn window (the leash clamps it at the right edge — rest-a8 measured
+# 0 with P1 idle post-s170). The terrain climb is unchanged: the per-X clamp
+# steps the companion up ~16px/col (2-row scan window) and carries it across
+# the platform. HP pokes every 60f keep BOTH alive (a P1 death => guest arena
+# churn wipes the companion = the d4(4) hazard; a companion KO respawns it
+# beside P1 and confounds the climb). ---
+PLAYER 1
 HOLD RIGHT
-WAIT 300
+PLAYER 2
+HOLD RIGHT
+WRITE_RAM16 0xFF1A3E 0x0003
 WRITE_RAM16 0xFF1B9E 0x0005
-WAIT 300
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0003
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0003
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0003
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0003
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0003
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0003
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0003
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0003
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0003
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+PLAYER 1
+RELEASE RIGHT
+PLAYER 2
 RELEASE RIGHT
 WAIT 200
 DUMP_RAM S:\home\dev\boogerman-pc\native\captures-us\s168\collision-final.bin

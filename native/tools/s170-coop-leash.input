@@ -1,0 +1,59 @@
+# s170 M7d d4(3): companion camera-window leash probe (battery evidence).
+# RE basis: screenX = worldX - camX($FF0698) + $74 (captures-us/s170/cal-a
+# dump-diff; player tile 21 and companion clone tile 76 agree exactly). The
+# leash clamps the companion's worldX into the visible window every frame.
+# PHASE A: P1 sprints right, P2 idle => the companion lags far behind the
+#   window; the leash must clamp it at the left window edge (clamps grows,
+#   viol stays 0 — the camera moves 240 frames while the clamp holds).
+# PHASE B: P2 walks right to catch up => the companion is inside the window
+#   on its own (clamps stop growing).
+# PHASE C: P1 walks left back => camera reverses; the companion ends up
+#   RIGHT of the window and is clamped at the right edge (both directions).
+# GENESIS_COOP_LEASH_CHECK=1 gates the engine self-check lines:
+#   [COOP-LEASH] armed ... (first clamp) + periodic frames/clamps/viol.
+# Battery gate: last summary clamps >= 8 && viol == 0, no halt, done.
+# HP pokes every 60f (s168 pattern): P1 death -> guest arena churn wipes the
+# companion ctx (the d4(4) transition-lifecycle hazard, s166/s168 notes), and
+# a companion KO respawns it beside P1, confounding the window measurement.
+# Both pokes keep the probe measuring the leash, not the lifecycle.
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+PLAYER 2
+WAIT_RAM16 0xFF1B9E 0x0005
+WAIT 100
+PLAYER 1
+HOLD RIGHT
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+RELEASE RIGHT
+WAIT 60
+PLAYER 2
+HOLD RIGHT
+WAIT 200
+RELEASE RIGHT
+WAIT 60
+PLAYER 1
+HOLD LEFT
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+RELEASE LEFT
+WAIT 40

@@ -426,7 +426,9 @@ ClearGenesisEnv
 # path), refreshes y1=wy+$18 each hook, and gates the jump on the clamp-
 # zeroed vy. s168-coop-collision.input: settle on flat ground row 16, walk
 # right, jump, walk again, then walk the slope staircase (map cols 36-43)
-# onto the row-12 platform (cols 44-65). Gated via the wy taps (FF1B86,
+# onto the row-12 platform (cols 44-65). s170: PHASE 3 walks P1 in sync (the
+# leash window follows the camera; a P2-only walk is clamped at the spawn
+# edge). Gated via the wy taps (FF1B86,
 # field frames 6400-8399): rest at surface-$18 = $E8 (d2's invisible floor
 # was $E0 = feet $F8 floating 8px high), jump apex < $E0 (measured $B3),
 # platform rest $A8 >= 8 (the climb; surface $C0 - $18), no fall-through
@@ -482,6 +484,43 @@ Show "$cap\s169art.log" 'COOP-ART'
 Check 'engine-coop-art-clones' ([bool](Select-String -Path "$cap\s169art.log" -Pattern '\[COOP-ART\] n=[2-9] match=1'))
 Check 'engine-coop-art-nohalt' (-not [bool](Select-String -Path "$cap\s169art.log" -Pattern 'HALT st='))
 Check 'engine-coop-art-done' ([bool](Select-String -Path "$cap\s169art.log" -Pattern 'RUN_DONE frames='))
+Remove-Item $ini -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
+# --- s170 M7d d4(3): co-op companion camera-window leash --------------------
+# The single camera ($FF0698) keeps following P1, and the s165 cull-pin keeps
+# a lagging companion ALIVE off-view — without a leash it walks off-screen
+# and stays invisible. RE s170 (captures-us/s170/cal-a): screenX = worldX -
+# camX + $74 (player tile 21 and companion clone tile 76 agree exactly). The
+# leash clamps the companion's worldX into [camX-$74+16, camX-$74+320-16]
+# every frame (+/- the WS margin). s170-coop-leash.input: P1 sprints right
+# (lag => clamps at the left window edge), P2 catches up, P1 walks left
+# (right-edge tracking). GENESIS_COOP_LEASH_CHECK gates the self-check; HP
+# pokes keep P1 alive (a P1 death -> guest arena churn wipes the companion =
+# the d4(4) hazard) and the companion out of KO (a respawn beside P1
+# confounds the window). Gated: clamps >= 8 && viol == 0 (the +-8px
+# tolerance absorbs the ~3px camera scroll phase between hook and end-of-
+# frame), no halt, done.
+echo '== s170 d4: co-op companion camera-window leash (G=$74) =='
+Set-Content -Path $ini -Value "[coop]`nmode = 1`n" -Encoding ASCII
+$env:GENESIS_COOP_LEASH_CHECK = '1'
+$env:GENESIS_RUN_DONE = '1'
+& $E $U --input-script "$nat\tools\s170-coop-leash.input" --capture-out "$cap\s170leash" --capture-to 7800 --capture-every 7800 > "$cap\s170leash.log" 2>&1
+Show "$cap\s170leash.log" 'COOP-LEASH'
+Check 'engine-coop-leash-spawned' ([bool](Select-String -Path "$cap\s170leash.log" -Pattern '\[COOP\] companion ctx='))
+$last = Select-String -Path "$cap\s170leash.log" -Pattern '\[COOP-LEASH\] fc=\d+ f=\d+ frames=(\d+) clamps=(\d+) viol=(\d+)' | Select-Object -Last 1
+if ($last) {
+    $cl = [int]$last.Matches[0].Groups[2].Value
+    $vi = [int]$last.Matches[0].Groups[3].Value
+    "leash-frames=$($last.Matches[0].Groups[1].Value) clamps=$cl viol=$vi (expect clamps>=8, viol=0)"
+    Check 'engine-coop-leash-fired' ($cl -ge 8)
+    Check 'engine-coop-leash-clean' ($vi -eq 0)
+} else {
+    Check 'engine-coop-leash-fired' $false
+    Check 'engine-coop-leash-clean' $false
+}
+Check 'engine-coop-leash-nohalt' (-not [bool](Select-String -Path "$cap\s170leash.log" -Pattern 'HALT st='))
+Check 'engine-coop-leash-done' ([bool](Select-String -Path "$cap\s170leash.log" -Pattern 'RUN_DONE frames='))
 Remove-Item $ini -ErrorAction SilentlyContinue
 ClearGenesisEnv
 
