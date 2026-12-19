@@ -2271,8 +2271,9 @@ and the guest never materialises companion poses at all. The player's poses
 ARE in the SAT mirror (`$FF146E`, entries 21-28): per (state, facing), with
 the facing as two tile FAMILIES — `05xx` right / `0Dxx` left (not a flip
 bit) — and every pose animates: stand ~5 pattern variants (idle sway),
-walk ~12 frames using 5-6 entries per frame (the clone cap COOP_CLONE_MAX
-is 4, so the walk tail clips — residual), rise/fall distinct airborne
+walk ~12 frames using 5-6 entries per frame (the clone cap at s172 was 4,
+so the walk tail clipped — SUPERSEDED by s174: clone pool 8, unclipped),
+rise/fall distinct airborne
 poses; 7-8-entry frames are hit scatter (filter entries 2..6 when
 learning). Companion ground velocity residuals (`+$38` vy0) stay <= $0100
 (walk/settle/stairs); the host jump pokes vy0 = -$0500 with gravity
@@ -2290,3 +2291,29 @@ Proof shape: companion jumps while P1 stands => companion rise frames, not
 P1's stand (`[COOP-ANIM] INDEP` = the w2 sets differ). Tooling:
 `tools/s172-coop-anim-re.input` (RE) + `tools/s172-coop-anim.input`
 (battery); ANCHORS s172 block; parsers `.qwen/tmp/s172-*.py` (scratch).
+
+## s174: F-011 companion-render fix — torn pose-change learn captures + unclipped clone pool (US)
+
+F-011 (shatter-on-every-P2-action) root cause, probe-proven: the render
+seam learns P1's reserved slots (21-28) from the SAT mirror; at
+POSE-CHANGE frames the guest builder is mid-update (old-pose tiles not yet
+parked + new-pose tiles half written), so the captured set mixes tiles of
+two poses. The ring stored the mixed set faithfully and replayed it every
+8 frames => persistent jigsaw (the live-mirror path clipped only
+transiently, which is why s169 looked fine). Compounded by the s172
+clip-to-4 pool (5-7-tile walk frames stored as 4-tile subsets).
+- **Clone pool 8 (s174):** preferred SAT slots 76-79, then guest-PARKED
+  slots (Y=$0180) scanned ascending in the 36-75 window as overflow,
+  re-chosen per insert; chain-relink loop guards unchanged (s163). 5-7-tile
+  walk frames now store and insert UNCLIPPED.
+- **Learn stability gate (s174):** a snapshot is stored only when its w2
+  multiset equals the previous frame's multiset for the same
+  (state, facing) key — phase-change captures are skipped; the ring loses
+  one sample per phase, keeps the cycle.
+- **[COOP-ART] per-frame (s174):** with GENESIS_COOP_ART_CHECK=1 the
+  read-back self-check prints every inserted frame (was one-shot): n == src
+  (no clip) + mirror read-back == source; the battery shatter-catchers are
+  "an n=[5-7] src=[5-7] match=1 line exists" + "no match=0".
+- **A/B knob:** GENESIS_COOP_NO_RING=1 forces the s169 live-mirror path
+  (diagnose only). Evidence: `captures-us/s174/repro-fix2.log` +
+  `png-fix2` f7375/f7400/f7525 (whole poses == the no-ring control).

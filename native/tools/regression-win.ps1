@@ -481,7 +481,7 @@ $env:GENESIS_COOP_ART_CHECK = '1'
 $env:GENESIS_RUN_DONE = '1'
 & $E $U --input-script "$nat\tools\s169-coop-art.input" --capture-out "$cap\s169art" --capture-to 6900 --capture-every 6900 > "$cap\s169art.log" 2>&1
 Show "$cap\s169art.log" 'COOP-ART'
-Check 'engine-coop-art-clones' ([bool](Select-String -Path "$cap\s169art.log" -Pattern '\[COOP-ART\] n=[2-9] match=1'))
+Check 'engine-coop-art-clones' ([bool](Select-String -Path "$cap\s169art.log" -Pattern '\[COOP-ART\] n=[2-9] src=[2-9] match=1'))
 Check 'engine-coop-art-nohalt' (-not [bool](Select-String -Path "$cap\s169art.log" -Pattern 'HALT st='))
 Check 'engine-coop-art-done' ([bool](Select-String -Path "$cap\s169art.log" -Pattern 'RUN_DONE frames='))
 Remove-Item $ini -ErrorAction SilentlyContinue
@@ -555,7 +555,11 @@ if ($last) {
 } else {
     Check 'engine-coop-anim-keys' $false
 }
-Check 'engine-coop-anim-art' ([bool](Select-String -Path "$cap\s172anim.log" -Pattern '\[COOP-ART\] n=[2-9] match=1'))
+Check 'engine-coop-anim-art' ([bool](Select-String -Path "$cap\s172anim.log" -Pattern '\[COOP-ART\] n=[2-9] src=[2-9] match=1'))
+# s174 F-011 shatter-catchers: walk frames store+insert UNCLIPPED (5-7 tiles)
+# and every insert matches its source (a torn/mixed pose reads as match=0).
+Check 'engine-coop-anim-art-src5-7' ([bool](Select-String -Path "$cap\s172anim.log" -Pattern '\[COOP-ART\] n=[5-7] src=[5-7] match=1'))
+Check 'engine-coop-anim-art-no-miss' (-not [bool](Select-String -Path "$cap\s172anim.log" -Pattern 'match=0'))
 Check 'engine-coop-anim-nohalt' (-not [bool](Select-String -Path "$cap\s172anim.log" -Pattern 'HALT st='))
 Check 'engine-coop-anim-done' ([bool](Select-String -Path "$cap\s172anim.log" -Pattern 'RUN_DONE frames='))
 Remove-Item $ini -ErrorAction SilentlyContinue

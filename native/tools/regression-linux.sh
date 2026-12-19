@@ -249,7 +249,7 @@ printf '[coop]\nmode = 1\n' > "$INI"
 GENESIS_COOP_ART_CHECK=1 GENESIS_RUN_DONE=1 \
   "$E" "$U" --input-script "$R/native/tools/s169-coop-art.input" --capture-out "$CAP/s169lart" --capture-to 6900 --capture-every 6900 > "$CAP/s169lart.log" 2>&1
 grep -E 'COOP-ART' "$CAP/s169lart.log"
-grep -qE '\[COOP-ART\] n=[2-9] match=1' "$CAP/s169lart.log"; check engine-coop-art-clones $?
+grep -qE '\[COOP-ART\] n=[2-9] src=[2-9] match=1' "$CAP/s169lart.log"; check engine-coop-art-clones $?
 if grep -q 'HALT st=' "$CAP/s169lart.log"; then nh=1; else nh=0; fi
 check engine-coop-art-nohalt $nh
 grep -q 'RUN_DONE frames=' "$CAP/s169lart.log"; check engine-coop-art-done $?
@@ -304,7 +304,12 @@ LAST=$(grep -oE '\[COOP-ANIM\] SUMMARY f=[0-9]+ keys=[0-9]+ indep=[0-9]+' "$CAP/
 KY=$(echo "$LAST" | grep -oE 'keys=[0-9]+' | cut -d= -f2)
 echo "anim-summary: ${LAST:-NONE} (expect keys>=5)"
 [ "${KY:-0}" -ge 5 ]; check engine-coop-anim-keys $?
-grep -qE '\[COOP-ART\] n=[2-9] match=1' "$CAP/s172lanim.log"; check engine-coop-anim-art $?
+grep -qE '\[COOP-ART\] n=[2-9] src=[2-9] match=1' "$CAP/s172lanim.log"; check engine-coop-anim-art $?
+# s174 F-011 shatter-catchers: walk frames store+insert UNCLIPPED (5-7 tiles)
+# and every insert matches its source (a torn/mixed pose reads as match=0).
+grep -qE '\[COOP-ART\] n=[5-7] src=[5-7] match=1' "$CAP/s172lanim.log"; check engine-coop-anim-art-src5-7 $?
+if grep -q 'match=0' "$CAP/s172lanim.log"; then nm=1; else nm=0; fi
+check engine-coop-anim-art-no-miss $nm
 if grep -q 'HALT st=' "$CAP/s172lanim.log"; then nh=1; else nh=0; fi
 check engine-coop-anim-nohalt $nh
 grep -q 'RUN_DONE frames=' "$CAP/s172lanim.log"; check engine-coop-anim-done $?

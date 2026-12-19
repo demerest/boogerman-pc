@@ -121,7 +121,13 @@ static int re_trace_on(void) {
 #define COOP_ANIM_FALL  3
 #define COOP_ANIM_KEYS  8          /* state x facing */
 #define COOP_ANIM_RING  8          /* snapshots per key (LRU) */
-#define COOP_ANIM_MAXN  4          /* = COOP_CLONE_MAX; clip at store */
+/* s174 F-011: the clone pool grew 4 -> 8 (preferred slots 76-79 plus guest-
+ * parked slots, chosen at insert time), so a learned frame (walk cycles run
+ * 5-7 tiles) stores and renders UNCLIPPED. The s172 clip-to-4 was the F-011
+ * shatter: a 4-tile subset of a 6-tile walk frame reads as scattered body
+ * pieces, and the ring replayed the subset every 8 frames (persistent), while
+ * the live mirror only clipped the transient frames it happened to catch. */
+#define COOP_ANIM_MAXN  8          /* snapshot capacity = clone pool cap */
 #define COOP_ANIM_LEARN_MIN 2
 #define COOP_ANIM_LEARN_MAX 6      /* above = hit scatter, skip */
 
@@ -135,6 +141,8 @@ typedef struct {
 
 static coop_anim_snap s_ring[COOP_ANIM_KEYS][COOP_ANIM_RING];
 static uint8_t s_ring_n[COOP_ANIM_KEYS];
+static uint16_t s_last_w2[COOP_ANIM_KEYS][COOP_ANIM_MAXN];
+static uint8_t s_last_n[COOP_ANIM_KEYS];
 static uint32_t s_anim_tick, s_anim_indep;
 
 /* companion motion state (frame hook owner; render hook reads) */
@@ -143,7 +151,7 @@ static int s_air_t = 99;   /* hooks since jump; apex guard for air-clear */
 static int s_p1_face = 1;          /* render hook owner */
 
 static void coop_anim_clear(void) {
-    for (int k = 0; k < COOP_ANIM_KEYS; k++) s_ring_n[k] = 0;
+    for (int k = 0; k < COOP_ANIM_KEYS; k++) { s_ring_n[k] = 0; s_last_n[k] = 0; }
     s_anim_indep = 0;
 }
 
@@ -152,9 +160,41 @@ static void coop_anim_clear(void) {
 static void coop_anim_learn(int state, int face, int16_t p1wx, int16_t p1wy,
                             int16_t camx, const int16_t *ex, const int16_t *ey,
                             const uint16_t *ew1, const uint16_t *ew2, int n) {
+    /* s174 F-011 diagnose: log every learn attempt with its raw input set
+     * (GENESIS_COOP_RE_TRACE). A torn capture shows here as a set whose
+     * relative x/y geometry deviates from the key's animation cycle. */
+    static int s_ln_n;
+    if (re_trace_on() && s_ln_n++ < 1800) {
+        fprintf(stderr, "[COOP-LEARN] f=%llu st=%d face=%d n=%d in=",
+                (unsigned long long)g_frame_count, state, face, n);
+        for (int i = 0; i < n; i++)
+            fprintf(stderr, " %04X/%04X/%04X", (uint16_t)ex[i],
+                    (uint16_t)ey[i], ew2[i]);
+        fprintf(stderr, "\n");
+    }
     if (n < COOP_ANIM_LEARN_MIN || n > COOP_ANIM_LEARN_MAX) return;
     int ns = n > COOP_ANIM_MAXN ? COOP_ANIM_MAXN : n;
     int key = state * 2 + (face > 0 ? 1 : 0);
+    /* s174 F-011: at a pose-change frame P1's slots are caught mid-builder-
+     * update (old-pose tiles not yet parked + new-pose tiles half written);
+     * the mixed set, replayed by the ring every 8 frames, reads as scattered
+     * pieces. Learn only from frames whose w2 multiset equals the previous
+     * frame's (pose stable): the ring loses one sample per phase, keeps the
+     * rest of the cycle. */
+    uint16_t cur[COOP_ANIM_MAXN];
+    for (int i = 0; i < n; i++) cur[i] = ew2[i];
+    for (int i = 1; i < n; i++) {
+        uint16_t v = cur[i];
+        int j = i - 1;
+        while (j >= 0 && cur[j] > v) { cur[j + 1] = cur[j]; j--; }
+        cur[j + 1] = v;
+    }
+    int stable = (s_last_n[key] == (uint8_t)n);
+    for (int i = 0; stable && i < n; i++)
+        if (s_last_w2[key][i] != cur[i]) stable = 0;
+    for (int i = 0; i < n; i++) s_last_w2[key][i] = cur[i];
+    s_last_n[key] = (uint8_t)n;
+    if (!stable) return;
     coop_anim_snap *ring = s_ring[key];
     uint8_t rn = s_ring_n[key];
     int newest = -1;
@@ -601,7 +641,14 @@ void boogerman_coop_frame(void) {
  * takes the LIVE subset (pose-following) into clone slots 76-79. */
 static const uint8_t s_player_sat_idx[8] = {21,22,23,24,25,26,27,28};
 #define COOP_CLONE_BASE 76u
-#define COOP_CLONE_MAX  4u
+/* s174 F-011: pool cap 8. Insert picks COOP_CLONE_BASE..+3 first, then any
+ * guest-PARKED slot (Y=$0180/0 at insert time) from 36..75 as overflow:
+ * parked = the guest's builder does not need it this frame (it re-parks every
+ * pass, and we re-write every pass after the builder), so borrowing it is
+ * invisible to the guest and the V-int upload. */
+#define COOP_CLONE_MAX  8u
+#define COOP_CLONE_POOL_LO 36u
+#define COOP_CLONE_POOL_HI 75u
 
 /* Render seam at $000782: AFTER the guest's per-frame sprite builder (player
  * def code during $0031B2 + $0039EC) and BEFORE the V-int DMA upload, so the
@@ -702,11 +749,16 @@ void boogerman_coop_render(void) {
     int cstate = s_cmp_air ? (s_cmp_rise ? COOP_ANIM_RISE : COOP_ANIM_FALL)
                            : (s_cmp_walk ? COOP_ANIM_WALK : COOP_ANIM_STAND);
     int ckey = cstate * 2 + (s_cmp_face > 0 ? 1 : 0);
+    /* s174 F-011 diagnose: GENESIS_COOP_NO_RING=1 forces the s169 live-mirror
+     * path (A/B against the ring pick — isolates ring data vs insertion). */
+    static int s_no_ring = -1;
+    if (s_no_ring < 0)
+        s_no_ring = getenv("GENESIS_COOP_NO_RING") ? 1 : 0;
     uint16_t src_w1[COOP_CLONE_MAX], src_w2[COOP_CLONE_MAX];
     uint16_t cy_[COOP_CLONE_MAX], cx_[COOP_CLONE_MAX];
     int n = 0;
     const coop_anim_snap *snap = 0;
-    if (s_ring_n[ckey]) {
+    if (!s_no_ring && s_ring_n[ckey]) {
         uint8_t rn = s_ring_n[ckey];
         snap = &s_ring[ckey][(int)((g_frame_count >> 3) % rn)];
     }
@@ -729,6 +781,30 @@ void boogerman_coop_render(void) {
             cy_[n] = (uint16_t)(ly[i] + dwy);
             cx_[n] = (uint16_t)(lx[i] + dwx);
             n++;
+        }
+    }
+
+    /* s174 F-011 diagnose: the picker's decision + the clone set as written
+     * (GENESIS_COOP_RE_TRACE; inert by default). Cross-reference with the
+     * [COOP-POSE] live entries and a DUMP_RAM SAT mirror: the shatter
+     * hypotheses (torn snapshot / stale clone slots / ring-index jump) are
+     * all visible here — a torn snapshot shows mixed x-offset families, a
+     * stale-slot draw shows clone slots beyond n carrying chain links. */
+    if (re_trace_on()) {
+        static int s_pk_n;
+        static const char *s_pk_sn[4] = {"stand", "walk", "rise", "fall"};
+        if (s_pk_n++ < 1800) {
+            int slot = snap ? (int)((g_frame_count >> 3) % s_ring_n[ckey]) : -1;
+            fprintf(stderr, "[COOP-PICK] f=%llu key=%d st=%s face=%d src=%s "
+                    "rn=%u slot=%d n=%d clones=",
+                    (unsigned long long)g_frame_count, ckey, s_pk_sn[cstate],
+                    s_cmp_face, snap ? "learned" : "live",
+                    s_ring_n[ckey], slot, n);
+            for (int i = 0; i < n; i++)
+                fprintf(stderr, " %04X/%04X/%04X/%04X",
+                        (uint16_t)cx_[i], (uint16_t)cy_[i],
+                        src_w1[i], src_w2[i]);
+            fprintf(stderr, "\n");
         }
     }
 
@@ -766,6 +842,21 @@ void boogerman_coop_render(void) {
                 (unsigned long long)g_frame_count, keys, s_anim_indep);
     }
 
+    /* s174 F-011: choose the clone slots — preferred 76..79 first, then
+     * guest-PARKED slots (36..75) as overflow so a 5-7-tile frame renders
+     * whole (the s172 clip-to-4 shatter, F-011). Parked = unused by the guest
+     * this frame; the builder re-parks and we re-write every pass. */
+    uint32_t pool[COOP_CLONE_MAX];
+    int np = 0;
+    for (int i = 0; i < 4; i++) pool[np++] = COOP_CLONE_BASE + i;
+    for (uint32_t s = COOP_CLONE_POOL_LO;
+         s <= COOP_CLONE_POOL_HI && np < n; s++) {
+        if ((uint32_t)np >= COOP_CLONE_MAX) break;
+        uint16_t y = glue_peek16(0x00FF146Eu + s * 8);
+        if (y == 0x0180 || y == 0) pool[np++] = s;
+    }
+    if (np < n) n = np;   /* graceful clip if no free slots (never in probes) */
+
     /* walk the VDP sprite link chain from entry 0 to its terminator */
     uint32_t idx = 0;
     for (int guard = 0; guard < 80; guard++) {
@@ -773,39 +864,45 @@ void boogerman_coop_render(void) {
         if (!lk) break;
         idx = lk;
     }
-    /* Insert the clone sub-chain at the chain tail. If the guest chain ALREADY
-     * ends at 76 (its link survived from last frame), do NOT relink 76 -> 76:
-     * a self-loop in the VDP sprite chain hangs the guest sprite builder
-     * (s163 battery halt). */
-    if (idx != COOP_CLONE_BASE) {
+    /* Insert the clone sub-chain at the chain tail. Two loop guards (s163: a
+     * self-loop in the VDP sprite chain hangs the guest sprite builder): if
+     * the guest terminator IS 76 its link survived from last frame — do not
+     * relink 76 -> 76; if the terminator is any other pool slot the guest
+     * chain already reaches the pool there, so relinking it to pool[0] would
+     * loop pool[k] -> pool[0] -> ... -> pool[k]. */
+    int idx_in_pool = 0;
+    for (int i = 0; i < np; i++) if (idx == pool[i]) idx_in_pool = 1;
+    if (!idx_in_pool && idx != pool[0]) {
         uint16_t tw = glue_peek16(0x00FF146E + idx * 8 + 2);
         glue_poke16(0x00FF146E + idx * 8 + 2,
-                    (uint16_t)((tw & 0xFF00) | COOP_CLONE_BASE));
+                    (uint16_t)((tw & 0xFF00) | pool[0]));
     }
     for (int i = 0; i < n; i++) {
-        uint32_t d = 0x00FF16CEu + i * 8;
-        uint16_t link = (i + 1 < n) ? (uint16_t)(COOP_CLONE_BASE + i + 1) : 0;
+        uint32_t d = 0x00FF146Eu + pool[i] * 8;
+        uint16_t link = (i + 1 < n) ? (uint16_t)pool[i + 1] : 0;
         glue_poke16(d + 0, cy_[i]);
         glue_poke16(d + 2, (uint16_t)((src_w1[i] & 0xFF00) | link));
         glue_poke16(d + 4, src_w2[i]);
         glue_poke16(d + 6, cx_[i]);
     }
 
-    /* s169 battery gate (GENESIS_COOP_ART_CHECK): one-shot self-check that the
-     * clone pokes LANDED in the mirror (read-back == source) and that a real
-     * multi-tile pose was cloned (n >= 2). The mirror property itself is
+    /* s169 battery gate (GENESIS_COOP_ART_CHECK): per-frame self-check (s174:
+     * one-shot was too weak a shatter-catcher) that the clone pokes LANDED in
+     * the mirror (read-back == source) and that a real multi-tile pose was
+     * cloned (n >= 2, n == src = no clip). The mirror property itself is
      * structural (the clones are read-and-copied from the player entries);
      * the visual proof is the probe capture + dump diff (SESSIONS s169). */
-    static int s_art_checked;
-    if (!s_art_checked && getenv("GENESIS_COOP_ART_CHECK") && n) {
-        s_art_checked = 1;
-        int ok = (n >= 2);
+    static int s_art_env = -1;
+    if (s_art_env < 0) s_art_env = getenv("GENESIS_COOP_ART_CHECK") ? 1 : 0;
+    if (s_art_env && n) {
+        int srcn = snap ? (int)snap->n : ln;
+        int ok = (n >= 2) && (n == srcn);   /* no-clip: F-011 shatter-catcher */
         for (int i = 0; i < n; i++) {
-            uint32_t d = 0x00FF16CEu + i * 8;
+            uint32_t d = 0x00FF146Eu + pool[i] * 8;
             if (glue_peek16(d + 4) != src_w2[i] ||
                 (glue_peek16(d + 2) & 0xFF00) != (src_w1[i] & 0xFF00)) ok = 0;
         }
-        fprintf(stderr, "[COOP-ART] n=%d match=%d dwx=%d dwy=%d\n",
-                n, ok, dwx, dwy);
+        fprintf(stderr, "[COOP-ART] n=%d src=%d match=%d dwx=%d dwy=%d\n",
+                n, srcn, ok, dwx, dwy);
     }
 }

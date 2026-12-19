@@ -140,8 +140,16 @@ constants in ../tests/ANCHORS.md.
   BROKEN in play (model shatters into pieces on every P2 action; P1 controls
   still affect its animation) => F-011 filed (record-first per user
   direction); the s172 markers passed but play-test truth supersedes (s132
-  pattern) — d4(4) stays probe-proven only. Next: d4(5) F-011
-  companion-render fix, then d4(6) transition lifecycle, then d5 (ship).
+  pattern) — d4(4) stays probe-proven only. d4(5) F-011 fix DONE s174:
+  root cause = ring learn captured P1's SAT slots mid-builder-update at
+  pose-change frames (mixed old/new pose tiles) replayed every 8 frames,
+  compounded by the s172 clip-to-4 pool; fix = learn-time pose-stability
+  gate + clone pool 8 (unclipped 5-7-tile frames) + per-frame [COOP-ART]
+  shatter-catcher. Probe f7375/7400/7525 whole poses == no-ring control;
+  battery Win 78/82 (4 pre-existing hybrid drift) + Linux 68/68 ALL PASS;
+  OFF f13000 hash EXACT both. Symptom 2 (P1 bleed) documented by-design.
+  User play re-test pending. Next: d4(6) transition lifecycle, then d5
+  (ship).
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
   (Next Work item 8), not caused by level select.
@@ -452,19 +460,15 @@ restaged d0-d5 / e1-e4).
           Residuals: walk tail clips (5-6 -> 4), rings
           learn only from P1's renders (fresh spawn falls back to the live
           mirror until taught), edge-fall air trigger ~8 hooks late.
-          (5) FIX F-011 companion render (user play-test 2026-12-19;
-          record-first — user: "Don't fix it now. Record the feedback and
-          make the fix next item to work on."): the companion model shatters
-          into pieces on every P2 action AND P1 controls still affect its
-          animation. Diagnose first (F-011 carries the hypotheses: torn
-          ring-snapshot reads at the render seam; clone slots 76-79 not
-          cleared between poses with differing entry counts; ring-index
-          jumps across different rn; P1-bleed = by-design ring learning vs
-          a real state read — discriminating test: freeze P1 idle, act with
-          P2 only). Headless markers are NOT sufficient for this class
-          (s132 pattern): the fix needs a shatter-catching battery check
-          (e.g. clone-slot consistency across pose switches) + a user
-          play re-test.
+          (5) FIX F-011 companion render — DONE s174 (user play-test
+          2026-12-19, record-first per user): torn pose-change learn
+          captures (ring replayed mixed old/new pose tiles every 8 frames)
+          + s172 clip-to-4 pool => stability-gated ring learn + clone pool
+          8 unclipped + per-frame [COOP-ART] shatter-catcher; +2
+          shatter-catcher checks/platform; Win 78/82 (4 pre-existing
+          drift) + Linux 68/68 ALL PASS; probe whole poses == no-ring
+          control; user play re-test pending (FEEDBACK F-011). P1-bleed
+          symptom = by-design ring learning, documented.
           (6) Companion lifecycle across level transitions (was (4) before
           the 2026-12-19 reorder, (5) before the F-011 insert) — the
           guest's arena churn (field-entry

@@ -52,12 +52,28 @@ Keep ROMs out of report zips.
   "Companion animation is broken: every P2 action breaks its character model
   into pieces like jigsaw puzzle. Also P1 controls still affect companion
   animation along with main character one."
-- **Status:** new — recorded per user direction (2026-12-19: "Don't fix it
-  now. Record the feedback and make the fix next item to work on."). User
-  re-test of the s172 F-010 fix: the headless markers passed (INDEP/ART/
-  RUN_DONE) but play-test truth supersedes — the companion renders broken
-  in actual play (s132 pattern: markers matched while play was broken).
-  Fix = the next ROADMAP work item, ahead of d4(5).
+- **Status:** fixed s174 — **pending user play re-test**. Root cause
+  (diagnosed s174, probe-proven): the ring learn captured P1's SAT slots at
+  POSE-CHANGE frames, where the guest builder had only partially written the
+  new pose (old tiles not yet parked + new tiles half written); the mixed
+  set was stored faithfully and replayed by the ring every 8 frames =
+  persistent jigsaw. A/B (GENESIS_COOP_NO_RING=1) isolated the ring path;
+  [COOP-LEARN] traces showed the torn sets at phase boundaries. Fix:
+  learn-time pose-stability gate (store a snapshot only when its w2
+  multiset equals the previous frame's for the same key), clone pool 4->8 so
+  5-7-tile walk frames store/insert UNCLIPPED, and the [COOP-ART] read-back
+  self-check made per-frame (was one-shot) as the shatter-catcher. Probe:
+  repro f7375/f7400/f7525 render whole poses (== no-ring A/B control), 118
+  unclipped `n=5-7 src=5-7 match=1` ART lines, zero match=0, RUN_DONE clean;
+  battery +2 shatter-catcher checks/platform.
+- **Diagnosed vs hypotheses:** (1) "torn reads at the render seam"
+  CONFIRMED with the mechanism above (builder mid-update at pose change);
+  clone-slot residue and ring-index jumps NOT factors (pool 8 + chain
+  relink; rn constant per key). (2) "P1 controls still affect companion
+  animation" = reading (a), BY DESIGN: the rings learn ONLY from P1's
+  renders (the guest keeps no companion anim state), so P1 actions teach
+  frames the companion cycles through; the companion's own pose pick follows
+  ITS motion state (walk/jump/stand/air), not P1's input.
 - **Fix directions (hypotheses, NOT yet diagnosed — verify before fixing):**
   1. Shatter-on-every-P2-action => suspect the ring/clone write path: torn
      reads at the render seam (P1's SAT entries captured mid-update, mixing

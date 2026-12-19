@@ -5644,4 +5644,45 @@ RETRACTED/SUPERSEDED markers.
   * => Next: s174 = d4(5) F-011 diagnose + fix; then d4(6) lifecycle,
     then d5 (ship). Still open: hybrid drift bisect (Next Work 8),
     raster-phase hardening (Next Work 9), F-001 after M7.
+- **Session 174 (2026-12-20): M7d d4(5) F-011 companion-render fix — torn
+  pose-change learn captures + clip-to-4 pool (F-011 fixed pending user
+  re-test)**
+  * Diagnose (tools/s174-f011-repro.input + GENESIS_COOP_RE_TRACE and the
+    GENESIS_COOP_NO_RING A/B): repro f7400 shatters with the ring path,
+    BOTH characters intact with NO_RING => ring data culpable, insert/
+    guest fine. [COOP-LEARN] traces show the torn sets at POSE-CHANGE
+    frames: the guest builder is mid-update there (old-pose tiles not yet
+    parked + new-pose tiles half written), so P1's slots 21-28 hold a
+    mixed w2 set; the ring stored it faithfully and replayed it every
+    8 frames = persistent jigsaw. The s172 clip-to-4 pool compounded it
+    (5-7-tile walk frames stored as 4-tile subsets). Hypothesis 1 from
+    s173 ("torn reads at the render seam") confirmed with that mechanism;
+    clone-slot residue and ring-index jumps NOT factors.
+  * Fix (native/engine/boogerman_coop.c): learn-time pose-stability gate —
+    a snapshot is stored only when its w2 multiset equals the previous
+    frame's for the same (state, facing) key (phase-change captures
+    skipped; ring loses one sample per phase, keeps the cycle); clone pool
+    4->8 (preferred 76-79 + guest-parked 36-75 overflow, re-chosen per
+    insert) so 5-7-tile frames store/insert UNCLIPPED; [COOP-ART]
+    read-back self-check made per-frame (was one-shot) = per-insert
+    shatter-catcher (n == src + mirror read-back == source).
+  * Evidence: repro-fix2 PNG f7375/f7400/f7525 render whole poses == the
+    no-ring A/B control; 118 unclipped `n=5-7 src=5-7 match=1` ART lines;
+    zero match=0; RUN_DONE 8001. Battery Win 82 checks 78 PASS (4
+    pre-existing hybrid drift FAILs) + Linux 68/68 ALL PASS; OFF f13000
+    hash 85be2764 EXACT both. +2 shatter-catcher checks/platform
+    (src5-7 present + no match=0); ART gate pattern now includes src=.
+    F-011 symptom 2 ("P1 controls still affect companion animation")
+    documented BY DESIGN (rings learn ONLY from P1's renders; guest keeps
+    no companion anim state; the pose pick follows the companion's OWN
+    motion state) — user play re-test pending.
+  * Pitfalls: (1) headless capture runs need SDL_RENDER_DRIVER=software —
+    SDL_VIDEODRIVER=dummy alone has no render driver and SDL_CreateRenderer
+    fails; (2) the first Linux battery run FAILed 3 checks on a STALE
+    build-linux exe (old ART format without src=) — rebuild before the
+    Linux battery; (3) leftover build/Release/settings.ini ([coop] mode=1)
+    deleted before the Win battery.
+  * => Next: d4(6) transition lifecycle (arena-churn wipe), then d5 (ship).
+    Still open: hybrid drift bisect (Next Work 8), raster-phase hardening
+    (Next Work 9), F-001 after M7, F-010/F-011 user re-tests.
 
