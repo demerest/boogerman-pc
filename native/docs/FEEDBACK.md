@@ -51,15 +51,19 @@ Keep ROMs out of report zips.
 - **Reported:** 2026-12-18 (post-s169), playable build, US, PC. User: "Assuming
   animations are not implemented properly yet - they apply from P1 controlls to
   both character models."
-- **Status:** confirmed — INTENTIONAL s169 placeholder design, not a bug: the
-  companion's dedicated art CLONES the player's own live SAT entries (the
-  guest uploader's Boogerman tiles + the player's current animation pose) into
-  clone slots 76-79, so both models display P1's pose — walk/jump frames follow
-  P1's input state, not the companion's own motion. The companion has no
-  independent animation state yet; companion-driven frames = the NEXT d4
-  stage (user decision 2026-12-19: animation AHEAD of the lifecycle work;
-  ROADMAP d4(4)). Companion POSITION is P2-driven (d2, proven; the
-  s168 collision re-test had the user moving it). **Clarified 2026-12-19:**
+- **Status:** fixed s172 — probe-proven; **PENDING USER RE-TEST** (playable
+  build, US, PC). The s169 mirror was an intentional placeholder; s172 makes
+  the companion animation-driven: RE showed the guest keeps NO animation state
+  for the companion (poses are materialised into P1's SAT entries per
+  (state,facing), 05xx right / 0Dxx left families), so the host learns P1's
+  renders into per-(state,facing) rings and drives the companion from ITS OWN
+  motion state — a companion jumping while P1 stands renders the learned rise
+  pose, not P1's stand (probe `s172-coop-anim.input`: INDEP f=7489 cmp-rise
+  0531 vs p1-stand 0D31, SUMMARY keys=8, ART match=1, clean rise->fall->stand
+  arc; ANCHORS s172 block). Residuals: walk frames clip 5-6 entries to the
+  cap of 4; rings learn only from P1's renders (fresh spawn falls back to the
+  live mirror until taught); edge-fall air trigger ~8 hooks late. Companion
+  POSITION was already P2-driven (d2, proven). **Clarified 2026-12-19:**
   the user explicitly did NOT observe P1 input MOVING the companion — no
   input bleed; the "apply from P1 controlls" wording meant the shared pose
   only. The d1/d2/s168 position evidence stands; no replay bundle needed.

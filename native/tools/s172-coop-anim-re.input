@@ -1,0 +1,76 @@
+# s172 M7d d4(4): companion animation RE probe (F-010).
+# Question 1 (RE): does the guest keep ANY animation state for the companion?
+#   GENESIS_COOP_RE_TRACE=1 logs [COOP-CTX] (companion + player ctx words
+#   +$00..+$3E per hook frame) while the companion walks/jumps with P1 idle.
+#   Expect: the companion words move ONLY in +$16/+$18 (integration $2752),
+#   +$1E/+$26/+$32/+$36/+$38 (host pokes), health +$30 — NO frame counter.
+#   The p1: lines are the contrast (the guest's player object carries its own
+#   motion/animation fields; unreachable for the companion, whose resume is
+#   the cave stub).
+# Question 2 (design): what does the guest's own pose render look like per
+#   state? [COOP-POSE] logs P1 vy (+$38) + worldX delta + the live SAT 21-28
+#   entries at the render seam through: stand / walk-right / walk-left /
+#   stand / jump (rise+fall).
+# Finale (proof shape): the companion jumps while P1 stands — the tail PNG
+#   (capture-to) shows companion airborne + P1 standing.
+# HP pokes every 60f (s168 pattern): P1 death => guest arena churn wipes the
+#   companion (the d4(5) lifecycle hazard); companion KO respawns it beside
+#   P1 and confounds the phases.
+# --- PHASE 1: stable prefix through PLAYER 2 (verbatim s168) ---
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+PLAYER 2
+WAIT_RAM16 0xFF1B9E 0x0005
+WAIT 300
+# --- PHASE 2 (RE): companion walks right + jumps, P1 idle => CTX trace ---
+HOLD RIGHT
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 40
+RELEASE RIGHT
+WAIT 20
+PRESS B 2
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 100
+# --- PHASE 3 (design): P1 pose sweep => POSE trace ---
+PLAYER 1
+HOLD RIGHT
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 30
+RELEASE RIGHT
+WAIT 40
+HOLD LEFT
+WAIT 30
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 30
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 30
+RELEASE LEFT
+WAIT 40
+PRESS B 2
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 120
+# --- PHASE 4 (proof shape): companion jumps while P1 stands ---
+PLAYER 2
+PRESS B 2
+WAIT 45
+WAIT 2
+# No EXIT op: run to --capture-to so the tail PNG + RUN_DONE frames= print.

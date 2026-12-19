@@ -128,8 +128,15 @@ constants in ../tests/ANCHORS.md.
   in PLAY.txt. Battery +5 checks/platform (clamps>=8, viol=0 over 600 hook
   frames, all 3 phases); the probe also caught the lifecycle hazard live: a
   P1 death mid-sprint => guest arena churn wipes the companion ctx (item
-  (5) after the 2026-12-19 reorder). Next: d4(4) companion-driven
-  animation, then d4(5) transition lifecycle, then d5 (ship).
+  (5) after the 2026-12-19 reorder). d4(4) COMPANION-DRIVEN ANIMATION
+  DONE s172 (F-010): RE — the guest keeps NO companion animation state
+  (poses materialise per (state,facing) in P1's SAT entries, families 05xx
+  right / 0Dxx left); the host learns P1's renders into per-(state,facing)
+  rings and drives the companion from its OWN motion state — a companion
+  jumping while P1 stands renders the learned rise pose (INDEP-proven; the
+  24-hook air timer kills the apex stand blip). Battery +6 checks/platform
+  Win 80/76 PASS (4 pre-existing hybrid drift) + Linux 66/66 ALL PASS; OFF
+  f13000 hash EXACT both. Next: d4(5) transition lifecycle, then d5 (ship).
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
   (Next Work item 8), not caused by level select.
@@ -414,16 +421,32 @@ restaged d0-d5 / e1-e4).
           hazard live — a P1 death mid-sprint (unpoked) => guest arena churn
           wipes the companion ctx (fc=438 chain dump; item (5) after the
           2026-12-19 reorder).
-          (4) Companion-driven animation (user decision 2026-12-19:
-          animation BEFORE lifecycle; F-010). Today the s169 clone copies
-          P1's live pose tiles verbatim, so both models mirror P1's frame.
-          RE first: does the guest keep an animation state / pose-slot
-          mapping for the companion object (never drawn before s163), or
-          must the host pick the companion's pose frames from its own
-          motion state (stand/walk/jump/facing)? Then source the clone
-          from the companion's own pose tiles instead of P1's live
-          entries. Probe+battery on pose-switch evidence (e.g. companion
-          jumps while P1 stands => companion jump frames).
+          (4) DONE s172: COMPANION-DRIVEN ANIMATION (F-010; user decision
+          2026-12-19: animation BEFORE lifecycle). RE answer
+          (`captures-us/s172/re-probe`): the guest keeps NO animation state
+          for the companion — ctx words are position/box/free-timer/
+          velocity only and the guest materialises no companion poses at
+          all; the player's poses live in SAT entries 21-28 per (state,
+          facing), facing = tile families 05xx right / 0Dxx left; every
+          pose animates (stand ~5 variants, walk ~12 frames using 5-6
+          entries — clipped to the 4-clone cap, 7-8 entries = hit scatter).
+          So the host LEARNS P1's renders at the render seam into
+          per-(state,facing) LRU rings (8 slots, dedupe by w2,
+          camera-corrected translation) and the companion picks
+          `(g_frame_count>>3) % rn` from ITS OWN motion state (host-tracked
+          vy/dx in the frame hook; air = poked vy with a 24-hook apex
+          guard + clamp-zeroed vy0 landing signal; KO respawn resets).
+          Empty ring => the s169 live-mirror fallback; rings clear on
+          gameplay-mode exit. Probe `s172-coop-anim.input` (PHASE A teaches
+          all 8 keys; PHASE B companion jumps while P1 stands; 6x PRESS B
+          spaced 12f — the jump gate is a 1-guest-frame pulse and the hook
+          fires ~0.4-0.5x/frame): INDEP f=7489 (cmp rise 0531 vs p1 stand
+          0D31), SUMMARY keys=8, ART match=1, clean rise->fall->stand arc
+          (first-cut apex stand blip fixed by the air timer). Battery +6
+          checks/platform (Win 80/76 + Linux 66/66, OFF hash EXACT both).
+          Residuals: walk tail clips (5-6 -> 4), rings
+          learn only from P1's renders (fresh spawn falls back to the live
+          mirror until taught), edge-fall air trigger ~8 hooks late.
           (5) Companion lifecycle across level transitions (was (4) before
           the 2026-12-19 reorder) — the guest's arena churn (field-entry
           double-wipe pattern f6064/f6241, `$2F4A`) wipes the companion

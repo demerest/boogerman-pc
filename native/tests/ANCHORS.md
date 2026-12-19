@@ -296,6 +296,45 @@ falls have no bottom-kill); hard window clamp = the companion is dragged at
 the window edge when P1 runs (chosen semantics; a shared/average camera is a
 separate later decision); the level-1 field range only (d-stage scope).
 
+s172 M7d d4(4) companion-driven animation (`tools/s172-coop-anim.input`,
+`[coop] mode = 1`, `GENESIS_COOP_ART_CHECK=1`, `--capture-to 7600`):
+RE (`captures-us/s172/re-probe`): the guest keeps NO animation state for the
+companion — the ctx words are position/box/free-timer/velocity only, and the
+poses are materialised by the guest into the PLAYER's SAT entries per
+(state, facing): 05xx family = right, 0Dxx = left (tile families, not a flip
+bit); every pose animates (stand ~5 variants, walk ~12 frames, rise/fall
+air); walk frames use 5-6 entries (the clone cap is 4 — clipped, residual);
+7-8-entry frames = hit scatter. So the host LEARNS the renders at the render
+seam: snapshots tagged by P1's state (vy != 0 => rise/fall, worldX delta =>
+walk, else stand; facing = delta sign / last) go into per-(state,facing) LRU
+rings (8 slots, dedupe by w2) and the companion picks `(g_frame_count>>3) %
+rn` from ITS OWN motion state; camera-corrected translation
+cx = s.x + (wx - s.capWx) - (camX_now - s.capCamX). Empty ring => the s169
+live-mirror fallback. Air state from the poked velocity: ground residuals
+<= $0100, jump $-0500 / fall >= $0200; the jump arc is deterministic (apex
+~12-17 hooks, landing ~30-34), so the first 24 hooks are apex-protected
+(rise while vy<0, then fall — the guest flips rise->fall at the apex with no
+blip) and only after hook 24 does a clamp-zeroed vy0 ($0000 = ground
+contact) clear air; KO respawn resets the state. (First-cut apex stand blip
+fixed by this timer; measured arc rise f7489 -> fall f7529 -> stand f7577.)
+- `engine-coop-anim-spawned`: `[COOP] companion ctx=` present.
+- `engine-coop-anim-indep`: `[COOP-ANIM] INDEP ` present — a companion
+  airborne snapshot whose w2 set differs from P1's current one rendered while
+  P1 stood (measured f=7489: cmp-st=rise cmp-w2=0531 vs p1-st=stand
+  p1-w2=0D31). The jump gate `vy0==0 && rising edge` is a 1-guest-frame
+  pulse and the frame hook fires ~0.4-0.5x/frame => the probe presses B 6x
+  spaced 12f to make the hit near-certain.
+- `engine-coop-anim-keys`: last `[COOP-ANIM] SUMMARY` keys >= 5 (measured 8 =
+  all state x facing combinations).
+- `engine-coop-anim-art`: `[COOP-ART] n=[2-9] match=1` (s169 read-back on
+  the ring-sourced clone).
+- `engine-coop-anim-nohalt` / `-done`: no `HALT st=`; `RUN_DONE frames=`.
+Residuals: walk frames use 5-6 entries but COOP_CLONE_MAX is 4 — the walk
+pose tail clips; rings learn only from P1's renders (P1 must perform each
+(state,facing) at least once before the companion can use it — fresh spawn
+falls back to the live mirror until taught); edge-fall (walk-off) air
+trigger ~8 hooks late; level-1 field range only (d-stage scope).
+
 P2 edge proof (`tools/coop-p2.input`, `[coop] mode = 1`,
 `GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E`, `--capture-to 3100`):
 P2-only presses RIGHT@400, B@2200, C@2400, DOWN@2600, UP@2800 (GPAD bits

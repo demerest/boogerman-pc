@@ -2261,3 +2261,32 @@ corrupted neighbour) — consistent with the d4(4) transition-lifecycle note;
 the battery probe therefore pokes both HP fields every 60f. Tooling:
 `tools/s170-camcal.input` (RE) + `tools/s170-coop-leash.input` (battery);
 ANCHORS s170 block; parsers `.qwen/tmp/s170-*.py` (scratch).
+
+## s172: companion animation RE — the guest keeps NO companion anim state (US)
+(2026-12-19). CTX/POSE dump RE (`captures-us/s172/re-probe.log`,
+`tools/s172-coop-anim-re.input`, parsers `.qwen/tmp/s172-*.py`): the
+companion ctx (`$FF1B6E`) words are position/box/free-timer/velocity only —
+there is NO animation/pose field anywhere in the guest's companion object,
+and the guest never materialises companion poses at all. The player's poses
+ARE in the SAT mirror (`$FF146E`, entries 21-28): per (state, facing), with
+the facing as two tile FAMILIES — `05xx` right / `0Dxx` left (not a flip
+bit) — and every pose animates: stand ~5 pattern variants (idle sway),
+walk ~12 frames using 5-6 entries per frame (the clone cap COOP_CLONE_MAX
+is 4, so the walk tail clips — residual), rise/fall distinct airborne
+poses; 7-8-entry frames are hit scatter (filter entries 2..6 when
+learning). Companion ground velocity residuals (`+$38` vy0) stay <= $0100
+(walk/settle/stairs); the host jump pokes vy0 = -$0500 with gravity
++$0040/hook => deterministic arc (apex ~12-17 hooks, landing ~30-34);
+the guest's own clamp zeroes vy0 on ground contact ($0000 = the landing
+signal; first-cut air detection blipped "stand" at the apex — fixed with
+the 24-hook apex guard, measured rise f7489 -> fall f7529 -> stand f7577).
+**Design (host, `boogerman_coop.c`):** the render seam LEARNS P1's renders
+into per-(state,facing) LRU rings (8 slots, dedupe by w2, tagged by P1's
+vy/dx + facing) and the companion picks `(g_frame_count>>3) % rn` from its
+OWN motion state (host-tracked in the frame hook); camera-corrected
+translation cx = s.x + (wx - s.capWx) - (camX_now - s.capCamX); empty ring
+=> the s169 live-mirror fallback; rings clear on gameplay-mode exit.
+Proof shape: companion jumps while P1 stands => companion rise frames, not
+P1's stand (`[COOP-ANIM] INDEP` = the w2 sets differ). Tooling:
+`tools/s172-coop-anim-re.input` (RE) + `tools/s172-coop-anim.input`
+(battery); ANCHORS s172 block; parsers `.qwen/tmp/s172-*.py` (scratch).

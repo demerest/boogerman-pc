@@ -283,6 +283,33 @@ check engine-coop-leash-nohalt $nh
 grep -q 'RUN_DONE frames=' "$CAP/s170lsh.log"; check engine-coop-leash-done $?
 rm -f "$INI"
 
+# --- s172 M7d d4(4): companion-driven animation (F-010) ---------------------
+# RE s172: the guest keeps NO animation state for the companion — poses are
+# materialised by the guest into the player's SAT entries only, per (state,
+# facing) (05xx right / 0Dxx left families). The host learns those renders
+# into per-(state,facing) rings and drives the companion from ITS OWN motion
+# state. Probe: PHASE A teaches all 8 keys (P1 sweep), PHASE B companion
+# jumps while P1 stands (6x PRESS B — the jump gate is a 1-guest-frame pulse,
+# a single press is probabilistic). Gates: INDEP present, SUMMARY keys >= 5,
+# COOP-ART match=1, no halt, done. HP pokes keep P1 alive (P1 death => arena
+# churn wipes the companion = d4(5) hazard) and the companion out of KO.
+echo '== s172 d4: companion-driven animation (learned pose rings) =='
+printf '[coop]\nmode = 1\n' > "$INI"
+GENESIS_COOP_ART_CHECK=1 GENESIS_RUN_DONE=1 \
+  "$E" "$U" --input-script "$R/native/tools/s172-coop-anim.input" --capture-out "$CAP/s172lanim" --capture-to 7600 --capture-every 7600 > "$CAP/s172lanim.log" 2>&1
+grep -E 'COOP-ANIM' "$CAP/s172lanim.log"
+grep -q '\[COOP\] companion ctx=' "$CAP/s172lanim.log"; check engine-coop-anim-spawned $?
+grep -q '\[COOP-ANIM\] INDEP ' "$CAP/s172lanim.log"; check engine-coop-anim-indep $?
+LAST=$(grep -oE '\[COOP-ANIM\] SUMMARY f=[0-9]+ keys=[0-9]+ indep=[0-9]+' "$CAP/s172lanim.log" | tail -1)
+KY=$(echo "$LAST" | grep -oE 'keys=[0-9]+' | cut -d= -f2)
+echo "anim-summary: ${LAST:-NONE} (expect keys>=5)"
+[ "${KY:-0}" -ge 5 ]; check engine-coop-anim-keys $?
+grep -qE '\[COOP-ART\] n=[2-9] match=1' "$CAP/s172lanim.log"; check engine-coop-anim-art $?
+if grep -q 'HALT st=' "$CAP/s172lanim.log"; then nh=1; else nh=0; fi
+check engine-coop-anim-nohalt $nh
+grep -q 'RUN_DONE frames=' "$CAP/s172lanim.log"; check engine-coop-anim-done $?
+rm -f "$INI"
+
 echo '== co-op ON + P2-only route: P2 edges land in the guest joy block =='
 printf '[coop]\nmode = 1\n' > "$INI"
 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E \

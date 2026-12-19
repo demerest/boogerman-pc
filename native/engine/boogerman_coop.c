@@ -72,6 +72,117 @@ static int s_installed;
  * decrement/KO/respawn) and the render hook (flicker/blackout reader). */
 static int s_invuln, s_ko;
 
+/* s172 d4(4) RE traces (GENESIS_COOP_RE_TRACE=1, inert by default). The
+ * animation question: does the guest keep ANY animation state for the
+ * companion? Its per-resume guest code is only the cave yield stub + ground
+ * clamp $453E + the integration pass $2752 (the dispatcher tail-JMPs to
+ * ctx+4), so the expectation is NO frame counter. CTX proves it: the
+ * companion words may move ONLY in +$16/+$18 (integration), +$1E/+$26/+$32/
+ * +$36/+$38 (host pokes) and health +$30; the player ctx (contrast, same
+ * dump) shows the guest's own per-object motion fields. POSE is the pose-
+ * learning source data at the render seam: P1's vy (+$38) + worldX delta +
+ * the live SAT 21-28 entries — which state produces which entry set. */
+static int s_re_trace = -1;
+static int re_trace_on(void) {
+    if (s_re_trace < 0) s_re_trace = getenv("GENESIS_COOP_RE_TRACE") ? 1 : 0;
+    return s_re_trace;
+}
+
+/* s172 d4(4) F-010: companion-driven animation. RE s172 (GENESIS_COOP_RE_TRACE
+ * dumps, captures-us/s172/re-probe.log + .qwen/tmp/s172-*.py): the guest keeps
+ * NO animation state for the companion — its per-resume guest code is only the
+ * cave yield + clamp $453E + integration $2752, and the ctx +$00..+$3E shows
+ * only position (+$16/+$18), box (+$20..+$26), a free-running timer (+$1A,
+ * churns in every state) and the velocity fields the host pokes — no pose/
+ * frame counter (even the PLAYER object carries none in that range; the guest
+ * materialises poses directly into the SAT mirror from its def coroutine). So
+ * the HOST picks the companion's pose from its own motion state (frame-hook
+ * tracking below) and the FRAMES are learned at runtime from the guest's own
+ * player renders: at the render seam the player's live SAT entries are
+ * snapshotted, tagged by the player's observed state (airborne via its vy word
+ * — clean $0000 grounded; walking via its worldX delta; facing = delta sign /
+ * last), into per-(state,facing) LRU rings that carry the animation cycle
+ * (RE: every pose animates — ~5 stand variants, ~12 walk frames, rise/fall air
+ * variants; facing selects the tile family: $05xx right / $0Dxx left, two tile
+ * families not flip bits). The companion renders the ring frame for ITS state;
+ * unlearned keys fall back to the s169 live mirror (never worse than s169).
+ * Snapshot translation (camera-corrected):
+ *   cx = e.x + (compWx - capWx) - (camX_now - capCamX)
+ *   cy = e.y + (compWy - capWy)     (Y camera drift ~0 in-level: residual)
+ * Poses use 3-8 chained SAT entries; the clone cap stays 4 (slots 76-79 are
+ * the only free ones) => 5-6-entry walk frames clip their two smallest
+ * trailing parts (residual, s169 cap). Live counts 7-8 = transient hit
+ * scatter (RE: P1 hurt reaction while the companion walked into enemies) —
+ * filtered from learning. Rings clear when gameplay mode exits (tiles are
+ * per-level). */
+#define COOP_ANIM_STAND 0
+#define COOP_ANIM_WALK  1
+#define COOP_ANIM_RISE  2
+#define COOP_ANIM_FALL  3
+#define COOP_ANIM_KEYS  8          /* state x facing */
+#define COOP_ANIM_RING  8          /* snapshots per key (LRU) */
+#define COOP_ANIM_MAXN  4          /* = COOP_CLONE_MAX; clip at store */
+#define COOP_ANIM_LEARN_MIN 2
+#define COOP_ANIM_LEARN_MAX 6      /* above = hit scatter, skip */
+
+typedef struct {
+    int16_t x[COOP_ANIM_MAXN], y[COOP_ANIM_MAXN];
+    uint16_t w1[COOP_ANIM_MAXN], w2[COOP_ANIM_MAXN];
+    int16_t capWx, capWy, capCamX;
+    uint8_t n;
+    uint32_t stamp;                /* LRU */
+} coop_anim_snap;
+
+static coop_anim_snap s_ring[COOP_ANIM_KEYS][COOP_ANIM_RING];
+static uint8_t s_ring_n[COOP_ANIM_KEYS];
+static uint32_t s_anim_tick, s_anim_indep;
+
+/* companion motion state (frame hook owner; render hook reads) */
+static int s_cmp_air, s_cmp_rise, s_cmp_face = 1, s_cmp_walk;
+static int s_air_t = 99;   /* hooks since jump; apex guard for air-clear */
+static int s_p1_face = 1;          /* render hook owner */
+
+static void coop_anim_clear(void) {
+    for (int k = 0; k < COOP_ANIM_KEYS; k++) s_ring_n[k] = 0;
+    s_anim_indep = 0;
+}
+
+/* Store one learned snapshot for (state, face); dedupe against the newest
+ * stored set, evict LRU when full. ex/ey are the raw live entry x/y. */
+static void coop_anim_learn(int state, int face, int16_t p1wx, int16_t p1wy,
+                            int16_t camx, const int16_t *ex, const int16_t *ey,
+                            const uint16_t *ew1, const uint16_t *ew2, int n) {
+    if (n < COOP_ANIM_LEARN_MIN || n > COOP_ANIM_LEARN_MAX) return;
+    int ns = n > COOP_ANIM_MAXN ? COOP_ANIM_MAXN : n;
+    int key = state * 2 + (face > 0 ? 1 : 0);
+    coop_anim_snap *ring = s_ring[key];
+    uint8_t rn = s_ring_n[key];
+    int newest = -1;
+    for (int i = 0; i < rn; i++)
+        if (newest < 0 || ring[i].stamp > ring[newest].stamp) newest = i;
+    if (newest >= 0 && ring[newest].n == (uint8_t)ns) {
+        int same = 1;
+        for (int i = 0; i < ns; i++)
+            if (ring[newest].w2[i] != ew2[i]) { same = 0; break; }
+        if (same) return;
+    }
+    int slot;
+    if (rn < COOP_ANIM_RING) { slot = rn; s_ring_n[key] = (uint8_t)(rn + 1); }
+    else {
+        slot = 0;
+        for (int i = 1; i < COOP_ANIM_RING; i++)
+            if (ring[i].stamp < ring[slot].stamp) slot = i;
+    }
+    coop_anim_snap *s = &ring[slot];
+    s->n = (uint8_t)ns;
+    s->capWx = p1wx; s->capWy = p1wy; s->capCamX = camx;
+    for (int i = 0; i < ns; i++) {
+        s->x[i] = ex[i]; s->y[i] = ey[i];
+        s->w1[i] = ew1[i]; s->w2[i] = ew2[i];
+    }
+    s->stamp = ++s_anim_tick;
+}
+
 void boogerman_coop_install(void) {
     if (s_installed) return;
     if (g_app_config.coop_mode != 1) return;   /* [coop] master gate */
@@ -190,6 +301,7 @@ void boogerman_coop_frame(void) {
     int gameplay = (mode == 0x10 || mode == 0x24);
     static int s_stable;
     s_stable = gameplay ? s_stable + 1 : 0;
+    if (!gameplay) coop_anim_clear();   /* s172: pose tiles are per-level */
     if (!s_installed) {
         /* Spawn only into a SETTLED arena. Installing during the level-commit
          * churn (mode flicker + the field-entry arena wipe at $0032F6) lets the
@@ -255,6 +367,19 @@ void boogerman_coop_frame(void) {
         fprintf(stderr, "[COOP] companion ctx=$%06X (world X/Y tap +$16/+$18) f=%llu\n",
                 ctx, (unsigned long long)g_frame_count);
     }
+    /* s172 RE: companion + player ctx words +$00..+$3E per hook frame. */
+    if (re_trace_on()) {
+        static int s_ct_n;
+        if (s_ct_n++ < 500) {
+            fprintf(stderr, "[COOP-CTX] fc=%u comp:", s_fc);
+            for (int i = 0; i < 32; i++)
+                fprintf(stderr, " %04X", glue_peek16(ctx + i * 2));
+            fprintf(stderr, "\n[COOP-CTX] fc=%u p1:  ", s_fc);
+            for (int i = 0; i < 32; i++)
+                fprintf(stderr, " %04X", glue_peek16(0x00FF1A0Eu + i * 2));
+            fprintf(stderr, "\n");
+        }
+    }
     /* s166 d3b: diagnostics under GENESIS_COOP_DUMP (inert by default) —
      * heartbeat every 500 frames (hook liveness + ctx state) and a repeating
      * chain dump 4x/1500 frames for the host-side threat classifier (Option
@@ -313,6 +438,7 @@ void boogerman_coop_frame(void) {
         glue_poke16(ctx + 0x34, 0);
         glue_poke16(ctx + 0x36, 0);
         glue_poke16(ctx + 0x38, 0);
+        s_cmp_air = 0; s_cmp_rise = 0; s_air_t = 99;  /* fresh ground state */
         s_invuln = 64;
         fprintf(stderr, "[COOP] companion KO -> respawn beside player "
                         "(fc=%u f=%llu)\n",
@@ -443,6 +569,30 @@ void boogerman_coop_frame(void) {
     glue_poke16(ctx + 0x26, (uint16_t)(wy + 0x18));      /* y1: fresh feet */
     glue_poke16(ctx + 0x38, (uint16_t)vy);
 
+    /* s172 d4(4): companion motion state for the pose picker (host-known,
+     * no guest RE needed). Air from the poked velocity: ground gravity
+     * residuals stay <= $0100 (RE s172 trace), jump ($-0500)/fall (>= $0200)
+     * exceed the $0200 threshold. The jump arc is deterministic (vy0 -$0500,
+     * gravity +$0040/hook): apex ~12-17 hooks, landing ~30-34 — the first 24
+     * hooks are apex-protected (rise pose while vy<0, then fall; the guest
+     * flips rise->fall at the apex with no stand blip), and only after hook
+     * 24 does a clamp-zeroed vy0 ($0000 = ground contact) clear air. Stairs
+     * never set air (the clamp steps wy; the poked vy stays small); a
+     * walk-off-edge fall sets air at vy >= $0200 (~8 hooks late, v1
+     * residual). */
+    s_cmp_walk = (ix != 0);
+    if (ix > 0) s_cmp_face = 1;
+    else if (ix < 0) s_cmp_face = -1;
+    if (vy < 0) {                   /* jump: air + rise, timer reset */
+        s_cmp_air = 1; s_cmp_rise = 1; s_air_t = 0;
+    } else if (s_cmp_air) {
+        s_air_t++;
+        s_cmp_rise = 0;             /* apex zone + fall: fall pose */
+        if (s_air_t >= 24 && vy0 == 0) s_cmp_air = 0;   /* landed */
+    } else if (vy >= 0x0200) {      /* edge fall (no jump): air, no rise */
+        s_cmp_air = 1; s_cmp_rise = 0; s_air_t = 99;
+    }
+
 }
 
 /* s169 d4(2) F-008: the player uploader's SAT entry range (RE: captures-us/
@@ -483,29 +633,137 @@ void boogerman_coop_render(void) {
         a += step;
     }
     if (!ctx) return;
+    /* s172 RE: pose-learning source data at the render seam (P1 state + the
+     * live SAT entries the guest's uploader just wrote). */
+    if (re_trace_on()) {
+        static int s_po_n;
+        static int16_t s_prev_pwx;
+        if (s_po_n++ < 900) {
+            int16_t pvy = (int16_t)glue_peek16(0x00FF1A0Eu + 0x38);
+            int16_t pwx = (int16_t)glue_peek16(0x00FF1A0Eu + 0x16);
+            fprintf(stderr, "[COOP-POSE] f=%llu vy=%04X dx=%d live:",
+                    (unsigned long long)g_frame_count, (uint16_t)pvy,
+                    (int)(int16_t)(pwx - s_prev_pwx));
+            s_prev_pwx = pwx;
+            for (int i = 0; i < 8; i++) {
+                uint32_t s = 0x00FF146Eu + s_player_sat_idx[i] * 8;
+                uint16_t y = glue_peek16(s);
+                if (y == 0x0180 || y == 0) continue;
+                fprintf(stderr, " e%d=%04X/%04X/%04X/%04X", s_player_sat_idx[i],
+                        y, glue_peek16(s + 2), glue_peek16(s + 4),
+                        glue_peek16(s + 6));
+            }
+            fprintf(stderr, "\n");
+        }
+    }
     /* s166 d3b: invulnerability flicker — skipping the SAT insert entirely
      * hides the companion for that frame (the guest parks unused entries);
      * bit-1 parity gives a 2-frame on/off blink (~15Hz). KO = blackout. */
     if (s_ko || (s_invuln & 2)) return;
     int16_t wx   = (int16_t)glue_peek16(ctx + 0x16);
     int16_t wy   = (int16_t)glue_peek16(ctx + 0x18);
-    int16_t dwx  = (int16_t)(wx - (int16_t)glue_peek16(0x00FF1A0Eu + 0x16));
-    int16_t dwy  = (int16_t)(wy - (int16_t)glue_peek16(0x00FF1A0Eu + 0x18));
+    int16_t p1wx = (int16_t)glue_peek16(0x00FF1A0Eu + 0x16);
+    int16_t p1wy = (int16_t)glue_peek16(0x00FF1A0Eu + 0x18);
+    int16_t dwx  = (int16_t)(wx - p1wx);
+    int16_t dwy  = (int16_t)(wy - p1wy);
 
-    /* Clone the player's live entries into 76-79 (translate by the world
-     * delta; word1/word2 copied verbatim so size + flip + pose tiles follow). */
-    uint16_t src_w1[COOP_CLONE_MAX], src_w2[COOP_CLONE_MAX];
-    uint16_t cy_[COOP_CLONE_MAX], cx_[COOP_CLONE_MAX];
-    int n = 0;
-    for (int i = 0; i < 8 && n < (int)COOP_CLONE_MAX; i++) {
+    /* Collect the player's live entries (the guest uploader's current pose). */
+    int16_t lx[8], ly[8];
+    uint16_t lw1[8], lw2[8];
+    int ln = 0;
+    for (int i = 0; i < 8; i++) {
         uint32_t s = 0x00FF146Eu + s_player_sat_idx[i] * 8;
         uint16_t y = glue_peek16(s);
         if (y == 0x0180 || y == 0) continue;   /* parked pose reserve */
-        src_w1[n] = glue_peek16(s + 2);
-        src_w2[n] = glue_peek16(s + 4);
-        cy_[n] = (uint16_t)(y + dwy);
-        cx_[n] = (uint16_t)(glue_peek16(s + 6) + dwx);
-        n++;
+        lx[ln] = (int16_t)glue_peek16(s + 6);
+        ly[ln] = (int16_t)y;
+        lw1[ln] = glue_peek16(s + 2);
+        lw2[ln] = glue_peek16(s + 4);
+        ln++;
+    }
+
+    /* s172 d4(4): learn the player's pose into its (state, facing) ring.
+     * P1 state: airborne via its vy word (clean $0000 grounded — RE s172),
+     * walking via its worldX delta, facing = delta sign / last. */
+    int16_t pvy = (int16_t)glue_peek16(0x00FF1A0Eu + 0x38);
+    static int16_t s_prev_p1wx;
+    int16_t pdx = (int16_t)(p1wx - s_prev_p1wx);
+    s_prev_p1wx = p1wx;
+    int p1state;
+    if (pvy != 0)            p1state = (pvy < 0) ? COOP_ANIM_RISE : COOP_ANIM_FALL;
+    else if (pdx != 0)       { p1state = COOP_ANIM_WALK;
+                               if (pdx > 0) s_p1_face = 1; else s_p1_face = -1; }
+    else                     p1state = COOP_ANIM_STAND;
+    coop_anim_learn(p1state, s_p1_face, p1wx, p1wy,
+                    (int16_t)glue_peek16(0x00FF0698), lx, ly, lw1, lw2, ln);
+
+    /* Companion pose pick: its own motion state (frame-hook tracking) ->
+     * ring snapshot (cycled every 8 frames) or the s169 live-mirror fallback. */
+    int cstate = s_cmp_air ? (s_cmp_rise ? COOP_ANIM_RISE : COOP_ANIM_FALL)
+                           : (s_cmp_walk ? COOP_ANIM_WALK : COOP_ANIM_STAND);
+    int ckey = cstate * 2 + (s_cmp_face > 0 ? 1 : 0);
+    uint16_t src_w1[COOP_CLONE_MAX], src_w2[COOP_CLONE_MAX];
+    uint16_t cy_[COOP_CLONE_MAX], cx_[COOP_CLONE_MAX];
+    int n = 0;
+    const coop_anim_snap *snap = 0;
+    if (s_ring_n[ckey]) {
+        uint8_t rn = s_ring_n[ckey];
+        snap = &s_ring[ckey][(int)((g_frame_count >> 3) % rn)];
+    }
+    if (snap) {
+        int16_t camx = (int16_t)glue_peek16(0x00FF0698);
+        for (int i = 0; i < snap->n && n < (int)COOP_CLONE_MAX; i++) {
+            src_w1[n] = snap->w1[i];
+            src_w2[n] = snap->w2[i];
+            cy_[n] = (uint16_t)(snap->y[i] + (int16_t)(wy - snap->capWy));
+            cx_[n] = (uint16_t)(snap->x[i] + (int16_t)(wx - snap->capWx)
+                                - (int16_t)(camx - snap->capCamX));
+            n++;
+        }
+    } else {
+        /* s169 live mirror (unlearned key): translate the player's live
+         * entries by the world delta; word1/word2 verbatim. */
+        for (int i = 0; i < ln && n < (int)COOP_CLONE_MAX; i++) {
+            src_w1[n] = lw1[i];
+            src_w2[n] = lw2[i];
+            cy_[n] = (uint16_t)(ly[i] + dwy);
+            cx_[n] = (uint16_t)(lx[i] + dwx);
+            n++;
+        }
+    }
+
+    /* s172 F-010 evidence: state/source-change log, the INDEP proof (the
+     * companion renders a LEARNED airborne pose while P1 stands and the
+     * pattern sets differ — companion frames no longer P1's), periodic
+     * summary (keys learned / INDEP count). */
+    static int s_anim_last_key = -1, s_anim_sum_n;
+    static const char *s_anim_sn[4] = {"stand", "walk", "rise", "fall"};
+    int akey = ckey * 2 + (snap ? 1 : 0);
+    if (akey != s_anim_last_key) {
+        s_anim_last_key = akey;
+        fprintf(stderr, "[COOP-ANIM] f=%llu st=%s face=%d src=%s n=%d\n",
+                (unsigned long long)g_frame_count, s_anim_sn[cstate],
+                s_cmp_face, snap ? "learned" : "live", n);
+    }
+    if (snap && s_cmp_air && p1state == COOP_ANIM_STAND) {
+        int diff = (n != ln);
+        for (int i = 0; !diff && i < n; i++)
+            if (src_w2[i] != lw2[i]) diff = 1;
+        if (diff) {
+            s_anim_indep++;
+            if (s_anim_indep == 1)
+                fprintf(stderr, "[COOP-ANIM] INDEP f=%llu cmp-st=%s "
+                        "cmp-w2=%04X p1-st=stand p1-w2=%04X\n",
+                        (unsigned long long)g_frame_count,
+                        s_anim_sn[cstate], n ? src_w2[0] : 0, ln ? lw2[0] : 0);
+        }
+    }
+    if (++s_anim_sum_n >= 240) {
+        s_anim_sum_n = 0;
+        int keys = 0;
+        for (int k = 0; k < COOP_ANIM_KEYS; k++) keys += (s_ring_n[k] != 0);
+        fprintf(stderr, "[COOP-ANIM] SUMMARY f=%llu keys=%d indep=%u\n",
+                (unsigned long long)g_frame_count, keys, s_anim_indep);
     }
 
     /* walk the VDP sprite link chain from entry 0 to its terminator */

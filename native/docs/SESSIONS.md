@@ -5565,4 +5565,61 @@ RETRACTED/SUPERSEDED markers.
     decision, public v0.7.0). Still open: hybrid drift bisect (Next Work
     8), raster-phase hardening (Next Work 9), F-001 after M7, v1 damage-
     feel tuning pending the user's model+animation re-test.
+- **Session 172 (2026-12-19): M7d d4(4) companion-driven animation (F-010) —
+  RE: the guest keeps NO animation state for the companion; the host learns
+  P1's renders into per-(state,facing) rings and drives the companion from
+  its OWN motion state; INDEP proven first try (companion rise while P1
+  stands); battery +6 checks/platform Win 80/76 PASS (4 pre-existing hybrid
+  drift) + Linux 66/66 ALL PASS; OFF f13000 hash 85be2764 EXACT both; F-010
+  fixed pending user re-test; playable/ refreshed.**
+  * RE (`captures-us/s172/re-probe.log`, `tools/s172-coop-anim-re.input`):
+    companion ctx `$FF1B6E` words = position/box/free-timer/velocity only —
+    no animation/pose field exists and the guest materialises NO companion
+    poses; the player's poses live in SAT entries 21-28 per (state, facing):
+    05xx family = right, 0Dxx = left (tile families, not a flip bit); every
+    pose animates (stand ~5 variants, walk ~12 frames using 5-6 entries —
+    clipped to the 4-clone cap; 7-8-entry frames = hit scatter, filter
+    2..6). Ground vy0 residuals <= $0100; host jump = vy0 -$0500 with
+    gravity +$0040/hook => deterministic arc (apex ~12-17 hooks, landing
+    ~30-34); the guest clamp zeroes vy0 on ground contact = landing signal.
+  * Implementation (`boogerman_coop.c`): render-seam learning — snapshots
+    tagged by P1's state (vy!=0 => rise/fall, dx => walk+face, else stand)
+    into per-(state,facing) 8-slot LRU rings (dedupe by w2, camera-corrected
+    cx = s.x + (wx-capWx) - (camX_now-capCamX)); the companion picks
+    `(g_frame_count>>3) % rn` from its OWN motion state (frame-hook-tracked
+    vy/dx; air = poked vy with a 24-hook apex guard + clamp-zeroed vy0
+    landing; KO respawn resets); empty ring => the s169 live-mirror
+    fallback; rings clear on gameplay-mode exit. `[COOP-ANIM]` state/INDEP/
+    SUMMARY evidence lines.
+  * Evidence: `tools/s172-coop-anim.input` (PHASE A teaches all 8 keys,
+    PHASE B companion jumps while P1 stands): INDEP f=7489 (cmp-st=rise
+    cmp-w2=0531 vs p1-st=stand p1-w2=0D31), SUMMARY keys=8, COOP-ART n=4
+    match=1, RUN_DONE f7601, no HALT — Win AND Linux IDENTICAL (turbo
+    determinism). Battery Win 80/76 PASS (4 pre-existing hybrid drift, Next
+    Work 8) + Linux 66/66 ALL PASS; OFF f13000 hash 85be2764... EXACT both.
+    F-010 status: fixed, pending user re-test.
+  * Pitfalls: (1) first-cut air detection (vy<0 || vy>=$200) showed a
+    "stand" blip at the jump apex (vy passes through [0,$200) near zero for
+    ~1 hook) — fixed with the 24-hook apex guard + vy0==0 landing confirm;
+    measured arc rise f7489 -> fall f7529 -> stand f7577, no blip.
+    (2) The jump gate `vy0==0 && rising edge` is a 1-guest-frame pulse and
+    the $000776 hook fires ~0.4-0.5x/frame => a single PRESS B is
+    probabilistic (missed twice); the probe presses B 6x spaced 12f =>
+    near-certain. (3) The CTX trace cap (500 hooks) expired before the jump,
+    so the in-flight vy0 series was unavailable; the arc constants came from
+    the poke values + probe transitions instead. (4) PowerShell Tee-Object
+    truncated the battery log (PS 5.1 pipeline); the background-shell output
+    file + the task notification are the authoritative record.
+  * Tooling: `tools/s172-coop-anim-re.input` (RE dump) +
+    `tools/s172-coop-anim.input` (battery probe); battery s172 sections
+    (Win+Linux, 6 checks each); ANCHORS s172 block; RAM_MAP s172 section;
+    parsers `.qwen/tmp/s172-*.py` (scratch); battery logs
+    `.qwen/tmp/s172-battery-{win,linux}.log` (win log truncated, see
+    pitfall 4).
+  * => Next: d4(5) transition lifecycle (the fc=438 arena-churn wipe: P1
+    death must not destroy the companion), then d5 (ship: EU parity
+    decision, public v0.7.0). Still open: hybrid drift bisect (Next Work
+    8), raster-phase hardening (Next Work 9), F-001 after M7, v1 damage-
+    feel tuning pending the user's model+animation re-test (F-010 re-test
+    included).
 

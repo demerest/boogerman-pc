@@ -524,6 +524,43 @@ Check 'engine-coop-leash-done' ([bool](Select-String -Path "$cap\s170leash.log" 
 Remove-Item $ini -ErrorAction SilentlyContinue
 ClearGenesisEnv
 
+# --- s172 M7d d4(4): companion-driven animation (F-010) ---------------------
+# RE s172 (captures-us/s172/re-probe): the guest keeps NO animation state for
+# the companion — poses are materialised by the guest into the player's SAT
+# entries only, per (state, facing) (05xx right / 0Dxx left families). The
+# host learns those renders at the render seam into per-(state,facing) rings
+# and drives the companion from ITS OWN motion state: a companion jumping
+# while P1 stands must render the learned rise pose, not P1's stand. Probe
+# s172-coop-anim.input: PHASE A teaches all 8 keys (P1 sweep stand/walk/rise/
+# fall x R/L), PHASE B companion settle-walks then jumps while P1 stands (6x
+# PRESS B spaced 12f — the jump gate is a 1-guest-frame pulse and the frame
+# hook fires ~0.4-0.5x/frame, so a single press is probabilistic). Gates:
+# INDEP present (companion w2 set differs from P1's), SUMMARY keys >= 5,
+# COOP-ART match=1, no halt, done. HP pokes keep P1 alive (P1 death => arena
+# churn wipes the companion = the d4(5) hazard) and the companion out of KO
+# (a respawn beside P1 confounds the proof).
+echo '== s172 d4: companion-driven animation (learned pose rings) =='
+Set-Content -Path $ini -Value "[coop]`nmode = 1`n" -Encoding ASCII
+$env:GENESIS_COOP_ART_CHECK = '1'
+$env:GENESIS_RUN_DONE = '1'
+& $E $U --input-script "$nat\tools\s172-coop-anim.input" --capture-out "$cap\s172anim" --capture-to 7600 --capture-every 7600 > "$cap\s172anim.log" 2>&1
+Show "$cap\s172anim.log" 'COOP-ANIM'
+Check 'engine-coop-anim-spawned' ([bool](Select-String -Path "$cap\s172anim.log" -Pattern '\[COOP\] companion ctx='))
+Check 'engine-coop-anim-indep' ([bool](Select-String -Path "$cap\s172anim.log" -Pattern '\[COOP-ANIM\] INDEP '))
+$last = Select-String -Path "$cap\s172anim.log" -Pattern '\[COOP-ANIM\] SUMMARY f=\d+ keys=(\d+) indep=(\d+)' | Select-Object -Last 1
+if ($last) {
+    $ky = [int]$last.Matches[0].Groups[1].Value
+    "anim-summary-keys=$ky (expect keys>=5)"
+    Check 'engine-coop-anim-keys' ($ky -ge 5)
+} else {
+    Check 'engine-coop-anim-keys' $false
+}
+Check 'engine-coop-anim-art' ([bool](Select-String -Path "$cap\s172anim.log" -Pattern '\[COOP-ART\] n=[2-9] match=1'))
+Check 'engine-coop-anim-nohalt' (-not [bool](Select-String -Path "$cap\s172anim.log" -Pattern 'HALT st='))
+Check 'engine-coop-anim-done' ([bool](Select-String -Path "$cap\s172anim.log" -Pattern 'RUN_DONE frames='))
+Remove-Item $ini -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
 echo '== engine co-op ON + P2-only route: P2 edges land in the guest joy block =='
 # taps FF0504 (held) / FF050A (prev) / FF050E (rising-edge change). coop-p2.input
 # presses RIGHT@400, B@2200, C@2400, DOWN@2600, UP@2800 on P2 only.

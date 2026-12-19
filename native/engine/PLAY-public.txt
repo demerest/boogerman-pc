@@ -37,8 +37,10 @@ interpreter runs your own cartridge dump at runtime.
    jumps on the real level terrain, takes enemy damage (his cape flashes
    when hit; at 0 hits he is knocked out briefly and respawns beside you at
    no life cost), and he stays leashed to the screen (dragged along at the
-   screen edge instead of walking off). He draws with your current
-   animation pose - independent companion animation is a later stage.
+   screen edge instead of walking off). He animates with his OWN motion now -
+   his own walk/jump/fall poses, not a copy of yours (his pose set is
+   learned from your character's animations, so a pose you have not
+   performed yet briefly borrows your current frame).
    Lives, throws, burps and score are shared party resources; health is
    per character. Toggle CO-OP on the menu's CO-OP row. With CO-OP off the
    game is untouched (pixel-identical). US dump first.

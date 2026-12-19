@@ -1,0 +1,93 @@
+# s172 M7d d4(4): companion-driven animation probe (F-010) — battery evidence.
+# RE basis (s172-coop-anim-re.input): the guest keeps NO animation state for
+# the companion; poses are materialised by the guest into the player's SAT
+# entries 21-28 only, per (state, facing) — 05xx right / 0Dxx left families.
+# The host learns those renders into (state,facing) rings and drives the
+# companion from ITS OWN motion state.
+# PHASE A (teach): P1 walks right, stands, jumps (rise+fall), walks left,
+#   stands, jumps again => all 8 keys learned (stand/walk/rise/fall x R/L).
+# PHASE B (proof): the companion does the s168-proven settle-walk then jumps
+#   while P1 STANDS => the companion must render its LEARNED airborne pose,
+#   not P1's current stand pose: [COOP-ANIM] INDEP (pattern sets differ) is
+#   the gate, plus the s169 [COOP-ART] read-back on the ring-sourced clone.
+# HP pokes every ~60f (s168 pattern): P1 death => arena churn wipes the
+# companion (d4(5) hazard); companion KO respawns beside P1 (confounds).
+# Run with GENESIS_COOP_ART_CHECK=1; gates: last SUMMARY keys>=5, INDEP
+# present, ART match=1, no halt, done.
+# --- PHASE 1: stable prefix through PLAYER 2 (verbatim s168) ---
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+PLAYER 2
+WAIT_RAM16 0xFF1B9E 0x0005
+WAIT 300
+# --- PHASE 2 (teach): P1 pose sweep, both facings ---
+PLAYER 1
+HOLD RIGHT
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 30
+RELEASE RIGHT
+WAIT 30
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+PRESS B 2
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 100
+WAIT 30
+HOLD LEFT
+WAIT 40
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+RELEASE LEFT
+WAIT 30
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+PRESS B 2
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 100
+WAIT 30
+# --- PHASE 3 (proof): companion settle-walk (s168 jump recipe) then jumps
+# while P1 stands => INDEP ---
+PLAYER 2
+HOLD RIGHT
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+RELEASE RIGHT
+WAIT 20
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+# The jump gate is vy0==0 && rising edge; the edge is a 1-guest-frame pulse
+# and the $000776 hook fires ~0.4-0.5x/frame (s170 measurement), so a single
+# press is probabilistic (the s168 recipe got lucky). Six presses across the
+# settle window make the hit near-certain; presses after a successful jump are
+# ignored by the gate (vy0 != 0 while airborne).
+PRESS B 2
+WAIT 12
+PRESS B 2
+WAIT 12
+PRESS B 2
+WAIT 12
+PRESS B 2
+WAIT 12
+PRESS B 2
+WAIT 12
+PRESS B 2
+WAIT 48
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints (+ tail PNG).
