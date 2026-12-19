@@ -56,8 +56,9 @@ Keep ROMs out of report zips.
   guest uploader's Boogerman tiles + the player's current animation pose) into
   clone slots 76-79, so both models display P1's pose — walk/jump frames follow
   P1's input state, not the companion's own motion. The companion has no
-  independent animation state yet; companion-driven frames = a later d4 stage
-  (after the leash/lifecycle). Companion POSITION is P2-driven (d2, proven; the
+  independent animation state yet; companion-driven frames = the NEXT d4
+  stage (user decision 2026-12-19: animation AHEAD of the lifecycle work;
+  ROADMAP d4(4)). Companion POSITION is P2-driven (d2, proven; the
   s168 collision re-test had the user moving it). **Clarified 2026-12-19:**
   the user explicitly did NOT observe P1 input MOVING the companion — no
   input bleed; the "apply from P1 controlls" wording meant the shared pose

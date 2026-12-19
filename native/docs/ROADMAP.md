@@ -126,9 +126,10 @@ constants in ../tests/ANCHORS.md.
   visible window every frame (+/- g_ws_margin), X-only; lives/throws/burps/
   score already global (no code change), health per-object; policy documented
   in PLAY.txt. Battery +5 checks/platform (clamps>=8, viol=0 over 600 hook
-  frames, all 3 phases); the probe also caught the d4(4) hazard live: a P1
-  death mid-sprint => guest arena churn wipes the companion ctx. Next:
-  d4(4) transition lifecycle, then d5 (ship).
+  frames, all 3 phases); the probe also caught the lifecycle hazard live: a
+  P1 death mid-sprint => guest arena churn wipes the companion ctx (item
+  (5) after the 2026-12-19 reorder). Next: d4(4) companion-driven
+  animation, then d4(5) transition lifecycle, then d5 (ship).
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
   (Next Work item 8), not caused by level select.
@@ -409,14 +410,25 @@ restaged d0-d5 / e1-e4).
           `$FF1A3E`); policy documented in PLAY.txt. Battery +5
           checks/platform (`tools/s170-coop-leash.input`, clamps>=8 + viol=0
           over 600 hook frames, all three phases; hook fires ~0.5x/guest
-          frame — fc=601 <-> f=7665). Probe bonus: caught the d4(4) hazard
-          live — a P1 death mid-sprint (unpoked) => guest arena churn wipes
-          the companion ctx (fc=438 chain dump).
-          (4) Companion lifecycle across level transitions — the guest's arena
-          churn (field-entry double-wipe pattern f6064/f6241, `$2F4A`) wipes
-          the companion ctx on re-init; re-spawn policy needed (s166:
-          single-level runs survive to capture end, no unexplained mid-run
-          loss).
+          frame — fc=601 <-> f=7665). Probe bonus: caught the lifecycle
+          hazard live — a P1 death mid-sprint (unpoked) => guest arena churn
+          wipes the companion ctx (fc=438 chain dump; item (5) after the
+          2026-12-19 reorder).
+          (4) Companion-driven animation (user decision 2026-12-19:
+          animation BEFORE lifecycle; F-010). Today the s169 clone copies
+          P1's live pose tiles verbatim, so both models mirror P1's frame.
+          RE first: does the guest keep an animation state / pose-slot
+          mapping for the companion object (never drawn before s163), or
+          must the host pick the companion's pose frames from its own
+          motion state (stand/walk/jump/facing)? Then source the clone
+          from the companion's own pose tiles instead of P1's live
+          entries. Probe+battery on pose-switch evidence (e.g. companion
+          jumps while P1 stands => companion jump frames).
+          (5) Companion lifecycle across level transitions (was (4) before
+          the 2026-12-19 reorder) — the guest's arena churn (field-entry
+          double-wipe pattern f6064/f6241, `$2F4A`) wipes the companion
+          ctx on re-init; re-spawn policy needed (s166: single-level runs
+          survive to capture end, no unexplained mid-run loss).
       d5. Ship: canonical battery additions (Win+Linux) + ANCHORS entries,
           PLAY.txt, EU parity decision (EU PCs differ by ~`$36`; EU stays out
           of scope until the US companion is proven), public v0.7.0

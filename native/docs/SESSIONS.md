@@ -5544,4 +5544,25 @@ RETRACTED/SUPERSEDED markers.
     v0.7.0). Still open: hybrid drift bisect (Next Work 8), raster-phase
     hardening (Next Work 9), F-001 after M7, v1 damage-feel tuning pending
     the user's model+animation re-test.
+- **Session 171 (2026-12-19): Next Work REORDER (docs only) — companion-
+  driven animation moves AHEAD of the transition lifecycle per user decision
+  ("Let's put animation before lifecycle"). The s170 "=> Next: d4(4)
+  transition lifecycle" pointer is SUPERSEDED: d4(4) is now companion-
+  driven animation (F-010), lifecycle renumbered d4(5). No code/build/
+  battery.**
+  * F-010 status updated: companion-driven frames = the NEXT d4 stage
+    (ahead of lifecycle). ROADMAP milestone + d4(3)/d4(4) cross-refs
+    renumbered with reorder markers.
+  * RE scope for the new d4(4): first determine whether the guest keeps an
+    animation state / pose-slot mapping for the companion object (it was
+    never drawn before s163), or whether the host must pick the companion's
+    pose frames from its own motion state (stand/walk/jump/facing); then
+    source the s169 clone from the companion's own pose tiles instead of
+    P1's live entries. Proof shape: pose-switch evidence (companion jumps
+    while P1 stands => companion jump frames, not P1's stand).
+  * => Next: s172 = d4(4) animation RE + implementation; then d4(5)
+    lifecycle (the fc=438 arena-churn wipe), then d5 (ship: EU parity
+    decision, public v0.7.0). Still open: hybrid drift bisect (Next Work
+    8), raster-phase hardening (Next Work 9), F-001 after M7, v1 damage-
+    feel tuning pending the user's model+animation re-test.
 
