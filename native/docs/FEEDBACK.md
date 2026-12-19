@@ -58,10 +58,10 @@ Keep ROMs out of report zips.
   P1's input state, not the companion's own motion. The companion has no
   independent animation state yet; companion-driven frames = a later d4 stage
   (after the leash/lifecycle). Companion POSITION is P2-driven (d2, proven; the
-  s168 collision re-test had the user moving it). Caveat: if the user actually
-  observed P1 input MOVING the companion (input bleed), that contradicts the
-  d1/d2/s168 evidence — ask for the feedback replay bundle per the reporting
-  procedure.
+  s168 collision re-test had the user moving it). **Clarified 2026-12-19:**
+  the user explicitly did NOT observe P1 input MOVING the companion — no
+  input bleed; the "apply from P1 controlls" wording meant the shared pose
+  only. The d1/d2/s168 position evidence stands; no replay bundle needed.
 
 ### F-009 — Companion does not collide with level geometry (walks through platforms/branches)
 - **Reported:** 2026-12-17 (post-s166), playable build, US, PC. User: "Collisions
