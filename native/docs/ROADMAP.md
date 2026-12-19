@@ -128,7 +128,7 @@ constants in ../tests/ANCHORS.md.
   in PLAY.txt. Battery +5 checks/platform (clamps>=8, viol=0 over 600 hook
   frames, all 3 phases); the probe also caught the lifecycle hazard live: a
   P1 death mid-sprint => guest arena churn wipes the companion ctx (item
-  (5) after the 2026-12-19 reorder). d4(4) COMPANION-DRIVEN ANIMATION
+  (6) after the 2026-12-19 reorder + F-011 insert). d4(4) COMPANION-DRIVEN ANIMATION
   DONE s172 (F-010): RE — the guest keeps NO companion animation state
   (poses materialise per (state,facing) in P1's SAT entries, families 05xx
   right / 0Dxx left); the host learns P1's renders into per-(state,facing)
@@ -136,7 +136,12 @@ constants in ../tests/ANCHORS.md.
   jumping while P1 stands renders the learned rise pose (INDEP-proven; the
   24-hook air timer kills the apex stand blip). Battery +6 checks/platform
   Win 80/76 PASS (4 pre-existing hybrid drift) + Linux 66/66 ALL PASS; OFF
-  f13000 hash EXACT both. Next: d4(5) transition lifecycle, then d5 (ship).
+  f13000 hash EXACT both. USER PLAY-TEST 2026-12-19: the companion renders
+  BROKEN in play (model shatters into pieces on every P2 action; P1 controls
+  still affect its animation) => F-011 filed (record-first per user
+  direction); the s172 markers passed but play-test truth supersedes (s132
+  pattern) — d4(4) stays probe-proven only. Next: d4(5) F-011
+  companion-render fix, then d4(6) transition lifecycle, then d5 (ship).
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
   (Next Work item 8), not caused by level select.
@@ -419,8 +424,8 @@ restaged d0-d5 / e1-e4).
           over 600 hook frames, all three phases; hook fires ~0.5x/guest
           frame — fc=601 <-> f=7665). Probe bonus: caught the lifecycle
           hazard live — a P1 death mid-sprint (unpoked) => guest arena churn
-          wipes the companion ctx (fc=438 chain dump; item (5) after the
-          2026-12-19 reorder).
+          wipes the companion ctx (fc=438 chain dump; item (6) after the
+          2026-12-19 reorder + F-011 insert).
           (4) DONE s172: COMPANION-DRIVEN ANIMATION (F-010; user decision
           2026-12-19: animation BEFORE lifecycle). RE answer
           (`captures-us/s172/re-probe`): the guest keeps NO animation state
@@ -447,8 +452,22 @@ restaged d0-d5 / e1-e4).
           Residuals: walk tail clips (5-6 -> 4), rings
           learn only from P1's renders (fresh spawn falls back to the live
           mirror until taught), edge-fall air trigger ~8 hooks late.
-          (5) Companion lifecycle across level transitions (was (4) before
-          the 2026-12-19 reorder) — the guest's arena churn (field-entry
+          (5) FIX F-011 companion render (user play-test 2026-12-19;
+          record-first — user: "Don't fix it now. Record the feedback and
+          make the fix next item to work on."): the companion model shatters
+          into pieces on every P2 action AND P1 controls still affect its
+          animation. Diagnose first (F-011 carries the hypotheses: torn
+          ring-snapshot reads at the render seam; clone slots 76-79 not
+          cleared between poses with differing entry counts; ring-index
+          jumps across different rn; P1-bleed = by-design ring learning vs
+          a real state read — discriminating test: freeze P1 idle, act with
+          P2 only). Headless markers are NOT sufficient for this class
+          (s132 pattern): the fix needs a shatter-catching battery check
+          (e.g. clone-slot consistency across pose switches) + a user
+          play re-test.
+          (6) Companion lifecycle across level transitions (was (4) before
+          the 2026-12-19 reorder, (5) before the F-011 insert) — the
+          guest's arena churn (field-entry
           double-wipe pattern f6064/f6241, `$2F4A`) wipes the companion
           ctx on re-init; re-spawn policy needed (s166: single-level runs
           survive to capture end, no unexplained mid-run loss).

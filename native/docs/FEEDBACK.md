@@ -47,12 +47,43 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-011 — Companion animation breaks into pieces on P2 actions; P1 controls still affect the companion
+- **Reported:** 2026-12-19 (post-s172), playable build, US, PC. User:
+  "Companion animation is broken: every P2 action breaks its character model
+  into pieces like jigsaw puzzle. Also P1 controls still affect companion
+  animation along with main character one."
+- **Status:** new — recorded per user direction (2026-12-19: "Don't fix it
+  now. Record the feedback and make the fix next item to work on."). User
+  re-test of the s172 F-010 fix: the headless markers passed (INDEP/ART/
+  RUN_DONE) but play-test truth supersedes — the companion renders broken
+  in actual play (s132 pattern: markers matched while play was broken).
+  Fix = the next ROADMAP work item, ahead of d4(5).
+- **Fix directions (hypotheses, NOT yet diagnosed — verify before fixing):**
+  1. Shatter-on-every-P2-action => suspect the ring/clone write path: torn
+     reads at the render seam (P1's SAT entries captured mid-update, mixing
+     frames), clone slots 76-79 not fully cleared between poses with
+     different entry counts (n=3..6, cap 4 — stale tiles from the previous
+     pose survive), or per-entry offsets inconsistent when the ring index
+     `(g_frame_count>>3) % rn` jumps between snapshots with different rn.
+  2. "P1 controls still affect companion animation" => two readings to
+     distinguish: (a) by-design bleed — the rings learn ONLY from P1's
+     renders, so P1 actions teach new frames and change what the companion
+     cycles through; (b) real bug — the pose pick reads P1 state somewhere.
+     Test: freeze P1 idle, act with P2 only, watch whether the companion's
+     frames still change with P1's actions.
+- **Evidence:** user play-test only (no replay bundle yet — record-first per
+  user direction). Repro context: post-s172 playable build, co-op
+  (`[coop] mode = 1`), P2 actions (walk/jump) with P1 moving or idle.
+
 ### F-010 — Companion mirrors P1's animation (both characters animate identically)
 - **Reported:** 2026-12-18 (post-s169), playable build, US, PC. User: "Assuming
   animations are not implemented properly yet - they apply from P1 controlls to
   both character models."
-- **Status:** fixed s172 — probe-proven; **PENDING USER RE-TEST** (playable
-  build, US, PC). The s169 mirror was an intentional placeholder; s172 makes
+- **Status:** fixed s172 (probe-proven) — **user re-test 2026-12-19 found
+  the companion render broken in play** (shatters into pieces on P2 actions;
+  P1 controls still affect its animation) => split out as **F-011** (the
+  next work item). The s172 markers passed; play-test truth supersedes
+  (s132 pattern). The s169 mirror was an intentional placeholder; s172 makes
   the companion animation-driven: RE showed the guest keeps NO animation state
   for the companion (poses are materialised into P1's SAT entries per
   (state,facing), 05xx right / 0Dxx left families), so the host learns P1's

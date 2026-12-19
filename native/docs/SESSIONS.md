@@ -5622,4 +5622,26 @@ RETRACTED/SUPERSEDED markers.
     8), raster-phase hardening (Next Work 9), F-001 after M7, v1 damage-
     feel tuning pending the user's model+animation re-test (F-010 re-test
     included).
+- **Session 173 (2026-12-19): F-011 recorded + Next Work reorder (docs only)
+  — user play-test of the s172 build: companion animation broken (model
+  shatters into pieces on every P2 action; P1 controls still affect the
+  companion animation); user direction: record first, fix = the NEXT work
+  item. No code/build/battery; supersedes the s172 "=> Next: d4(5)
+  lifecycle" pointer.**
+  * F-011 filed (FEEDBACK.md, status new) with the user's verbatim report +
+    fix hypotheses (torn ring-snapshot reads at the render seam; clone
+    slots 76-79 not cleared between poses with differing entry counts;
+    ring-index jumps across different rn; P1-bleed = by-design ring
+    learning vs a real state read — discriminating test: freeze P1 idle,
+    act with P2 only). F-010 status updated: the s172 fix was probe-proven
+    but the companion renders broken in play => the s132 markers-vs-play
+    pattern; d4(4) stays probe-proven only.
+  * ROADMAP: milestone Next line now d4(5) F-011 fix -> d4(6) lifecycle ->
+    d5 ship; the d4 list renumbered (lifecycle (5)->(6), both stale
+    cross-refs marked); the F-011 item carries diagnose-first scope + the
+    requirement that headless markers alone are NOT sufficient for this
+    class (shatter-catching battery check + user play re-test).
+  * => Next: s174 = d4(5) F-011 diagnose + fix; then d4(6) lifecycle,
+    then d5 (ship). Still open: hybrid drift bisect (Next Work 8),
+    raster-phase hardening (Next Work 9), F-001 after M7.
 
