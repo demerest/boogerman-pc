@@ -1,0 +1,76 @@
+# s177 crouch data probe: s174 preamble verbatim (companion enabled), s174
+# phase-2 teach sweep, then P1 walks RIGHT into open field and crouches there
+# (the first crouch attempt had no PLAYER 2 phase => no companion, and no EXIT
+# op => run idled). LEARN lines in the crouch window give the crouch tile set
+# + bbox heights vs stand for the F-011 geometry gate threshold.
+# --- PHASE 1: stable prefix through PLAYER 2 (verbatim s174) ---
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+PLAYER 2
+WAIT_RAM16 0xFF1B9E 0x0005
+WAIT 300
+# --- PHASE 2 (teach): P1 pose sweep, both facings (verbatim s174) ---
+PLAYER 1
+HOLD RIGHT
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 30
+RELEASE RIGHT
+WAIT 30
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+PRESS B 2
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 100
+WAIT 30
+HOLD LEFT
+WAIT 40
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+RELEASE LEFT
+WAIT 30
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+PRESS B 2
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 100
+WAIT 30
+# --- PHASE 3 (F-011 data): open field RIGHT, then crouch in the open ---
+PLAYER 1
+HOLD RIGHT
+WAIT 90
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+RELEASE RIGHT
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+HOLD DOWN
+WAIT 150
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+DUMP_RAM captures-us\s177\sat-crouch-open.bin
+RELEASE DOWN
+# s177 F-013 verify: P2 walks the companion back ON SCREEN (no auto-follow:
+# phase 3 left it off-screen left, which faked a "missing companion"), then
+# idle captures on consecutive frames — companion must be in EVERY PNG.
+PLAYER 2
+HOLD RIGHT
+WAIT 170
+RELEASE RIGHT
+WAIT 30
+DUMP_RAM captures-us\s177\sat-idle-s177.bin
+WAIT 300
+EXIT 0

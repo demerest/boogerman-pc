@@ -63,6 +63,13 @@ Keep ROMs out of report zips.
   companion's replay (trace + pixels), and the pose pick stays on the
   companion's OWN motion state. Supersedes the F-011 "by-design" reading
   (2), which is withdrawn.
+  **Fix landed s177, pending user re-test:** per-key learn freeze
+  (COOP_ANIM_FREEZE_SEEN=240 learn attempts; the ring cap already holds the
+  full cycle, so post-freeze frames can only add noise). After the freeze
+  each ring is companion-owned data; the pose pick still follows the
+  companion's OWN motion state. Residual (documented, not fixed): a key
+  never learned by freeze time falls back to the live mirror until learned.
+  Battery Win 78/82 (baseline) + Linux 68/68 ALL PASS with the freeze active.
 
 ### F-013 — P2 companion always semi-transparent / blinking
 - **Reported:** 2026-12-20 (post-s174), playable build, US, PC. User:
@@ -70,7 +77,20 @@ Keep ROMs out of report zips.
   Clarified same day: constant, idle included; lower priority than F-011/
   F-012 per the user, but a fix is required before the animation trio
   closes.
-- **Status:** new. Diagnose-first hypotheses: SAT word bits on the cloned
+- **Status:** root cause PROVEN s177; fix landed, pending user re-test.
+  Mechanism (OBJ-TL probe2 tap + emitted C): the guest object sweep
+  func_004882 (park loop $0048CE-$0048DA, JSR $000796/$0007D6 — AFTER the
+  $000782 render seam) re-parks every unused SAT entry's Y word to $0180
+  every frame, clone slots included; the render hook hits ~0.5x/frame =>
+  ~50% duty cycle = the constant blink. Fix: $0048D6 instruction hook
+  (park loop's per-entry advance, A1 = $FF0000+slot*8) restores the clone
+  Y at the park site itself (boogerman_coop_unpark), plus a $0048DE
+  sweep-tail chain re-link (boogerman_coop_relink). Proof: probe7 idle
+  PNGs (captures-us/s177/verify frame_000000/000001/000010) show the
+  companion on-screen, opaque, whole, pose-cycling on consecutive frames;
+  SAT dump shows clone Y live + subchain intact at the park site. Battery
+  Win 78/82 (baseline) + Linux 68/68 ALL PASS with the unpark hook active.
+- **Status (history):** new. Diagnose-first hypotheses: SAT word bits on the cloned
   entries (priority/paint/flip vs P1's own), chain/park flicker (entries
   parked mid-upload, or overflow pool slots 36-75 re-chosen per insert
   colliding with guest use between the poke and the VDP upload), or
@@ -88,6 +108,18 @@ Keep ROMs out of report zips.
   sprite slightly less fractured than the s172 build but NOT fixed. The
   s174 stability gate removed part of the tearing; residual cause open =
   ROADMAP Next Work (5b). Prior s174 status kept as history below.
+  **s177 diagnosis + fix landed, pending user re-test:** the renderer
+  classifies crouch as stand (vy=0, dx=0), so held-crouch frames pass the
+  w2-multiset stability gate and enter the stand ring (open-field crouch
+  probe probe3: crouch = st0 n3 bbox-h 0x20 vs stand cycle n4 h 0x18);
+  plus 2-tile h=5 tear fragments (74 learn samples). Fix: LEARN_MIN 2->3
+  (fragments out) + stand-key-only bbox-height continuity gate 0x07 vs
+  last accepted height (rejects crouch 0x20 and tears 0x28, keeps sway
+  0x21; walk/rise/fall ungated). The "missing parts on jump/move"
+  component is largely the F-013 blink (half-visible companion), fixed
+  with it. SAT dump during crouch hold shows the stand ring's clone set =
+  4-tile stand family (crouch set absent). Battery Win 78/82 (baseline) +
+  Linux 68/68 ALL PASS with the gate active.
 - **Status (s174 history):** fixed s174 — pending user play re-test. Root cause
   (diagnosed s174, probe-proven): the ring learn captured P1's SAT slots at
   POSE-CHANGE frames, where the guest builder had only partially written the

@@ -1,0 +1,84 @@
+# s174 F-011 diagnose: companion shatter repro — BOTH players active.
+# The s172 probe taught the rings then proved INDEP with P1 STANDING; the
+# user's play-test has P1 moving while P2 acts. PHASE 3 reproduces that:
+# P1 walks left while P2 walks right, then P2 jumps (6x PRESS B, the 1-frame
+# gate + 0.4-0.5x hook rate makes a single press probabilistic — s172).
+# Evidence: PNG window (--capture-from/every) over the action + DUMP_RAM of
+# the work RAM (SAT mirror $FF146E window) mid-action and settled + the
+# [COOP-PICK]/[COOP-POSE] traces (GENESIS_COOP_RE_TRACE=1).
+# HP pokes every ~60f (s168/s172 pattern): P1 death => arena churn wipes the
+# companion (d4(6) hazard); companion KO respawns beside P1 (confounds).
+# --- PHASE 1: stable prefix through PLAYER 2 (verbatim s172) ---
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+PLAYER 2
+WAIT_RAM16 0xFF1B9E 0x0005
+WAIT 300
+# --- PHASE 2 (teach): P1 pose sweep, both facings (verbatim s172) ---
+PLAYER 1
+HOLD RIGHT
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 30
+RELEASE RIGHT
+WAIT 30
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+PRESS B 2
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 100
+WAIT 30
+HOLD LEFT
+WAIT 40
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+RELEASE LEFT
+WAIT 30
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+PRESS B 2
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 100
+WAIT 30
+# --- PHASE 3 (repro): P1 walks LEFT while P2 walks RIGHT, then P2 jumps ---
+PLAYER 1
+HOLD LEFT
+PLAYER 2
+HOLD RIGHT
+WAIT 90
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+DUMP_RAM captures-us\s174\sat-walk.bin
+PRESS B 2
+WAIT 12
+PRESS B 2
+WAIT 12
+PRESS B 2
+WAIT 12
+PRESS B 2
+WAIT 12
+PRESS B 2
+WAIT 12
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+DUMP_RAM captures-us\s174\sat-jump.bin
+RELEASE RIGHT
+RELEASE LEFT
+WAIT 90
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+DUMP_RAM captures-us\s174\sat-settle.bin
+WAIT 30
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints.

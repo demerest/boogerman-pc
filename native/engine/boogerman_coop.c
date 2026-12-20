@@ -88,6 +88,19 @@ static int re_trace_on(void) {
     return s_re_trace;
 }
 
+/* s177: probe trace depth. The fixed caps cut off mid-level on long probes
+ * (the s174 caps exhaust ~f3600; the s177 trio probe needs f8400); probes
+ * raise them with GENESIS_COOP_TRACE_MAX (env-gated, inert by default). */
+static int s_trace_cap = -1;
+static int trace_cap(void) {
+    if (s_trace_cap < 0) {
+        const char *e = getenv("GENESIS_COOP_TRACE_MAX");
+        s_trace_cap = e ? atoi(e) : 1800;
+        if (s_trace_cap < 1) s_trace_cap = 1800;
+    }
+    return s_trace_cap;
+}
+
 /* s172 d4(4) F-010: companion-driven animation. RE s172 (GENESIS_COOP_RE_TRACE
  * dumps, captures-us/s172/re-probe.log + .qwen/tmp/s172-*.py): the guest keeps
  * NO animation state for the companion — its per-resume guest code is only the
@@ -128,7 +141,7 @@ static int re_trace_on(void) {
  * pieces, and the ring replayed the subset every 8 frames (persistent), while
  * the live mirror only clipped the transient frames it happened to catch. */
 #define COOP_ANIM_MAXN  8          /* snapshot capacity = clone pool cap */
-#define COOP_ANIM_LEARN_MIN 2
+#define COOP_ANIM_LEARN_MIN 3      /* s177: 2-tile h=5px fragments are tears */
 #define COOP_ANIM_LEARN_MAX 6      /* above = hit scatter, skip */
 
 typedef struct {
@@ -144,6 +157,31 @@ static uint8_t s_ring_n[COOP_ANIM_KEYS];
 static uint16_t s_last_w2[COOP_ANIM_KEYS][COOP_ANIM_MAXN];
 static uint8_t s_last_n[COOP_ANIM_KEYS];
 static uint32_t s_anim_tick, s_anim_indep;
+/* s177 F-012: per-key learn budget. Once a key has seen COOP_ANIM_FREEZE_SEEN
+ * learn attempts its ring is FROZEN: the ring cap (8) already holds the full
+ * cycle, so further P1 frames can only add noise, and while they land the
+ * companion's frames still track P1 input by construction (F-012: the user
+ * requires the companion's animation to be independent of P1 input). After
+ * the freeze the ring is companion-owned data; the pick still follows the
+ * companion's OWN motion state. The s172 battery probe teaches <= ~150
+ * attempts/key, below the freeze point, so its ring content is unchanged. */
+#define COOP_ANIM_FREEZE_SEEN 240
+static uint16_t s_ring_seen[COOP_ANIM_KEYS];
+static uint8_t s_ring_frozen[COOP_ANIM_KEYS];
+/* s177 F-011: per-key bbox-height continuity gate. The w2-multiset stability
+ * gate misses a geometry tear whose tiles are individually correct, and a
+ * crouch frame caught by the stand key (the renderer classifies crouch as
+ * stand: vy=0, dx=0) is a much shorter bbox with its own tile set. A snapshot
+ * whose height deviates from the last ACCEPTED height of the key is rejected.
+ * COOP_ANIM_GEO_GATE tuned from the s177 open-field crouch probe (probe3.log
+ * LEARN histogram): stand cycle h=0x18 n=4, crouch-caught-by-stand h=0x20
+ * n=3 (diff 8), stand-key tear blends h=0x28 (diff 16), sway h=0x21 (diff 3).
+ * 0x07 rejects crouch + tears, keeps sway. STAND key ONLY: crouch is the one
+ * pose the renderer misclassifies (vy=0, dx=0 => stand); walk/rise/fall bboxes
+ * vary within their cycles and must not be gated. */
+#define COOP_ANIM_GEO_GATE 0x07
+static int16_t s_last_h[COOP_ANIM_KEYS];
+static uint8_t s_h_set[COOP_ANIM_KEYS];
 
 /* companion motion state (frame hook owner; render hook reads) */
 static int s_cmp_air, s_cmp_rise, s_cmp_face = 1, s_cmp_walk;
@@ -151,7 +189,11 @@ static int s_air_t = 99;   /* hooks since jump; apex guard for air-clear */
 static int s_p1_face = 1;          /* render hook owner */
 
 static void coop_anim_clear(void) {
-    for (int k = 0; k < COOP_ANIM_KEYS; k++) { s_ring_n[k] = 0; s_last_n[k] = 0; }
+    for (int k = 0; k < COOP_ANIM_KEYS; k++) {
+        s_ring_n[k] = 0; s_last_n[k] = 0;
+        s_ring_seen[k] = 0; s_ring_frozen[k] = 0;
+        s_last_h[k] = 0; s_h_set[k] = 0;
+    }
     s_anim_indep = 0;
 }
 
@@ -164,7 +206,7 @@ static void coop_anim_learn(int state, int face, int16_t p1wx, int16_t p1wy,
      * (GENESIS_COOP_RE_TRACE). A torn capture shows here as a set whose
      * relative x/y geometry deviates from the key's animation cycle. */
     static int s_ln_n;
-    if (re_trace_on() && s_ln_n++ < 1800) {
+    if (re_trace_on() && s_ln_n++ < trace_cap()) {
         fprintf(stderr, "[COOP-LEARN] f=%llu st=%d face=%d n=%d in=",
                 (unsigned long long)g_frame_count, state, face, n);
         for (int i = 0; i < n; i++)
@@ -175,6 +217,9 @@ static void coop_anim_learn(int state, int face, int16_t p1wx, int16_t p1wy,
     if (n < COOP_ANIM_LEARN_MIN || n > COOP_ANIM_LEARN_MAX) return;
     int ns = n > COOP_ANIM_MAXN ? COOP_ANIM_MAXN : n;
     int key = state * 2 + (face > 0 ? 1 : 0);
+    /* s177 F-012: freeze point (see s_ring_seen above). */
+    if (s_ring_frozen[key]) return;
+    if (++s_ring_seen[key] >= COOP_ANIM_FREEZE_SEEN) s_ring_frozen[key] = 1;
     /* s174 F-011: at a pose-change frame P1's slots are caught mid-builder-
      * update (old-pose tiles not yet parked + new-pose tiles half written);
      * the mixed set, replayed by the ring every 8 frames, reads as scattered
@@ -195,6 +240,21 @@ static void coop_anim_learn(int state, int face, int16_t p1wx, int16_t p1wy,
     for (int i = 0; i < n; i++) s_last_w2[key][i] = cur[i];
     s_last_n[key] = (uint8_t)n;
     if (!stable) return;
+    /* s177 F-011: bbox-height continuity gate (see s_last_h above). */
+    int16_t ymin = ey[0], ymax = ey[0];
+    for (int i = 1; i < n; i++) {
+        if (ey[i] < ymin) ymin = ey[i];
+        if (ey[i] > ymax) ymax = ey[i];
+    }
+    if (state == COOP_ANIM_STAND && s_h_set[key]) {
+        int16_t d = (int16_t)((ymax - ymin) - s_last_h[key]);
+        if (d < 0) d = -d;
+        if (d > COOP_ANIM_GEO_GATE) return;
+    }
+    if (state == COOP_ANIM_STAND) {
+        s_last_h[key] = (int16_t)(ymax - ymin);
+        s_h_set[key] = 1;
+    }
     coop_anim_snap *ring = s_ring[key];
     uint8_t rn = s_ring_n[key];
     int newest = -1;
@@ -410,7 +470,7 @@ void boogerman_coop_frame(void) {
     /* s172 RE: companion + player ctx words +$00..+$3E per hook frame. */
     if (re_trace_on()) {
         static int s_ct_n;
-        if (s_ct_n++ < 500) {
+        if (s_ct_n++ < trace_cap()) {
             fprintf(stderr, "[COOP-CTX] fc=%u comp:", s_fc);
             for (int i = 0; i < 32; i++)
                 fprintf(stderr, " %04X", glue_peek16(ctx + i * 2));
@@ -650,6 +710,18 @@ static const uint8_t s_player_sat_idx[8] = {21,22,23,24,25,26,27,28};
 #define COOP_CLONE_POOL_LO 36u
 #define COOP_CLONE_POOL_HI 75u
 
+/* s177 F-013: last-inserted clone slots + their Y, for the $0048D6 unpark
+ * hook. The guest's per-frame object sweep (func_004882, JSR $000796/$0007D6
+ * — AFTER the $000782 render seam) re-parks every unused SAT entry's Y word to
+ * $0180, clone slots included: on frames the render hook does not hit, the
+ * V-int upload sees parked clones = the F-013 constant blink/semi-transparency
+ * (proven by the s177 OBJ-TL park tap: slots 76-79 parked every frame). The
+ * hook at $0048D6 (the park loop's addq #8,A1, immediately after each Y store)
+ * restores the clone's Y at the park site itself, per entry, every frame. */
+static uint32_t s_pool_last[COOP_CLONE_MAX];
+static uint16_t s_pool_cy[COOP_CLONE_MAX];
+static int s_pool_np;
+
 /* Render seam at $000782: AFTER the guest's per-frame sprite builder (player
  * def code during $0031B2 + $0039EC) and BEFORE the V-int DMA upload, so the
  * companion's SAT entries survive. The guest rebuilds the sprite LINK chain and
@@ -685,7 +757,7 @@ void boogerman_coop_render(void) {
     if (re_trace_on()) {
         static int s_po_n;
         static int16_t s_prev_pwx;
-        if (s_po_n++ < 900) {
+        if (s_po_n++ < trace_cap()) {
             int16_t pvy = (int16_t)glue_peek16(0x00FF1A0Eu + 0x38);
             int16_t pwx = (int16_t)glue_peek16(0x00FF1A0Eu + 0x16);
             fprintf(stderr, "[COOP-POSE] f=%llu vy=%04X dx=%d live:",
@@ -793,7 +865,7 @@ void boogerman_coop_render(void) {
     if (re_trace_on()) {
         static int s_pk_n;
         static const char *s_pk_sn[4] = {"stand", "walk", "rise", "fall"};
-        if (s_pk_n++ < 1800) {
+        if (s_pk_n++ < trace_cap()) {
             int slot = snap ? (int)((g_frame_count >> 3) % s_ring_n[ckey]) : -1;
             fprintf(stderr, "[COOP-PICK] f=%llu key=%d st=%s face=%d src=%s "
                     "rn=%u slot=%d n=%d clones=",
@@ -856,6 +928,8 @@ void boogerman_coop_render(void) {
         if (y == 0x0180 || y == 0) pool[np++] = s;
     }
     if (np < n) n = np;   /* graceful clip if no free slots (never in probes) */
+    s_pool_np = n;   /* boogerman_coop_relink() (sweep tail) keys on this */
+    for (int i = 0; i < n; i++) { s_pool_last[i] = pool[i]; s_pool_cy[i] = cy_[i]; }
 
     /* walk the VDP sprite link chain from entry 0 to its terminator */
     uint32_t idx = 0;
@@ -905,4 +979,50 @@ void boogerman_coop_render(void) {
         fprintf(stderr, "[COOP-ART] n=%d src=%d match=%d dwx=%d dwy=%d\n",
                 n, srcn, ok, dwx, dwy);
     }
+}
+
+/* s177 F-013: un-park the clone slot the guest park sweep just parked.
+ * Called from the $0048D6 instruction hook with A1 = the park loop's entry
+ * pointer (already advanced past the stored entry, hence the -8). Same hide
+ * condition as the render insert, so invuln flicker / KO blackout still work
+ * (there the park is left in place on purpose). */
+void boogerman_coop_unpark(uint32_t a1) {
+    if (!s_pool_np || (s_ko || (s_invuln & 2))) return;
+    /* The park store is [A1+$146E], so at $0048D6 (hook fires BEFORE the
+     * addq) A1 = $FF0000 + slot*8 — the just-parked entry is at A1 itself. */
+    uint32_t off = a1 - 0x00FF0000u;
+    if (off > (80u - 1u) * 8u || (off & 7u)) return;
+    uint32_t slot = off >> 3;
+    for (int i = 0; i < s_pool_np; i++)
+        if ((uint32_t)s_pool_last[i] == slot) {
+            glue_poke16(0x00FF146Eu + slot * 8u, s_pool_cy[i]);
+            return;
+        }
+}
+
+/* s177 F-013 (second half): chain re-link at the sweep tail ($0048DE rts).
+ * The s177 SAT dump (probe4, sat-crouch-open.bin) shows the clone subchain
+ * 76->77->78->79 intact but the guest chain TERMINATED at entry 23 at dump
+ * time: whatever rebuilds/parks the chain after the $000782 seam cut the
+ * terminator->pool[0] link, so the upload never walked into the clones.
+ * $0048DE is the park loop's exit — the last host-write point before the
+ * V-int upload — so re-linking there guarantees the chain reaches the pool
+ * at upload time regardless of which guest write cut it. Same hide gate as
+ * the insert; idempotent per frame (sweeps may call it twice). */
+void boogerman_coop_relink(void) {
+    if (!s_pool_np || (s_ko || (s_invuln & 2))) return;
+    uint16_t mode = glue_peek16(0x00FF0244) & 0x00FF;
+    if (mode != 0x10 && mode != 0x24) return;
+    /* walk the VDP sprite link chain from entry 0 to its terminator */
+    uint32_t idx = 0;
+    for (int guard = 0; guard < 80; guard++) {
+        uint16_t lk = glue_peek16(0x00FF146E + idx * 8 + 2) & 0x7F;
+        if (!lk) break;
+        idx = lk;
+    }
+    for (int i = 0; i < s_pool_np; i++)
+        if (idx == (uint32_t)s_pool_last[i]) return;   /* chain reaches pool */
+    uint16_t tw = glue_peek16(0x00FF146E + idx * 8 + 2);
+    glue_poke16(0x00FF146E + idx * 8 + 2,
+                (uint16_t)((tw & 0xFF00) | s_pool_last[0]));
 }

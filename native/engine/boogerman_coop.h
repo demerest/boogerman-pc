@@ -25,6 +25,15 @@ void boogerman_coop_frame(void);
  * sprite builder, before the V-int DMA). Inserts the companion into the sprite
  * link chain so it is actually drawn. */
 void boogerman_coop_render(void);
+/* s177 F-013: un-park hook for the guest's per-frame park sweep; called from
+ * the $0048D6 instruction hook (the park loop's per-entry advance; A1 = the
+ * just-parked entry, $FF0000 + slot*8) with the sweep's A1. Restores Y word
+ * so the V-int upload never sees a parked clone (the F-013 blink). */
+void boogerman_coop_unpark(uint32_t a1);
+/* s177 F-013: chain re-link at the sweep tail ($0048DE rts — the last
+ * host-write point before the V-int upload); restores terminator->pool[0]
+ * when a guest write after the $000782 seam cut it. */
+void boogerman_coop_relink(void);
 /* s165 d3 RE diagnostic (GENESIS_COOP_DESTROY_TRACE=1, inert by default):
  * non-zero when the $0032D8 destroy-trace hook site should arm (needs coop
  * active too — the adapter gates both). */

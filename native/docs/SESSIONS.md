@@ -5722,4 +5722,44 @@ RETRACTED/SUPERSEDED markers.
   * No code/build/battery this session.
   * => Next: s177 = the animation trio, diagnose-first order (5b) -> (5c)
     -> (5d); each closes with battery + user re-test per the gate.
+- **Session 177 (2026-12-20): M7d d4(5b/5c/5d) companion animation trio —
+  USER GATE (F-011 residual / F-012 independence / F-013 blink)**
+  * RE: F-013 root cause PROVEN (probe2 OBJ-TL): the guest object sweep
+    func_004882 (park loop $0048CE-$0048DA, JSR $000796/$0007D6 — AFTER the
+    $000782 render seam) re-parks every unused SAT entry's Y word to $0180
+    every frame, clone slots included; the render hook hits ~0.5x/frame =>
+    ~50% duty cycle = the constant blink/semi-transparency.
+  * F-012 confirmed by construction: rings learn ONLY from P1 renders => P1
+    input changes companion frames.
+  * F-011 residual: renderer classifies crouch as stand (vy=0, dx=0);
+    held-crouch frames pass the w2-multiset stability gate and enter the
+    stand ring; 2-tile h0x05 tear fragments also enter. Open-field crouch
+    probe (probe3): crouch = st0 n3 h0x20 vs stand cycle st0 n4 h0x18, sway
+    h0x21, tear blends h0x28 (74 samples).
+  * Fixes (engine): F-013 = $0048D6 instruction hook (park loop per-entry
+    advance; A1 = $FF0000+slot*8 at hook time) -> boogerman_coop_unpark()
+    restores the clone Y word at the park site itself, per entry, every frame
+    (pool_last/pool_cy filled at insert; gated on the insert hide condition
+    so flicker/KO still hide); $0048DE relink kept (idempotent, harmless).
+    F-012 = per-key learn freeze COOP_ANIM_FREEZE_SEEN=240 attempts (s172
+    probe teaches <240/key => battery ring content untouched; frozen ring =
+    companion-owned data; pick stays on companion's own motion state).
+    F-011 = COOP_ANIM_LEARN_MIN 2->3 + stand-key-only bbox-height continuity
+    gate COOP_ANIM_GEO_GATE=0x07 vs last accepted height (rejects crouch
+    0x20 + tears 0x28 + 2-tile 0x05, keeps sway 0x21; walk/rise/fall ungated
+    — their bboxes vary within cycle).
+  * Probe-harness traps (all hit): NO lockstep env for probes (stalls/
+    watches-dog the engine boot); script must END with `EXIT 0`; NO PLAYER 2
+    phase => no companion; companion does NOT auto-follow P1 (off-screen-left
+    capture window fakes "companion missing"; SAT X word = screen X + ~112;
+    bring-back 170f puts the companion ON screen).
+  * Evidence: probe7 verify PNGs frame_000000 (stand) / 000001 (pose change)
+    / 000010 (walk-cycle pose): companion opaque + whole + pose-cycling on
+    consecutive frames => blink gone, ring alive. SAT dumps: sat-idle-s177.bin
+    (clone slots live), sat-crouch-open.bin (stand ring clean during crouch
+    hold; crouch n3 set absent). Battery Win: 82 checks, 78 PASS, 4 FAIL =
+    the 4 pre-existing hybrid-drift FAILs; OFF f13000 hash 85BE2764...27978C
+    EXACT; s172 anim section unbroken (keys=6>=5, art PASS, src5-7, no-miss)
+    with freeze+gate. Battery Linux: 68/68 ALL PASS; OFF hash EXACT.
+  * => Next: user play re-test of the trio; then d4(6)/d5.
 

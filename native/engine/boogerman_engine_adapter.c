@@ -47,6 +47,18 @@ static int engine_ws_hook(uint32_t pc) {
         boogerman_coop_render();
         return 0;
     }
+    /* s177 F-013: the guest park sweep ($004882, JSR $000796/$0007D6 — after
+     * the render seam) re-parks the clone slots' Y word every frame; $0048D6
+     * is the park loop's per-entry advance right after the Y store. */
+    if (pc == 0x0048D6 && boogerman_coop_active()) {
+        boogerman_coop_unpark(g_cpu.A[1]);
+        return 0;
+    }
+    /* s177 F-013: sweep-tail chain re-link (last host write before upload). */
+    if (pc == 0x0048DE && boogerman_coop_active()) {
+        boogerman_coop_relink();
+        return 0;
+    }
     /* s165 d3 RE diagnostic: attribute the contact-destroy kill. Fires at the
      * destroy utility entry AND at the zero-fill loop top BEFORE they run;
      * returns 0 (normal execution). */
@@ -195,6 +207,8 @@ uint32_t game_dispatch_table_addr(int i) { (void)i; return 0; }
 int game_instruction_hook_site(uint32_t pc) {
     if (pc == 0x000776 && boogerman_coop_active()) return 1;   /* s163 d2 */
     if (pc == 0x000782 && boogerman_coop_active()) return 1;   /* s163 d2 render */
+    if (pc == 0x0048D6 && boogerman_coop_active()) return 1;   /* s177 F-013 unpark */
+    if (pc == 0x0048DE && boogerman_coop_active()) return 1;   /* s177 F-013 relink */
     /* s165 d3 destroy-trace diagnostic (env-gated; coop ON only) */
     if ((pc == 0x0032D8 || pc == 0x0032F6) && boogerman_coop_active() &&
         boogerman_coop_trace_on()) return 1;

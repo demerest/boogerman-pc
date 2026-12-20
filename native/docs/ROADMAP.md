@@ -163,6 +163,9 @@ anything else proceeds — F-011 reopen residual (missing/scattered parts on
 jump/move/crouch), F-012 companion-owned animation (independent of P1
 input; the "by design" label is WITHDRAWN), F-013 always-on P2
 transparency/blink. d4(6) lifecycle and d5 ship stay queued behind them.
+**s177: all three fixes LANDED (probe-proven; battery Win 78/82 = baseline +
+Linux 68/68 ALL PASS, OFF f13000 hash EXACT both); gate lifts on the user
+play re-test.**
 
 Closed: s134 EU audio interruptions gone (user PC+Deck re-test of
 v0.1.2); s137 public-safe package PUBLISHED as v0.2.0 (user-approved;
@@ -478,20 +481,21 @@ restaged d0-d5 / e1-e4).
           **REOPENED 2026-12-20:** user re-test still sees missing/
           scattered parts on jump/move/crouch (crouch = press-down dodge
           pose); sprite slightly less fractured than s172 but NOT fixed.
-          (5b) FIX F-011 residual: diagnose the remaining tear (stability
-          gate compares the w2 MULTISET only — a geometry tear with an
-          identical multiset slips through; crouch/stand ring contents;
-          overflow pool slots 36-75 re-chosen per insert can collide with
-          guest use between poke and VDP upload) — probe first.
-          (5c) F-012 companion-OWNED animation: companion cycle must be
-          independent of P1 input (user gate; "by design" withdrawn):
-          freeze rings per key after warm-up and/or a companion-private
-          snapshot library; acceptance = P1 buttons never change the
-          companion's frames (trace + pixels).
-          (5d) F-013 P2 always-on transparency/blink: diagnose SAT word
-          bits (priority/paint/flip vs P1) and chain/park flicker
-          (entries parked mid-upload; pool slots reclaimed by the guest),
-          then fix.
+          (5b/5c/5d) **LANDED s177, user play re-test pending** (gate holds
+          until the re-test): F-011 residual = crouch misclassified as
+          stand (vy=0, dx=0) letting held-crouch frames into the stand ring
+          + 2-tile h=5 tear fragments => LEARN_MIN 2->3 + stand-key-only
+          bbox-height continuity gate 0x07 vs last accepted height (probe3
+          open-field crouch histogram: stand 0x18, crouch 0x20, sway 0x21,
+          tears 0x28). F-012 = per-key learn freeze (240 attempts; s172
+          probe teaches below it) so rings become companion-owned data.
+          F-013 root cause PROVEN (OBJ-TL probe2): the guest object sweep
+          func_004882 (JSR $000796/$0007D6, AFTER the $000782 render seam)
+          re-parks clone-slot Y to $0180 every frame => ~50% duty blink;
+          fix = $0048D6 unpark hook (restore Y at the park site, A1 =
+          $FF0000+slot*8) + $0048DE sweep-tail chain relink; probe7 PNGs
+          (verify/frame_000000/1/10) show the companion on-screen, opaque,
+          whole, pose-cycling on consecutive frames.
           (6) Companion lifecycle across level transitions (was (4) before
           the 2026-12-19 reorder, (5) before the F-011 insert) — the
           guest's arena churn (field-entry

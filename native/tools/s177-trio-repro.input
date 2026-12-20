@@ -1,0 +1,134 @@
+# s177 trio probe — F-011 residual (crouch/move/jump scatter), F-012
+# (P1 input changes the companion's frames), F-013 (idle transparency/
+# blink). Phases 1-3 verbatim s174-f011-repro.input (proven: the action
+# lands ~f7375-7525). Phases 4-6 are new:
+#   4: P1 crouch-learn (the renderer classifies crouch as STAND — no vy,
+#      no dx — so crouch tiles enter the STAND ring), P2 crouch (no-op).
+#   5: P1 acts (walk+jump) while the companion walks — F-012 contamination.
+#   6: both idle — SAT dumps x2, 30f apart — pool/word stability (F-013).
+# Run (CWD native\build\Release; settings.ini [coop] mode = 1 beside exe):
+#   set SDL_VIDEODRIVER=dummy& set SDL_RENDER_DRIVER=software& set SDL_AUDIODRIVER=dummy&
+#   set GENESIS_COOP_RE_TRACE=1& set GENESIS_COOP_ART_CHECK=1& set GENESIS_RUN_DONE=1&
+#   set GENESIS_COOP_TRACE_MAX=20000&
+#   BoogermanEngine.exe "..\..\Boogerman (U) [!].gen" --input-script "..\..\tools\s177-trio-repro.input" --capture-out captures-us\s177\png --capture-from 7300 --capture-to 8400 --capture-every 40
+# --- PHASE 1: stable prefix through PLAYER 2 (verbatim s172/s174) ---
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+PLAYER 2
+WAIT_RAM16 0xFF1B9E 0x0005
+WAIT 300
+# --- PHASE 2 (teach): P1 pose sweep, both facings (verbatim s172/s174) ---
+PLAYER 1
+HOLD RIGHT
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 30
+RELEASE RIGHT
+WAIT 30
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+PRESS B 2
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 100
+WAIT 30
+HOLD LEFT
+WAIT 40
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+RELEASE LEFT
+WAIT 30
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+PRESS B 2
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 100
+WAIT 30
+# --- PHASE 3 (repro): P1 walks LEFT while P2 walks RIGHT, then P2 jumps ---
+PLAYER 1
+HOLD LEFT
+PLAYER 2
+HOLD RIGHT
+WAIT 90
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+DUMP_RAM captures-us\s177\sat-walk.bin
+PRESS B 2
+WAIT 12
+PRESS B 2
+WAIT 12
+PRESS B 2
+WAIT 12
+PRESS B 2
+WAIT 12
+PRESS B 2
+WAIT 12
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+DUMP_RAM captures-us\s177\sat-jump.bin
+RELEASE RIGHT
+RELEASE LEFT
+WAIT 90
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+DUMP_RAM captures-us\s177\sat-settle.bin
+WAIT 30
+# --- PHASE 4 (F-011 crouch): P1 holds DOWN (crouch pose); the renderer
+# classifies it as STAND (no vy, no dx) => crouch tiles enter the STAND
+# ring. P2's own DOWN is a no-op for the companion (no crouch state). ---
+PLAYER 1
+HOLD DOWN
+WAIT 120
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+DUMP_RAM captures-us\s177\sat-crouch.bin
+PLAYER 2
+HOLD DOWN
+WAIT 90
+WRITE_RAM16 0xFF1B9E 0x0005
+PLAYER 1
+RELEASE DOWN
+PLAYER 2
+RELEASE DOWN
+WAIT 60
+# --- PHASE 5 (F-012): P1 walks LEFT + jumps while the companion walks
+# RIGHT. The rings learn forever => P1 input changes the companion's
+# frames (the bug). [COOP-PICK] w2 sets should correlate with P1 state. ---
+PLAYER 2
+HOLD RIGHT
+PLAYER 1
+HOLD LEFT
+WAIT 120
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+PRESS B 2
+WAIT 30
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+DUMP_RAM captures-us\s177\sat-indep.bin
+RELEASE LEFT
+PLAYER 2
+RELEASE RIGHT
+WAIT 60
+# --- PHASE 6 (F-013): both idle. SAT mirror dumps x2, 30f apart: clone
+# slots stable (no pool churn); clone words == P1 words except position
+# (no transparency/priority bits). PNGs over the idle window: solid
+# companion => blink is hit-driven; faded => render path. ---
+WAIT 120
+DUMP_RAM captures-us\s177\sat-idle-a.bin
+WAIT 30
+DUMP_RAM captures-us\s177\sat-idle-b.bin
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints.
