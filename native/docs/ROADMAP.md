@@ -163,9 +163,11 @@ anything else proceeds — F-011 reopen residual (missing/scattered parts on
 jump/move/crouch), F-012 companion-owned animation (independent of P1
 input; the "by design" label is WITHDRAWN), F-013 always-on P2
 transparency/blink. d4(6) lifecycle and d5 ship stay queued behind them.
-**s177: all three fixes LANDED (probe-proven; battery Win 78/82 = baseline +
-Linux 68/68 ALL PASS, OFF f13000 hash EXACT both); gate lifts on the user
-play re-test.**
+**s178 re-test: F-013 CLOSED (user-confirmed: no more transparency/blink).
+F-011/F-012 REOPENED: the companion is a same-moment live mirror of P1
+(idle sway included), no pose change on P2 actions => ring path dead in
+play-pattern. Gate holds; next = research-first (5e) before further ring
+patches.**
 
 Closed: s134 EU audio interruptions gone (user PC+Deck re-test of
 v0.1.2); s137 public-safe package PUBLISHED as v0.2.0 (user-approved;
@@ -481,8 +483,9 @@ restaged d0-d5 / e1-e4).
           **REOPENED 2026-12-20:** user re-test still sees missing/
           scattered parts on jump/move/crouch (crouch = press-down dodge
           pose); sprite slightly less fractured than s172 but NOT fixed.
-          (5b/5c/5d) **LANDED s177, user play re-test pending** (gate holds
-          until the re-test): F-011 residual = crouch misclassified as
+          (5b/5c/5d) **LANDED s177; s178 re-test: F-013 CLOSED user-
+          confirmed, F-011/F-012 REOPENED (companion = same-moment live
+          mirror of P1)**: F-011 residual = crouch misclassified as
           stand (vy=0, dx=0) letting held-crouch frames into the stand ring
           + 2-tile h=5 tear fragments => LEARN_MIN 2->3 + stand-key-only
           bbox-height continuity gate 0x07 vs last accepted height (probe3
@@ -496,6 +499,21 @@ restaged d0-d5 / e1-e4).
           $FF0000+slot*8) + $0048DE sweep-tail chain relink; probe7 PNGs
           (verify/frame_000000/1/10) show the companion on-screen, opaque,
           whole, pose-cycling on consecutive frames.
+          (5e) **RESEARCH-FIRST (s178, gate) before further ring patches:**
+          (a) play-pattern probe (P1 constant activity + discrete P2
+          actions): SUMMARY keys + src=learned/live lines + INDEP to
+          separate learn-gate rejection from pick-fallback (s178 re-test:
+          companion = same-moment live mirror of P1 => ring path dead in
+          play); (b) RE the guest object-2 sprite path (object table
+          FF0AAA / player ctx FF1A0E): does the guest build+animate SAT
+          entries for the companion object with its own pose logic? If yes,
+          drive the companion from it and retire the ring (companion-owned
+          + P2-driven by construction); (c) add paired acceptance checks to
+          the battery (P2 action => pose change; P1 action => companion
+          replay unchanged) per HARNESS §3 s178 rule. REA MCP trial scoped
+          here: host Ghidra provider loads PE/DOS MZ only (raw .gen load
+          unverified); engine-PE decompile + frida/rizin runtime sessions
+          are in scope; WSL objdump + rdb remain the approved baseline.
           (6) Companion lifecycle across level transitions (was (4) before
           the 2026-12-19 reorder, (5) before the F-011 insert) — the
           guest's arena churn (field-entry

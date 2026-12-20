@@ -5762,4 +5762,42 @@ RETRACTED/SUPERSEDED markers.
     EXACT; s172 anim section unbroken (keys=6>=5, art PASS, src5-7, no-miss)
     with freeze+gate. Battery Linux: 68/68 ALL PASS; OFF hash EXACT.
   * => Next: user play re-test of the trio; then d4(6)/d5.
+- **Session 178 (2026-12-20): user re-test of the s177 trio — F-013 CLOSED,
+  F-011/F-012 REOPENED (report + verification critique; docs only)**
+  * User re-test, verbatim: (1) "Companion model appears not transparent
+    like it was before." => F-013 CLOSED user-confirmed. (2) "Still does
+    not play any animations on P2 actions crouch, move, jump (jump just
+    moves model but without proper animation)." (3) "P1 animations still
+    apply to P2 model."
+  * Clarifying answers (asked same day): idle pose = P1's idle animation,
+    "P2 just mimics it as well as other animations"; P1 mirror = SAME
+    MOMENT; non-stand poses appear only when P1 did them => the companion
+    is a same-moment LIVE MIRROR of P1 for every pose => in play-pattern
+    the ring path is dead and the live-mirror fallback carries every key
+    (the s177-documented residual became the observed behavior).
+  * Verification critique (user: "Is there something wrong with
+    verification method? You said it is fixed but it is not."): YES. s177
+    evidence proved proxy properties only — no-blink PNGs, ring mechanics
+    under scripted input, stand-ring cleanliness during crouch — plus one
+    one-shot narrow INDEP event (companion airborne + P1 stand + tile sets
+    differ). The F-012 acceptance test (P1 input must not change the
+    companion's replay; pick on the companion's OWN motion state) was never
+    encoded as a check, and nothing paired P2-action-driven pose change
+    with P1-independence under play-pattern input. probe7's "pose cycling"
+    looked right in stills without establishing what drove the cycle. The
+    s132 markers-vs-play pattern recurred and the F-011/F-012 "fixed"
+    claims exceeded the evidence; recorded here as a method defect, not a
+    data error.
+  * Decision: research-first before further ring patches (ROADMAP Next Work
+    5e): (a) play-pattern probe to separate learn-gate rejection from
+    pick-fallback; (b) RE the guest object-2 sprite path (object table
+    FF0AAA / player ctx FF1A0E) — if the guest animates the companion
+    object itself, retire the ring; (c) paired acceptance checks into the
+    battery (HARNESS §3 s178 rule). REA MCP trial scoped into 5e (host
+    Ghidra loads PE/DOS MZ only; raw .gen load unverified; engine-PE
+    decompile + frida/rizin in scope; WSL objdump + rdb stay the baseline).
+  * HARNESS §3 gains the s178 play-pattern acceptance rule.
+  * No code/build/battery this session (report + docs only).
+  * => Next: s179 = research-first 5e (probe + RE + acceptance checks),
+    then implementation.
 

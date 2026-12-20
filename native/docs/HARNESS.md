@@ -117,6 +117,15 @@ per invariant, and exit 1 on any failure. Constants live in
 - HD redraw GL verify `mismatches=0` (Windows only; Linux headless = fallback)
 - F-001 evidence capture (WS end-of-map, echo-only while the issue is open)
 
+**Play-pattern acceptance checks for render-feel fixes (s178 rule):** a fix
+the user judges by how it LOOKS must add paired checks that reproduce the
+user's acceptance wording under PLAY-pattern input (continuous P1 activity +
+discrete P2 actions) — e.g. P2 action => companion pose changes AND P1
+action => companion replay unchanged. One-shot proxies (a single INDEP
+event), still PNGs and ring-mechanics markers do NOT qualify: s177 passed
+all of them while play showed the companion as a same-moment live mirror of
+P1 (the s132 markers-vs-play pattern again).
+
 When a session changes behavior legitimately: update ANCHORS.md (old → new +
 session ref) AND the battery constants, with the proof in the session entry.
 Never retune a check just to make a run green.

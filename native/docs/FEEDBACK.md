@@ -70,6 +70,17 @@ Keep ROMs out of report zips.
   companion's OWN motion state. Residual (documented, not fixed): a key
   never learned by freeze time falls back to the live mirror until learned.
   Battery Win 78/82 (baseline) + Linux 68/68 ALL PASS with the freeze active.
+  **REOPENED 2026-12-20 (s178 re-test):** user reports P1 animations still
+  apply to the companion; clarifying answers: companion pose changes
+  SAME-MOMENT with P1 including P1's idle sway, and non-stand poses appear
+  only when P1 does them => in play-pattern the ring path is dead and the
+  live-mirror fallback carries every key (the s177 residual became the
+  observed behavior; the freeze only caps P1's influence, it cannot create
+  companion-owned poses). Acceptance test (P1 input must not change the
+  companion's replay; pick on the companion's OWN motion state) still
+  unmet. No fix claimed until a play-pattern probe separates learn-gate
+  rejection from pick-fallback and the guest object-2 sprite question is
+  RE'd (ROADMAP Next Work 5e, research-first).
 
 ### F-013 — P2 companion always semi-transparent / blinking
 - **Reported:** 2026-12-20 (post-s174), playable build, US, PC. User:
@@ -77,7 +88,10 @@ Keep ROMs out of report zips.
   Clarified same day: constant, idle included; lower priority than F-011/
   F-012 per the user, but a fix is required before the animation trio
   closes.
-- **Status:** root cause PROVEN s177; fix landed, pending user re-test.
+- **Status:** CLOSED 2026-12-20 — user s178 re-test confirms the fix:
+  "Companion model appears not transparent like it was before." (fixed
+  s177, user-confirmed). History below.
+  Root cause PROVEN s177.
   Mechanism (OBJ-TL probe2 tap + emitted C): the guest object sweep
   func_004882 (park loop $0048CE-$0048DA, JSR $000796/$0007D6 — AFTER the
   $000782 render seam) re-parks every unused SAT entry's Y word to $0180
@@ -120,6 +134,14 @@ Keep ROMs out of report zips.
   with it. SAT dump during crouch hold shows the stand ring's clone set =
   4-tile stand family (crouch set absent). Battery Win 78/82 (baseline) +
   Linux 68/68 ALL PASS with the gate active.
+  **REOPENED 2026-12-20 (s178 re-test):** user reports NO companion
+  animation on P2 actions (crouch/move/jump; jump translates the model
+  without pose change) and P1 animations still applying to the companion;
+  clarifying answers: companion mirrors P1 same-moment for every pose,
+  idle included, and shows non-stand poses only when P1 does => the
+  companion is a live mirror of P1 in play-pattern (same observation as
+  the F-012 reopen). The s177 stand-ring-clean gate addressed only the
+  crouch-scatter component. Next: research-first (ROADMAP 5e).
 - **Status (s174 history):** fixed s174 — pending user play re-test. Root cause
   (diagnosed s174, probe-proven): the ring learn captured P1's SAT slots at
   POSE-CHANGE frames, where the guest builder had only partially written the
