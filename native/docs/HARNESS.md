@@ -355,3 +355,26 @@ local reproduction path is the `.input` recorder (`GENESIS_INPUT_RECORD`,
   only while the Win battery ran; passed alone).
 - Verify builds linked (stale exe risk); CMake lives in VS2022 BuildTools.
 - No Python/Node on the Windows host; headless Chrome/Edge is the JS runtime.
+
+## 11. Continuation card (compaction resilience, s176)
+
+Context compaction happens between turns and is invisible mid-session; the
+resume tax comes from lost OPERATIONAL detail (env sets, exact commands,
+which PNG proves what), not from missing docs — SESSIONS/ROADMAP/HARNESS
+survive fine. Keep a scratch card so a resumed session re-reads instead of
+re-derives (s175 review, user-approved):
+- **Path:** `.qwen/tmp/sNNN-continuation.md` at the repo root — gitignored
+  scratch, NEVER committed. SESSIONS.md remains the durable committed log;
+  the card never replaces it.
+- **Touch at state-changing moments:** hypothesis flips, fix landed (build +
+  repro/verify), battery launched or finished, commit, session end. Append or
+  rewrite one block; a few lines is the whole point.
+- **Contents:** current hypothesis + evidence pointers (log lines / trace
+  tags); exact commands with the FULL env set (headless runs:
+  SDL_VIDEODRIVER=dummy, SDL_RENDER_DRIVER=software, SDL_AUDIODRIVER=dummy,
+  plus trace/knob env); artifact paths (logs, capture dirs) and, for
+  pixel-judged fixes, the acceptance PNG frame indices (which index proves
+  what); open questions; next step.
+- **On resume (compaction or new session):** read the card FIRST, then
+  re-verify anything load-bearing against disk — the card is scratch and can
+  be stale or absent; its pointers are leads, not truth.

@@ -5706,4 +5706,20 @@ RETRACTED/SUPERSEDED markers.
     direction: "Feedback only for now. Don't start working on anything.").
   * => Next: s176 = the animation trio, diagnose-first order (5b) -> (5c)
     -> (5d); each closes with battery + user re-test per the gate.
+- **Session 176 (2026-12-20): HARNESS §11 continuation-card rule (docs only)**
+  * User approved codification after the compaction review (asked whether
+    compaction was noticed / costly and whether protocol should adapt):
+    new HARNESS §11 — per-session scratch continuation card at
+    `.qwen/tmp/sNNN-continuation.md`, touched at state-changing moments
+    (hypothesis flip, fix landed, battery launched/finished, commit, session
+    end) with hypothesis + evidence pointers, exact commands + FULL env set,
+    artifact paths and acceptance-PNG frame indices; read-first on resume,
+    then re-verify load-bearing facts against disk. SESSIONS.md stays the
+    durable committed log; the card is gitignored scratch.
+  * The s175 "=> Next: s176 = animation trio" pointer is SUPERSEDED: the
+    trio moves to s177 (s176 = this docs-only harness rule). The user gate
+    (animation trio before d4(6)/d5) is unchanged.
+  * No code/build/battery this session.
+  * => Next: s177 = the animation trio, diagnose-first order (5b) -> (5c)
+    -> (5d); each closes with battery + user re-test per the gate.
 
