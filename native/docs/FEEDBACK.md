@@ -47,12 +47,48 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-012 — Companion animation must be independent of P1 input ("by design" withdrawn)
+- **Reported:** 2026-12-20 (post-s174), playable build, US, PC. User:
+  "Companion still repeats animations from main character on P1 buttons
+  press. Don't call it 'by design'. I did not agree with that. I want clean
+  distinct animations both characters." Clarified same day: distinct =
+  INDEPENDENT OF P1 INPUTS (companion runs its own cycle/timing; P1 button
+  presses must never change what the companion does or shows); the same
+  Boogerman sprite is acceptable.
+- **Status:** new. Mechanism violates it by construction: the rings learn
+  ONLY from P1's renders, so P1 actions teach/change the frames the
+  companion cycles through. Needs a companion-owned pose source (freeze
+  each ring after warm-up and/or a companion-private snapshot library);
+  acceptance test: P1 input while the companion acts must not change the
+  companion's replay (trace + pixels), and the pose pick stays on the
+  companion's OWN motion state. Supersedes the F-011 "by-design" reading
+  (2), which is withdrawn.
+
+### F-013 — P2 companion always semi-transparent / blinking
+- **Reported:** 2026-12-20 (post-s174), playable build, US, PC. User:
+  "P2 is a bit transparent and slightly blinking... always, even idle."
+  Clarified same day: constant, idle included; lower priority than F-011/
+  F-012 per the user, but a fix is required before the animation trio
+  closes.
+- **Status:** new. Diagnose-first hypotheses: SAT word bits on the cloned
+  entries (priority/paint/flip vs P1's own), chain/park flicker (entries
+  parked mid-upload, or overflow pool slots 36-75 re-chosen per insert
+  colliding with guest use between the poke and the VDP upload), or
+  layering from the clone's position/size words. Probe: SAT mirror dump
+  while idle, word-for-word vs P1's entries + capture PNG.
+
 ### F-011 — Companion animation breaks into pieces on P2 actions; P1 controls still affect the companion
 - **Reported:** 2026-12-19 (post-s172), playable build, US, PC. User:
   "Companion animation is broken: every P2 action breaks its character model
   into pieces like jigsaw puzzle. Also P1 controls still affect companion
   animation along with main character one."
-- **Status:** fixed s174 — **pending user play re-test**. Root cause
+- **Status:** REOPENED 2026-12-20 — user re-test of the s174 build still
+  sees missing/scattered companion parts on jump/move/crouch (user
+  clarification: "dock" = the crouch dodge pose, press-down bend-knees);
+  sprite slightly less fractured than the s172 build but NOT fixed. The
+  s174 stability gate removed part of the tearing; residual cause open =
+  ROADMAP Next Work (5b). Prior s174 status kept as history below.
+- **Status (s174 history):** fixed s174 — pending user play re-test. Root cause
   (diagnosed s174, probe-proven): the ring learn captured P1's SAT slots at
   POSE-CHANGE frames, where the guest builder had only partially written the
   new pose (old tiles not yet parked + new tiles half written); the mixed
@@ -73,7 +109,8 @@ Keep ROMs out of report zips.
   animation" = reading (a), BY DESIGN: the rings learn ONLY from P1's
   renders (the guest keeps no companion anim state), so P1 actions teach
   frames the companion cycles through; the companion's own pose pick follows
-  ITS motion state (walk/jump/stand/air), not P1's input.
+  ITS motion state (walk/jump/stand/air), not P1's input. **USER REJECTS
+  the by-design label 2026-12-20 — see F-012; the label is withdrawn.**
 - **Fix directions (hypotheses, NOT yet diagnosed — verify before fixing):**
   1. Shatter-on-every-P2-action => suspect the ring/clone write path: torn
      reads at the render seam (P1's SAT entries captured mid-update, mixing

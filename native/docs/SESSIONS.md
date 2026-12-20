@@ -5685,4 +5685,25 @@ RETRACTED/SUPERSEDED markers.
   * => Next: d4(6) transition lifecycle (arena-churn wipe), then d5 (ship).
     Still open: hybrid drift bisect (Next Work 8), raster-phase hardening
     (Next Work 9), F-001 after M7, F-010/F-011 user re-tests.
+- **Session 175 (2026-12-20): user re-test feedback recorded + Next Work
+  user-gated animation trio (docs only)**
+  * User play-test of the s174 build: (1) missing/scattered companion parts
+    persist on jump/move/crouch (user clarification: "dock" = the crouch
+    dodge pose, press-down bend-knees), slightly less fractured than s172
+    => F-011 REOPENED; (2) the companion still repeats P1's animation on P1
+    presses and the user REJECTS the "by design" label ("I did not agree
+    with that") => F-012 filed: companion animation must be independent of
+    P1 input, same Boogerman sprite acceptable; the F-011 by-design reading
+    is withdrawn; (3) P2 always semi-transparent/blinking even idle =>
+    F-013 filed (lower priority per user, fix required before the trio
+    closes).
+  * ROADMAP: USER GATE banner at the top of Next Work (animation trio
+    before d4(6)/d5); d4(5) marked REOPENED with new items (5b) residual
+    tear, (5c) companion-owned animation, (5d) transparency/blink.
+    FEEDBACK: F-011 status REOPENED (s174 status kept as history), F-012/
+    F-013 filed above it.
+  * No code/build/battery this session (feedback + planning only, per user
+    direction: "Feedback only for now. Don't start working on anything.").
+  * => Next: s176 = the animation trio, diagnose-first order (5b) -> (5c)
+    -> (5d); each closes with battery + user re-test per the gate.
 

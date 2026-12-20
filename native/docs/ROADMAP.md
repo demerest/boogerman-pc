@@ -158,6 +158,12 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
+**USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before
+anything else proceeds — F-011 reopen residual (missing/scattered parts on
+jump/move/crouch), F-012 companion-owned animation (independent of P1
+input; the "by design" label is WITHDRAWN), F-013 always-on P2
+transparency/blink. d4(6) lifecycle and d5 ship stay queued behind them.
+
 Closed: s134 EU audio interruptions gone (user PC+Deck re-test of
 v0.1.2); s137 public-safe package PUBLISHED as v0.2.0 (user-approved;
 private v0.1.2 stays current for the ROM-derived hybrid profiles);
@@ -469,6 +475,23 @@ restaged d0-d5 / e1-e4).
           drift) + Linux 68/68 ALL PASS; probe whole poses == no-ring
           control; user play re-test pending (FEEDBACK F-011). P1-bleed
           symptom = by-design ring learning, documented.
+          **REOPENED 2026-12-20:** user re-test still sees missing/
+          scattered parts on jump/move/crouch (crouch = press-down dodge
+          pose); sprite slightly less fractured than s172 but NOT fixed.
+          (5b) FIX F-011 residual: diagnose the remaining tear (stability
+          gate compares the w2 MULTISET only — a geometry tear with an
+          identical multiset slips through; crouch/stand ring contents;
+          overflow pool slots 36-75 re-chosen per insert can collide with
+          guest use between poke and VDP upload) — probe first.
+          (5c) F-012 companion-OWNED animation: companion cycle must be
+          independent of P1 input (user gate; "by design" withdrawn):
+          freeze rings per key after warm-up and/or a companion-private
+          snapshot library; acceptance = P1 buttons never change the
+          companion's frames (trace + pixels).
+          (5d) F-013 P2 always-on transparency/blink: diagnose SAT word
+          bits (priority/paint/flip vs P1) and chain/park flicker
+          (entries parked mid-upload; pool slots reclaimed by the guest),
+          then fix.
           (6) Companion lifecycle across level transitions (was (4) before
           the 2026-12-19 reorder, (5) before the F-011 insert) — the
           guest's arena churn (field-entry
