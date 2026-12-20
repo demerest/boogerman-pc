@@ -81,6 +81,14 @@ Keep ROMs out of report zips.
   unmet. No fix claimed until a play-pattern probe separates learn-gate
   rejection from pick-fallback and the guest object-2 sprite question is
   RE'd (ROADMAP Next Work 5e, research-first).
+  **Root cause found s179:** the 240-freeze budget counts REJECTED learn
+  attempts (the increment precedes the stability/geo gates), so chaotic
+  human-like input (face flips, direction changes) starves the walk/rise/fall
+  keys, which freeze EMPTY early and cannot re-learn => permanent
+  live-mirror fallback. probe4 (chaotic input from spawn) reproduces every
+  s178 observation; probe1/probe3 clean-hold controls show healthy rings
+  (keys=6, src=learned on P2 actions). Fix = acceptance-based freeze +
+  chaos-tolerant learn (s180).
 
 ### F-013 — P2 companion always semi-transparent / blinking
 - **Reported:** 2026-12-20 (post-s174), playable build, US, PC. User:
@@ -142,6 +150,12 @@ Keep ROMs out of report zips.
   companion is a live mirror of P1 in play-pattern (same observation as
   the F-012 reopen). The s177 stand-ring-clean gate addressed only the
   crouch-scatter component. Next: research-first (ROADMAP 5e).
+  **s179 root cause (shared with F-012):** the freeze budget counts rejected
+  attempts => chaotic-input rings freeze empty => live-mirror for every key
+  P1 didn't exercise early. Additionally NO crouch ring key exists (rings
+  are 4 states x 2 faces), so P2 crouch can never animate as-is — s180
+  decides crouch pose sourcing (P1-crouch-sourced ring vs documented
+  limitation).
 - **Status (s174 history):** fixed s174 — pending user play re-test. Root cause
   (diagnosed s174, probe-proven): the ring learn captured P1's SAT slots at
   POSE-CHANGE frames, where the guest builder had only partially written the

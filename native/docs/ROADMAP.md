@@ -165,9 +165,12 @@ input; the "by design" label is WITHDRAWN), F-013 always-on P2
 transparency/blink. d4(6) lifecycle and d5 ship stay queued behind them.
 **s178 re-test: F-013 CLOSED (user-confirmed: no more transparency/blink).
 F-011/F-012 REOPENED: the companion is a same-moment live mirror of P1
-(idle sway included), no pose change on P2 actions => ring path dead in
-play-pattern. Gate holds; next = research-first (5e) before further ring
-patches.**
+(idle sway included), no pose change on P2 actions. s179 research DONE:
+root cause reproduced = the 240-freeze budget counts REJECTED learn
+attempts, so chaotic human-like input freezes walk/rise/fall rings EMPTY
+=> permanent live-mirror fallback; guest keeps no pose bytes on object 2
+(ring path stays the pose source). Gate holds; s180 = ring fix +
+chaotic-input acceptance checks, then user re-test.**
 
 Closed: s134 EU audio interruptions gone (user PC+Deck re-test of
 v0.1.2); s137 public-safe package PUBLISHED as v0.2.0 (user-approved;
@@ -499,7 +502,10 @@ restaged d0-d5 / e1-e4).
           $FF0000+slot*8) + $0048DE sweep-tail chain relink; probe7 PNGs
           (verify/frame_000000/1/10) show the companion on-screen, opaque,
           whole, pose-cycling on consecutive frames.
-          (5e) **RESEARCH-FIRST (s178, gate) before further ring patches:**
+          (5e) **RESEARCH-FIRST (s178, gate) — DONE s179: root cause
+          reproduced (probe4 chaotic input; freeze counts REJECTED attempts);
+          5e-b answered by RAM ctx diff (no guest pose bytes on object 2);
+          REA trial NOT taken (decisive evidence was runtime, not static RE):**
           (a) play-pattern probe (P1 constant activity + discrete P2
           actions): SUMMARY keys + src=learned/live lines + INDEP to
           separate learn-gate rejection from pick-fallback (s178 re-test:

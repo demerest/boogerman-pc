@@ -1,0 +1,111 @@
+# s179 play-pattern probe (research-first 5e-a): s174 preamble verbatim
+# (companion enabled + teach sweep), then P1 CONSTANT activity (walk+jump
+# both facings = play-like learn pressure), then discrete P2 actions with
+# whole-RAM dumps at each state point so the companion ctx ($FF1B6E region)
+# can be diffed offline: does the GUEST keep pose/anim bytes on object 2?
+# [COOP-ANIM] st=/src=/SUMMARY lines in the log separate picker-follows-P2
+# from ring-starvation. Traps: no lockstep env; must END with EXIT 0;
+# PLAYER 2 phase required for a companion.
+# --- PHASE 1: stable prefix through PLAYER 2 (verbatim s174/s177) ---
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+PLAYER 2
+WAIT_RAM16 0xFF1B9E 0x0005
+WAIT 300
+# --- PHASE 2 (s179b): survival-only idle window (the s174 teach sweep is
+# REMOVED on purpose: play never teaches the rings, so the freeze-attempts
+# theory needs chaotic input from spawn, not pre-filled rings) ---
+PLAYER 1
+WAIT 120
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+# --- PHASE 3 (s179): CHAOTIC P1 activity (face flips + direction changes +
+# stops = the human-play input pattern the clean-hold probes never produced;
+# tests the s179 freeze-attempts theory: low stable-pass rate => walk/rise/
+# fall keys freeze EMPTY => live-mirror forever), then discrete P2 actions ---
+PLAYER 1
+HOLD RIGHT
+WAIT 20
+RELEASE RIGHT
+WAIT 4
+HOLD LEFT
+WAIT 15
+RELEASE LEFT
+WAIT 4
+HOLD RIGHT
+WAIT 12
+RELEASE RIGHT
+WAIT 4
+HOLD LEFT
+WAIT 25
+RELEASE LEFT
+WAIT 4
+PRESS B 2
+WAIT 40
+HOLD RIGHT
+WAIT 18
+RELEASE RIGHT
+WAIT 6
+HOLD LEFT
+WAIT 18
+RELEASE LEFT
+WAIT 6
+PRESS B 2
+WAIT 40
+HOLD RIGHT
+WAIT 25
+RELEASE RIGHT
+WAIT 6
+HOLD LEFT
+WAIT 20
+RELEASE LEFT
+WAIT 6
+PRESS B 2
+WAIT 60
+# --- P2 discrete actions; whole-RAM dump at each state point ---
+PLAYER 2
+WAIT 60
+DUMP_RAM captures-us\s179\ram-p2-idle.bin
+HOLD RIGHT
+WAIT 60
+DUMP_RAM captures-us\s179\ram-p2-walk.bin
+RELEASE RIGHT
+WAIT 30
+PRESS B 2
+WAIT 20
+DUMP_RAM captures-us\s179\ram-p2-air.bin
+WAIT 60
+HOLD DOWN
+WAIT 60
+DUMP_RAM captures-us\s179\ram-p2-crouch.bin
+RELEASE DOWN
+WAIT 60
+DUMP_RAM captures-us\s179\ram-p2-idle2.bin
+# --- PHASE 4 (s179b): P1 death => arena churn wipes the companion (the
+# s172/d4(5) hazard the battery pokes around). Does the ring path survive
+# churn+respawn, or does the companion fall back to live-mirror for the rest
+# of the session (the s178 user-play observation)? SUMMARY keys after churn
+# + src= lines on fresh P2 actions answer it.
+PLAYER 1
+WRITE_RAM8 0xFF023E 0x00
+WAIT 500
+PLAYER 2
+WAIT 60
+DUMP_RAM captures-us\s179\ram-postchurn-idle.bin
+HOLD RIGHT
+WAIT 60
+DUMP_RAM captures-us\s179\ram-postchurn-walk.bin
+RELEASE RIGHT
+WAIT 30
+PRESS B 2
+WAIT 90
+WAIT 300
+EXIT 0

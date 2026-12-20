@@ -5800,4 +5800,46 @@ RETRACTED/SUPERSEDED markers.
   * No code/build/battery this session (report + docs only).
   * => Next: s179 = research-first 5e (probe + RE + acceptance checks),
     then implementation.
+- **Session 179 (2026-12-21): s179 research-first 5e — ROOT CAUSE of the
+  s178 re-test reproduced (ring starvation); guest keeps no pose bytes on
+  object 2 (probes probe1/3/4 + ctx diff; no code)**
+  * probe1 (tools/s179-playpattern.input, clean-hold P1 + P2 actions +
+    RAM dumps): ring path HEALTHY — picker follows P2 (st=walk/rise/fall
+    on P2 actions, src=learned, INDEP f=7997, SUMMARY keys=6). So the
+    s178 mirror state is NOT inherent to the ring architecture.
+  * probe3 (same + P1 death => arena churn): churn EXONERATED — post-churn
+    rings still learn (f8847 rise/fall src=learned, keys=6 indep=52);
+    coop_anim_clear resets every ring/gate/freeze static.
+  * probe4 (CHAOTIC P1 from spawn, teach sweep removed = faithful play
+    pattern): REPRO. keys=1->4 (stand family only); P2 walk => st=walk
+    src=live; P2 jump => st=rise/fall src=live (= "jump just moves the
+    model"); idle => frozen stand ring = P1 idle poses (= "mimics P1's
+    idle animation"). All three s178 user observations reproduced.
+  * ROOT CAUSE: coop_anim_learn increments s_ring_seen BEFORE the
+    stability/geo gates, so the 240-attempt freeze budget counts REJECTED
+    attempts; chaotic human-like input (face flips, direction changes)
+    has a low stability-pass rate => walk/rise/fall keys freeze EMPTY
+    early and freeze blocks re-learning => permanent live-mirror fallback.
+    Clean-hold probes keep the pass rate high, which is why s177's probes
+    and battery never saw it (the s132/s178 verification gap again).
+  * 5e-b (guest object-2 pose path): ctx diff of $FF1B60-$FF1BC0 across
+    P2 idle/walk/air/crouch dumps (s179-ctxdiff.py) shows position +
+    persistent flags ONLY — no crouch-specific or walk-cycle pose bytes
+    => the guest does NOT animate object 2; the ring path (fixed) stays
+    the pose source; no architecture swap. Crouch has no ring key at all
+    (4 states x 2 faces), so P2 crouch can never animate as-is.
+  * REA trial: NOT taken — the decisive 5e-b evidence was a runtime RAM
+    diff, not static RE; host Ghidra loads PE/MZ only (raw .gen unverified)
+    and WSL objdump + rdb remain the approved baseline. Revisit REA only
+    if engine-side tracing becomes necessary.
+  * Fix direction for s180 (ring patch, gated): freeze budget counts
+    ACCEPTED snapshots (and never freeze a ring with n<2); chaos-tolerant
+    learn (stability gate vs last-accepted instead of last frame, or a
+    2-frame tolerance); crouch key decision (P1-crouch-sourced ring vs
+    documented limitation); chaotic-input acceptance checks into the
+    battery per HARNESS §3 s178 rule (keys>=5 + src=learned on P2 actions
+    after a chaotic phase).
+  * No code/battery this session (research + docs + probe scripts).
+  * => Next: s180 = the ring fix per the s179 direction + acceptance
+    checks, then user re-test.
 
