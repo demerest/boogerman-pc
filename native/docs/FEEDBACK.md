@@ -116,6 +116,17 @@ Keep ROMs out of report zips.
   torn/contaminated snapshots — hurt/knockback frames and mid-episode
   builder updates pass the s180 gates (episode-skip only drops the first 3
   attempts per key change; see the ANCHORS s180 residuals).
+  **s182: hypothesis RESOLVED — torn sets are P1's tiles PLUS scene/enemy
+  intruder tiles the guest parked in P1's SAT slots 21-28 that frame (the
+  headless PNG shatter shows plank tiles inside the set; the ring replays
+  each tear every 8 frames = the persistent jigsaw). Hurt/knockback variant
+  DISPROVEN (P1 health word constant over the whole session, 0 drops).
+  Stale-facing confirmed as a second defect (left-family poses stored under
+  right-facing keys). Fix landed: structural coherence gate at learn
+  (family uniformity + per-state bbox envelope, caps measured) + facing key
+  from the set's own tile family + pick-time [COOP-TEAR] catcher (battery
+  asserts zero, both platforms). Headless pixel proof: companion whole and
+  coherent across stand/walk/crouch. User re-test pending.**
 
 ### F-013 — P2 companion always semi-transparent / blinking
 - **Reported:** 2026-12-20 (post-s174), playable build, US, PC. User:
@@ -198,6 +209,12 @@ Keep ROMs out of report zips.
   fixed. The s180 "fix landed" claim is RETRACTED at play level; see F-012
   for the shared status, the preserved replay evidence, and the unverified
   torn-snapshot hypothesis. Docs-only session s181.
+  **s182: companion-owned animation restored at the data level — facing key
+  now comes from the snapshot set's own tile family (the stale s_p1_face
+  stored left-facing poses under right-facing keys, x1706 measured), and
+  torn captures are rejected by the coherence gate, so rings hold whole
+  poses only; pick follows the companion's OWN motion state as before.
+  User re-test pending.**
 - **Status (s174 history):** fixed s174 — pending user play re-test. Root cause
   (diagnosed s174, probe-proven): the ring learn captured P1's SAT slots at
   POSE-CHANGE frames, where the guest builder had only partially written the

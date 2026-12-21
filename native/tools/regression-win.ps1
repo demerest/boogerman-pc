@@ -595,6 +595,10 @@ Check 'engine-coop-chaos-spawned' ([bool](Select-String -Path "$cap\s180chaos.lo
 Check 'engine-coop-chaos-walk' ([bool](Select-String -Path "$cap\s180chaos.log" -Pattern '\[COOP-ANIM\] f=\d+ st=walk face=-1 src=learned'))
 Check 'engine-coop-chaos-crouch' ([bool](Select-String -Path "$cap\s180chaos.log" -Pattern '\[COOP-ANIM\] f=\d+ st=crouch face=-1 src=learned'))
 Check 'engine-coop-chaos-indep' ([bool](Select-String -Path "$cap\s180chaos.log" -Pattern '\[COOP-ANIM\] INDEP '))
+# s182: the pick-time shatter catcher must stay silent - a torn ring snapshot
+# replaying every 8 frames IS the user-visible F-011 symptom (play-pattern
+# acceptance, HARNESS s178 rule).
+Check 'engine-coop-chaos-no-tear' (-not [bool](Select-String -Path "$cap\s180chaos.log" -Pattern '\[COOP-TEAR\]'))
 $last = Select-String -Path "$cap\s180chaos.log" -Pattern '\[COOP-ANIM\] SUMMARY f=\d+ keys=(\d+) indep=(\d+)' | Select-Object -Last 1
 if ($last) {
     $ky = [int]$last.Matches[0].Groups[1].Value

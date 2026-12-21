@@ -335,6 +335,10 @@ grep -q '\[COOP\] companion ctx=' "$CAP/s180lchaos.log"; check engine-coop-chaos
 grep -qE '\[COOP-ANIM\] f=[0-9]+ st=walk face=-1 src=learned' "$CAP/s180lchaos.log"; check engine-coop-chaos-walk $?
 grep -qE '\[COOP-ANIM\] f=[0-9]+ st=crouch face=-1 src=learned' "$CAP/s180lchaos.log"; check engine-coop-chaos-crouch $?
 grep -q '\[COOP-ANIM\] INDEP ' "$CAP/s180lchaos.log"; check engine-coop-chaos-indep $?
+# s182: pick-time shatter catcher must stay silent (a torn ring snapshot
+# replaying every 8 frames IS the user-visible F-011 symptom).
+if grep -q '\[COOP-TEAR\]' "$CAP/s180lchaos.log"; then nt=1; else nt=0; fi
+check engine-coop-chaos-no-tear $nt
 LAST=$(grep -oE '\[COOP-ANIM\] SUMMARY f=[0-9]+ keys=[0-9]+ indep=[0-9]+' "$CAP/s180lchaos.log" | tail -1)
 KY=$(echo "$LAST" | grep -oE 'keys=[0-9]+' | cut -d= -f2)
 echo "chaos-summary: ${LAST:-NONE} (expect keys>=5)"

@@ -5938,3 +5938,48 @@ RETRACTED/SUPERSEDED markers.
     gate fix + play-pattern acceptance checks), then user re-test. Gate
     holds: nothing else proceeds until F-011/F-012 are user-confirmed.
 
+## s182 — F-011/F-012 torn-snapshot root cause + coherence gate (fix, pixel proof)
+  * Research-first repro of the s181-preserved feedback replay: exact-session
+    headless replay matched on the saved exe (9649/9649 executions), and the
+    capture window (exec 5234-6284, every 16) reproduced the user's symptom
+    in PNGs - the companion rendered as scattered fragments (plank tiles
+    inside the set) while P1 was intact. [COOP-ART] misses 0/3920 exonerated
+    the insert path; hits/ko 0 exonerated contamination at the companion.
+  * Mechanism, measured: the learn captures P1's SAT slots 21-28 blind; on
+    some frames the guest parks scene/enemy tiles in that range, so the
+    captured set = P1's pose + intruder tiles (xspan 48-64 vs clean max 44;
+    stand yspan 44-56 vs clean 32). The ring then replays each tear every 8
+    frames = the persistent jigsaw; episode-skip (temporal) cannot see them
+    (they land mid-episode). HURT/KNOCKBACK variant DISPROVEN: P1's health
+    word (p1 ctx +0x30 = FF1A3E) is constant over the whole session (3919
+    CTX samples, 0 drops; .qwen/tmp/s182-hurt.py). Second defect measured:
+    stale facing - s_p1_face updated only on walk dx, so left-family (0D)
+    stand poses were stored under right-facing keys (x1706) = wrong-facing
+    renders (F-012 side).
+  * Fix (native/engine/boogerman_coop.c): coop_set_coherent() = family
+    uniformity + per-state bbox envelope (XCAP 44; YCAP {42,40,72,72,12} -
+    MEASURED from trace.log + chaos.log learn histograms, not guessed),
+    applied at learn (after the geo gate) and at pick time as the ungated
+    [COOP-TEAR] shatter catcher; facing key now = the set's own tile-family
+    majority (05=R / 0D=L); s_p1_face deleted. Battery: new
+    engine-coop-chaos-no-tear check in regression-win.ps1 +
+    regression-linux.sh chaos sections.
+  * Evidence: smoke on the new exe (chaos probe, RE_TRACE): TEAR=0, 29
+    rej=coh rejects, rings stay full (14750 learned picks vs 7 live),
+    family re-key proven (face=-1 key holds only 0D sets). PIXEL PROOF
+    (chaos probe captures 6500-7500 every 50, cap-smoke3/): companion whole
+    and coherent in stand/walk/crouch/lean poses - no scattered fragments.
+    Battery: Win 91 checks 87 PASS 4 FAIL = the 4 pre-existing hybrid drift
+    (us-census off/on, eu-f2024 off/on); Linux 77/77 ALL PASS (76 + no-tear);
+    OFF f13000 hash 85BE2764...3227978C EXACT both; chaos keys=8 both.
+  * Pitfalls: --capture-to does NOT end the run unless --capture-out is
+    given (capture-out stops the run after the window); RE_TRACE stderr
+    flood starves turbo (~25 fc/s) - trace-free runs for capture windows;
+    the attract loop pushes gameplay start to ~f6465 (a 2400-3400 window
+    captures title/intro); the preserved replay CANNOT be replayed on a new
+    build (BUILD fingerprint gate) - verification is input-route only.
+  * Docs: FEEDBACK F-011/F-012 s182 status; ROADMAP gate + milestones;
+    ANCHORS s182 block. Playable refreshed (make-playable.ps1).
+  * => Next: user re-test of the s182 build (play truth decides; markers
+    alone proved nothing three times). Gate holds until user-confirmed.
+

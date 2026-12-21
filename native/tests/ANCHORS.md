@@ -406,6 +406,24 @@ of the s160 "XOR, pulse on press AND release" note — see RAM_MAP). P1's `FF050
 is NOT a clean idle indicator on this route: the attract demo drives P1 from
 ~f1820, so the proof taps P2's block only.
 
+s182 F-011/F-012 torn-snapshot fix — coherence-gate constants + acceptance:
+- Caps are MEASURED, not guessed (trace.log + chaos.log [COOP-LEARN]
+  histograms): torn sets xspan 48-64 / stand yspan 44-56 vs clean max
+  x40 stand / x44 walk / y64 rise / y5 crouch. Gate: XCAP 44 all states,
+  YCAP {stand 42, walk 40, rise 72, fall 72, crouch 12} + tile-family
+  uniformity (05=R / 0D=L, equal to the key's facing). Never retune silently.
+- `engine-coop-chaos-no-tear` (both batteries): zero `[COOP-TEAR]` lines -
+  the pick-time catcher; a tear reaching a pick IS the user-visible symptom.
+- Facing key = the snapshot set's own tile-family majority; s_p1_face is
+  deleted (stale-face source: fam=0D stored under face=+1, x1706 measured).
+- s182 battery: Win 91 checks 87 PASS + 4 pre-existing hybrid drift; Linux
+  77/77 ALL PASS; chaos keys=8; OFF f13000 hash 85BE2764...3227978C EXACT
+  both. Pixel proof: chaos-probe captures f6500-7500 (cap-smoke3/) show the
+  companion whole/coherent; TEAR=0; rings stay full (14750 learned vs 7
+  live picks in the RE_TRACE smoke).
+- Capture-window facts: gameplay starts ~f6465 (attract loop); --capture-to
+  ends the run only with --capture-out; RE_TRACE I/O starves turbo.
+
 Launcher (Win only): menu idx7 CO-OP toggles OFF/COMPANION (A/START/LEFT/RIGHT);
 QUIT is idx8. COMPANION persists `[coop] mode = 1` + `[input.p2] device = 3`;
 OFF persists `mode = 0` + `device = 0`. CONTROLS row0 PLAYER (LEFT/RIGHT)

@@ -216,7 +216,6 @@ static uint8_t s_h_set[COOP_ANIM_KEYS];
 /* companion motion state (frame hook owner; render hook reads) */
 static int s_cmp_air, s_cmp_rise, s_cmp_face = 1, s_cmp_walk, s_cmp_crouch;
 static int s_air_t = 99;   /* hooks since jump; apex guard for air-clear */
-static int s_p1_face = 1;          /* render hook owner */
 
 static void coop_anim_clear(void) {
     for (int k = 0; k < COOP_ANIM_KEYS; k++) {
@@ -226,6 +225,36 @@ static void coop_anim_clear(void) {
     }
     s_epi_key = -1;
     s_anim_indep = 0;
+}
+
+/* s182 F-011: structural coherence gate. Measured (s182 trace.log + chaos
+ * probe [COOP-LEARN] histograms): torn captures are P1's tiles PLUS scene/
+ * enemy intruders the guest's SAT layout parked in slots 21-28 that frame
+ * (the PNG shatter shows plank tiles inside the set) — they run wide in x
+ * (48-64 vs clean max 44) or, for stand, tall in y (44-56 vs clean max 32).
+ * Clean pose envelopes per state, measured over both sessions' clean modes:
+ * stand x<=40/y<=32, walk x<=44/y<=40, rise+fall x<=32/y<=64, crouch x<=32/
+ * y<=5; caps add a small margin so pose-cycle variety survives. Family
+ * uniformity: one tile family per set (05=R / 0D=L) and equal to the key's
+ * facing — a mixed set is a torn capture, not a pose. */
+#define COOP_ANIM_XCAP 44
+static const uint8_t s_ycap[COOP_ANIM_KEYS] = {42, 40, 72, 72, 12};
+
+static int coop_set_coherent(int state, int face, const int16_t *ex,
+                             const int16_t *ey, const uint16_t *ew2, int n)
+{
+    if (n < 1 || state >= COOP_ANIM_KEYS) return 0;
+    uint8_t fam = (uint8_t)(ew2[0] >> 8);
+    if (fam != ((face > 0) ? 0x05 : 0x0D)) return 0;
+    int16_t xmin = ex[0], xmax = ex[0], ymin = ey[0], ymax = ey[0];
+    for (int i = 1; i < n; i++) {
+        if (ex[i] < xmin) xmin = ex[i];
+        if (ex[i] > xmax) xmax = ex[i];
+        if (ey[i] < ymin) ymin = ey[i];
+        if (ey[i] > ymax) ymax = ey[i];
+        if ((uint8_t)(ew2[i] >> 8) != fam) return 0;
+    }
+    return (xmax - xmin <= COOP_ANIM_XCAP && ymax - ymin <= s_ycap[state]);
 }
 
 /* Store one learned snapshot for (state, face); dedupe against the newest
@@ -279,6 +308,16 @@ static void coop_anim_learn(int state, int face, int16_t p1wx, int16_t p1wy,
     if (gated) {
         s_last_h[key] = (int16_t)(ymax - ymin);
         s_h_set[key] = 1;
+    }
+    /* s182 F-011: structural coherence gate (see coop_set_coherent) — after
+     * the episode-skip so the s180 cycle-learning behavior is preserved, and
+     * it rejects what the temporal gates cannot: mid-episode torn captures. */
+    if (!coop_set_coherent(state, face, ex, ey, ew2, n)) {
+        static int s_lj_n;
+        if (re_trace_on() && s_lj_n++ < trace_cap())
+            fprintf(stderr, "[COOP-LEARN] f=%llu st=%d face=%d n=%d rej=coh\n",
+                    (unsigned long long)g_frame_count, state, face, n);
+        return;
     }
     coop_anim_snap *ring = s_ring[key];
     uint8_t rn = s_ring_n[key];
@@ -850,8 +889,7 @@ void boogerman_coop_render(void) {
     s_prev_p1wx = p1wx;
     int p1state;
     if (pvy != 0)            p1state = (pvy < 0) ? COOP_ANIM_RISE : COOP_ANIM_FALL;
-    else if (pdx != 0)       { p1state = COOP_ANIM_WALK;
-                               if (pdx > 0) s_p1_face = 1; else s_p1_face = -1; }
+    else if (pdx != 0)       { p1state = COOP_ANIM_WALK; }
     /* s180 F-011: crouch tag = P1's DOWN pad bit ($FF0502, s160 RE) held
      * while grounded+still — the renderer's vy/dx classification cannot see
      * it (crouch = vy 0, dx 0 = "stand"), and idle sway (h 0x21) vs crouch
@@ -861,7 +899,20 @@ void boogerman_coop_render(void) {
     else if (glue_peek16(0x00FF0502) & 0x02)
                              p1state = COOP_ANIM_CROUCH;
     else                     p1state = COOP_ANIM_STAND;
-    coop_anim_learn(p1state, s_p1_face, p1wx, p1wy,
+    /* s182 F-012: facing from the SET's own tile family (05=R / 0D=L, s172
+     * RE). s_p1_face only updated on walk dx, so stand/crouch/air frames kept
+     * the last walk face and stored left-facing poses under right-facing keys
+     * (measured s182: trace.log stand rn=1 fam=0D under face=+1, cnt=1706) =>
+     * wrong-facing companion renders (F-012). Ties (mixed sets) go +1; the
+     * coherence gate rejects mixed sets at learn anyway. */
+    int n05 = 0, n0d = 0;
+    for (int i = 0; i < ln; i++) {
+        uint8_t hi = (uint8_t)(lw2[i] >> 8);
+        if (hi == 0x05) n05++;
+        else if (hi == 0x0D) n0d++;
+    }
+    int cface = (n05 >= n0d) ? 1 : -1;
+    coop_anim_learn(p1state, cface, p1wx, p1wy,
                     (int16_t)glue_peek16(0x00FF0698), lx, ly, lw1, lw2, ln);
 
     /* Companion pose pick: its own motion state (frame-hook tracking) ->
@@ -885,6 +936,15 @@ void boogerman_coop_render(void) {
         uint8_t rn = s_ring_n[ckey];
         snap = &s_ring[ckey][(int)((g_frame_count >> 3) % rn)];
     }
+    /* s182 F-011: pick-time shatter catcher — a torn ring snapshot replays
+     * its jigsaw every 8 frames (the persistent user-visible symptom); the
+     * learn gate must prevent one, this proves it (battery asserts zero
+     * [COOP-TEAR] lines; play-pattern acceptance, HARNESS s178 rule). */
+    if (snap && !coop_set_coherent(cstate, s_cmp_face, snap->x, snap->y,
+                                   snap->w2, (int)snap->n))
+        fprintf(stderr, "[COOP-TEAR] f=%llu key=%d st=%d n=%u\n",
+                (unsigned long long)g_frame_count, ckey, cstate,
+                (unsigned)snap->n);
     if (snap) {
         int16_t camx = (int16_t)glue_peek16(0x00FF0698);
         for (int i = 0; i < snap->n && n < (int)COOP_CLONE_MAX; i++) {

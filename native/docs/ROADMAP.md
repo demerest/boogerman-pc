@@ -157,8 +157,13 @@ constants in ../tests/ANCHORS.md.
   Linux 76/76 ALL PASS, OFF hash EXACT both, probe src=learned on all P2
   actions + INDEP + keys=8; user re-test 2026-12-21 FAILED (still
   reproduced; s180 claim retracted at play level, s181 docs-only; replay
-  evidence preserved; research-first repro next). Next after the gate:
-  d4(6) transition lifecycle, then d5 (ship).
+  evidence preserved; research-first repro next). **s182: torn-snapshot
+  root cause measured (intruder tiles parked in P1's SAT slots 21-28,
+  ring-persisted; hurt variant disproven; stale-facing measured) + coherence
+  gate + family-majority facing + [COOP-TEAR] catcher; headless pixel proof
+  companion whole/coherent, TEAR=0; Win 87/91 (4 pre-existing drift) +
+  Linux 77/77 ALL PASS, OFF hash EXACT both; user re-test pending).**
+  Next after the gate: d4(6) transition lifecycle, then d5 (ship).
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
   (Next Work item 8), not caused by level select.
@@ -192,6 +197,20 @@ s132/s178); s181 docs-only; the re-test's feedback replay is preserved in
 playable/boogerman-engine-win64/logs/ (not committed). NEXT = research-
 first headless repro from that replay -> torn-snapshot source -> fix +
 play-pattern acceptance; gate holds until user-confirmed.**
+**s182 research DONE + FIX LANDED: exact-session headless repro (9649/9649
+executions matched) reproduced the shatter in PNGs; torn sets = P1's tiles
++ scene/enemy intruder tiles the guest parked in SAT slots 21-28 that frame
+(plank fragments visible in the set), ring-replayed every 8 frames = the
+persistent jigsaw; hurt/knockback variant DISPROVEN (health word constant,
+0 drops over the session); stale-facing measured (fam=0D stored under
+face=+1, x1706). Fix: coop_set_coherent (family uniformity + per-state bbox
+envelope; caps MEASURED from two sessions' learn histograms, XCAP 44 /
+YCAP {42,40,72,72,12}) at learn + pick-time [COOP-TEAR] catcher (battery
+asserts zero, both platforms); facing key = the set's own tile-family
+majority (s_p1_face deleted). Pixel proof: chaos-probe captures 6500-7500
+show the companion whole/coherent in stand/walk/crouch; TEAR=0; rings stay
+full (14750 learned picks vs 7 live). NEXT = user re-test; gate holds until
+user-confirmed.**
 
 Closed: s134 EU audio interruptions gone (user PC+Deck re-test of
 v0.1.2); s137 public-safe package PUBLISHED as v0.2.0 (user-approved;
