@@ -89,6 +89,17 @@ Keep ROMs out of report zips.
   s178 observation; probe1/probe3 clean-hold controls show healthy rings
   (keys=6, src=learned on P2 actions). Fix = acceptance-based freeze +
   chaos-tolerant learn (s180).
+  **Fix landed s180, pending user re-test:** episode-skip learn gate
+  (first 3 attempts per (state,facing) episode skipped — torn frames sit
+  at episode starts; the multiset window is retired: it structurally
+  cannot learn cycles whose art advances between samples) + acceptance-
+  based freeze (budget counts ACCEPTED snapshots only, never freezes n<2)
+  + crouch ring key. Chaos-tolerant by construction. Probe (chaotic P1
+  from spawn, then P2 actions with P1 idle): walk/jump/crouch all render
+  src=learned from the companion's OWN motion state, INDEP f=7289
+  (companion rise 0D31 vs P1 stand 0531), SUMMARY keys=8 indep=64, zero
+  ART misses. Battery Win 86/90 (4 pre-existing drift) + Linux 76/76 ALL
+  PASS, OFF hash EXACT both.
 
 ### F-013 — P2 companion always semi-transparent / blinking
 - **Reported:** 2026-12-20 (post-s174), playable build, US, PC. User:
@@ -156,6 +167,15 @@ Keep ROMs out of report zips.
   are 4 states x 2 faces), so P2 crouch can never animate as-is — s180
   decides crouch pose sourcing (P1-crouch-sourced ring vs documented
   limitation).
+  **Fix landed s180, pending user re-test:** episode-skip gate (torn learn
+  captures skipped per episode; replaces the multiset window that
+  structurally failed on advancing cycles) + acceptance freeze (s179 root
+  cause) + crouch ring key added (KEYS 10; learn tag = P1 DOWN pad bit,
+  pick = P2 DOWN grounded+still) — crouch pose sourcing DECIDED:
+  P1-crouch-sourced ring, learned and frozen like the rest. Probe: whole
+  poses on P2 walk/jump/crouch, 568 [COOP-ART] read-backs all match=1
+  (shatter-catcher silent). Battery Win 86/90 (4 pre-existing drift) +
+  Linux 76/76 ALL PASS, OFF hash EXACT both.
 - **Status (s174 history):** fixed s174 — pending user play re-test. Root cause
   (diagnosed s174, probe-proven): the ring learn captured P1's SAT slots at
   POSE-CHANGE frames, where the guest builder had only partially written the

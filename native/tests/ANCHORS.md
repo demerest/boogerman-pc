@@ -335,6 +335,56 @@ pose tail clips; rings learn only from P1's renders (P1 must perform each
 falls back to the live mirror until taught); edge-fall (walk-off) air
 trigger ~8 hooks late; level-1 field range only (d-stage scope).
 
+s180 M7d d4 chaotic-input ring acceptance (`tools/s180-coop-chaos.input`,
+`[coop] mode = 1`, `GENESIS_COOP_ART_CHECK=1`, `--capture-to 7600`):
+s179 root cause, measured: the s177 freeze budget counted REJECTED learn
+attempts, and the s174 multiset-equality stability gate structurally cannot
+learn a cycle whose art advances between the render hook's ~2-frame samples
+(the chaos probe recorded 37 walk-R attempts with all-distinct w2 multisets,
+0 window matches; the s172/s174 clean-hold probes learned walk only by
+sampling-phase aliasing, which chaos breaks) => walk/rise/fall/crouch froze
+EMPTY => permanent live-mirror (the s178 play-pattern observation). Fixes:
+EPISODE-SKIP learn gate — skip the first `COOP_ANIM_EPI_SKIP=3` in-range
+attempts of each (state,face) episode (the host classification flips exactly
+where the builder's torn mid-update frames sit; builder lag ~1 guest frame,
+s174; filtered attempts do not advance the episode), learn the rest of the
+cycle whole; freeze counts ACCEPTED snapshots only and never freezes a ring
+with n<2; CROUCH state 4 (10 keys = 5 states x 2 faces) — learn tag = P1's
+DOWN pad bit ($FF0502 & 0x02) while grounded+still (idle sway h=0x21 vs
+crouch h=0x20 are 1px apart, height cannot separate them), pick = P2 DOWN
+while grounded+still (`vy < $0200 && !air` — a strict `vy0==0` test flapped
+because the ground clamp does not zero the gravity poke every hook); the
+crouch pose is **2 tiles** (measured) => per-state floor 2 (crouch only;
+stand/walk/rise/fall keep 3), geo-gated + episode-skipped so tears stay out.
+Probe: chaotic P1 from spawn (face flips + direction changes + jumps +
+crouch-dodges; every state taught in BOTH facings — the rings are
+per-(state,facing) and the guest poses are tile families 05xx/0Dxx; HP pokes
+keep both actors alive), then discrete P2 actions facing LEFT — the facing
+the chaos taught (chaos jumps that would teach rise-R were hit-contaminated
+n=7-8, correctly rejected by the s174 LEARN_MAX=6 scatter filter). Measured
+(Win): walk pick `st=walk face=-1 src=learned n=4` f7187, rise/fall learned
+picks f7289/f7319, INDEP f7289 (cmp rise 0D31 vs p1 stand 0531), crouch pick
+`st=crouch face=-1 src=learned n=2` f7445, SUMMARY keys=8 indep=64, 568 ART
+lines all match=1, zero match=0, RUN_DONE clean.
+- `engine-coop-chaos-spawned`: `[COOP] companion ctx=` present.
+- `engine-coop-chaos-walk`: `[COOP-ANIM] st=walk face=-1 src=learned` —
+  the companion's own walk renders a learned ring under a chaotic P1
+  pattern (the s178 failure mode: walk was live-mirror).
+- `engine-coop-chaos-crouch`: `[COOP-ANIM] st=crouch face=-1 src=learned` —
+  the crouch key learns (n=2 pose) and the P2 crouch picks it.
+- `engine-coop-chaos-indep`: `[COOP-ANIM] INDEP ` present (learned airborne
+  pose != P1's current stand — F-012 independence marker).
+- `engine-coop-chaos-keys`: last SUMMARY keys >= 5 (measured 8).
+- `engine-coop-chaos-art-no-miss`: no `match=0` (shatter catcher, s174).
+- `engine-coop-chaos-nohalt` / `-done`: no `HALT st=`; `RUN_DONE frames=`.
+Residuals: untaught facings stay live-mirror (per-(state,facing) rings are
+inherent to the learn-from-P1-renders architecture — the guest keeps no
+companion pose state, s172/s179 ctx diff); hurt/knockback frames that pass
+the n+geo filters can enter a ring (the old multiset gate accepted knockback
+repeats too); freeze latency = 240 accepted snapshots per key (before the
+freeze, P1's recent renders can still update the ring — the documented
+F-012 residual, now bounded); level-1 field range only (d-stage scope).
+
 P2 edge proof (`tools/coop-p2.input`, `[coop] mode = 1`,
 `GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E`, `--capture-to 3100`):
 P2-only presses RIGHT@400, B@2200, C@2400, DOWN@2600, UP@2800 (GPAD bits

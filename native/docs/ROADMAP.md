@@ -148,8 +148,15 @@ constants in ../tests/ANCHORS.md.
   shatter-catcher. Probe f7375/7400/7525 whole poses == no-ring control;
   battery Win 78/82 (4 pre-existing hybrid drift) + Linux 68/68 ALL PASS;
   OFF f13000 hash EXACT both. Symptom 2 (P1 bleed) documented by-design.
-  User play re-test pending. Next: d4(6) transition lifecycle, then d5
-  (ship).
+  User play re-test REOPENED s178 (companion = live mirror in
+  play-pattern; the s177 trio closed F-013 only); s179 root cause
+  (freeze counts REJECTED attempts => chaotic input starves rings empty;
+  guest keeps no pose bytes on object 2); d4(5e) ring fix DONE s180
+  (episode-skip gate + acceptance freeze + crouch key, KEYS 10;
+  chaotic-input checks +8/platform): Win 86/90 (4 pre-existing drift) +
+  Linux 76/76 ALL PASS, OFF hash EXACT both, probe src=learned on all P2
+  actions + INDEP + keys=8; user re-test pending. Next: d4(6) transition
+  lifecycle, then d5 (ship).
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
   (Next Work item 8), not caused by level select.
@@ -169,8 +176,14 @@ F-011/F-012 REOPENED: the companion is a same-moment live mirror of P1
 root cause reproduced = the 240-freeze budget counts REJECTED learn
 attempts, so chaotic human-like input freezes walk/rise/fall rings EMPTY
 => permanent live-mirror fallback; guest keeps no pose bytes on object 2
-(ring path stays the pose source). Gate holds; s180 = ring fix +
-chaotic-input acceptance checks, then user re-test.**
+(ring path stays the pose source). Gate holds; **s180 FIX LANDED:
+episode-skip learn gate (the s174 multiset window structurally cannot
+learn advancing cycles — 37 walk-R attempts, all-distinct multisets, 0
+matches) + acceptance-based freeze (never freezes n<2) + crouch ring key
+(KEYS 8->10); chaotic-input acceptance checks +8/platform; probe: P2
+walk/jump/crouch all src=learned + INDEP + keys=8; Win 86/90 (4
+pre-existing drift) + Linux 76/76 ALL PASS, OFF hash EXACT both. User
+re-test pending.**
 
 Closed: s134 EU audio interruptions gone (user PC+Deck re-test of
 v0.1.2); s137 public-safe package PUBLISHED as v0.2.0 (user-approved;
@@ -520,6 +533,22 @@ restaged d0-d5 / e1-e4).
           here: host Ghidra provider loads PE/DOS MZ only (raw .gen load
           unverified); engine-PE decompile + frida/rizin runtime sessions
           are in scope; WSL objdump + rdb remain the approved baseline.
+          (5e-fix) **RING FIX DONE s180 (gate):** episode-skip learn gate
+          (COOP_ANIM_EPI_SKIP=3 in-range attempts per (state,facing)
+          episode; the s174 multiset window retired — it structurally
+          cannot learn advancing cycles: 37 walk-R attempts, all-distinct
+          multisets, 0 matches) + acceptance-based freeze (counts ACCEPTED
+          only, never freezes n<2) + crouch ring key (KEYS 8->10; learn
+          tag = P1 DOWN pad bit FF0502&0x02, pick = P2 DOWN grounded+still
+          with vy<0x0200 && !air, crouch floor n>=2 — the pose measures 2
+          tiles); chaotic-input acceptance checks +8/platform
+          (tools/s180-coop-chaos.input: chaotic P1 teaches every state in
+          BOTH facings from spawn, then discrete P2 actions facing LEFT).
+          Win 86/90 (4 pre-existing drift) + Linux 76/76 ALL PASS, OFF
+          hash EXACT both; probe: walk f7187 / rise f7289 + INDEP (0D31 vs
+          P1 stand 0531) / fall f7319 / crouch f7445 all src=learned,
+          keys=8 indep=64, 568 ART match=1. User re-test pending
+          (F-011/F-012). Residuals in ANCHORS.md.
           (6) Companion lifecycle across level transitions (was (4) before
           the 2026-12-19 reorder, (5) before the F-011 insert) — the
           guest's arena churn (field-entry

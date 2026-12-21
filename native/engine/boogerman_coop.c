@@ -113,8 +113,9 @@ static int trace_cap(void) {
  * tracking below) and the FRAMES are learned at runtime from the guest's own
  * player renders: at the render seam the player's live SAT entries are
  * snapshotted, tagged by the player's observed state (airborne via its vy word
- * — clean $0000 grounded; walking via its worldX delta; facing = delta sign /
- * last), into per-(state,facing) LRU rings that carry the animation cycle
+ * — clean $0000 grounded; walking via its worldX delta; crouch via its DOWN
+ * pad bit — s180; facing = delta sign / last), into per-(state,facing) LRU
+ * rings that carry the animation cycle
  * (RE: every pose animates — ~5 stand variants, ~12 walk frames, rise/fall air
  * variants; facing selects the tile family: $05xx right / $0Dxx left, two tile
  * families not flip bits). The companion renders the ring frame for ITS state;
@@ -132,7 +133,14 @@ static int trace_cap(void) {
 #define COOP_ANIM_WALK  1
 #define COOP_ANIM_RISE  2
 #define COOP_ANIM_FALL  3
-#define COOP_ANIM_KEYS  8          /* state x facing */
+/* s180 F-011: crouch is its own state. The renderer classifies a held crouch
+ * as stand (vy=0, dx=0), so crouch frames used to land in the stand ring and
+ * were only kept out by the s177 height gate — P2 crouch could never animate
+ * (no key existed). Learn tags it via P1's DOWN pad bit (input-driven: idle
+ * sway h=0x21 vs crouch h=0x20 are 1px apart, height alone cannot separate
+ * them — probe3 histogram); pick via P2's DOWN bit while grounded+still. */
+#define COOP_ANIM_CROUCH 4
+#define COOP_ANIM_KEYS  10         /* state x facing */
 #define COOP_ANIM_RING  8          /* snapshots per key (LRU) */
 /* s174 F-011: the clone pool grew 4 -> 8 (preferred slots 76-79 plus guest-
  * parked slots, chosen at insert time), so a learned frame (walk cycles run
@@ -154,46 +162,69 @@ typedef struct {
 
 static coop_anim_snap s_ring[COOP_ANIM_KEYS][COOP_ANIM_RING];
 static uint8_t s_ring_n[COOP_ANIM_KEYS];
-static uint16_t s_last_w2[COOP_ANIM_KEYS][COOP_ANIM_MAXN];
-static uint8_t s_last_n[COOP_ANIM_KEYS];
 static uint32_t s_anim_tick, s_anim_indep;
-/* s177 F-012: per-key learn budget. Once a key has seen COOP_ANIM_FREEZE_SEEN
- * learn attempts its ring is FROZEN: the ring cap (8) already holds the full
- * cycle, so further P1 frames can only add noise, and while they land the
- * companion's frames still track P1 input by construction (F-012: the user
- * requires the companion's animation to be independent of P1 input). After
- * the freeze the ring is companion-owned data; the pick still follows the
- * companion's OWN motion state. The s172 battery probe teaches <= ~150
- * attempts/key, below the freeze point, so its ring content is unchanged. */
+/* s180 F-011: EPISODE-SKIP learn gate (replaces the s174 multiset-equality
+ * gate and the first s180 two-attempt window attempt). Measured (s180 chaos
+ * probe, [COOP-LEARN] reassembly): a chaotic play pattern samples the walk
+ * cycle at ~1 art frame per attempt with ALL DISTINCT w2 multisets (37
+ * attempts, 0 window matches) — the art advances between the render hook's
+ * ~2-frame samples, so any "equals a recent attempt" gate structurally cannot
+ * learn a walking cycle (s172/s174 clean-hold probes learned walk only by
+ * sampling-phase aliasing; chaos breaks the alias). The corruption the gate
+ * must reject is the builder's mid-update frame at a POSE CHANGE: the
+ * host-side (state,facing) classification flips exactly there, so the torn
+ * frames are the first attempts of a key EPISODE (a contiguous run of the
+ * same classification reaching learn). Skip the first COOP_ANIM_EPI_SKIP
+ * in-range attempts of each episode (builder lag is ~1 guest frame, s174;
+ * the hook samples ~every 2), learn the rest of the cycle whole. Filtered
+ * attempts (n out of range) do not advance the episode (they return above).
+ * Residual exposure, same as the old gate: hurt/knockback frames that pass
+ * the n+geo filters can enter a ring (the multiset gate accepted knockback
+ * repeats too — measured: walk-L's accepts were knockback frames). */
+#define COOP_ANIM_EPI_SKIP 3
+static uint8_t s_epi_seen[COOP_ANIM_KEYS];  /* in-range attempts this episode */
+static int s_epi_key = -1;                  /* key of the previous learn call */
+/* s177 F-012: per-key learn budget. Once a key has stored COOP_ANIM_FREEZE_
+ * SEEN accepted snapshots its ring is FROZEN: the ring cap (8) already holds
+ * the full cycle, so further P1 frames can only add noise, and while they
+ * land the companion's frames still track P1 input by construction (F-012:
+ * the user requires the companion's animation to be independent of P1 input).
+ * After the freeze the ring is companion-owned data; the pick still follows
+ * the companion's OWN motion state. s180: the counter counts ACCEPTED
+ * snapshots only (it used to increment before the stability/geo gates, so
+ * rejected attempts burned it and chaotic input froze rings EMPTY — the s179
+ * root cause), and a ring with fewer than 2 snapshots never freezes (it must
+ * keep learning). The s172 battery probe teaches <= ~150 attempts/key, below
+ * the freeze point, so its ring content is unchanged. */
 #define COOP_ANIM_FREEZE_SEEN 240
 static uint16_t s_ring_seen[COOP_ANIM_KEYS];
 static uint8_t s_ring_frozen[COOP_ANIM_KEYS];
-/* s177 F-011: per-key bbox-height continuity gate. The w2-multiset stability
- * gate misses a geometry tear whose tiles are individually correct, and a
- * crouch frame caught by the stand key (the renderer classifies crouch as
- * stand: vy=0, dx=0) is a much shorter bbox with its own tile set. A snapshot
- * whose height deviates from the last ACCEPTED height of the key is rejected.
- * COOP_ANIM_GEO_GATE tuned from the s177 open-field crouch probe (probe3.log
- * LEARN histogram): stand cycle h=0x18 n=4, crouch-caught-by-stand h=0x20
- * n=3 (diff 8), stand-key tear blends h=0x28 (diff 16), sway h=0x21 (diff 3).
- * 0x07 rejects crouch + tears, keeps sway. STAND key ONLY: crouch is the one
- * pose the renderer misclassifies (vy=0, dx=0 => stand); walk/rise/fall bboxes
- * vary within their cycles and must not be gated. */
+/* s177 F-011: per-key bbox-height continuity gate. A geometry tear can have
+ * individually correct tiles, and crouch frames (s177: caught by the stand
+ * key, since the renderer classifies crouch as stand vy=0/dx=0) are a much
+ * shorter bbox with their own tile set. A snapshot whose height deviates from
+ * the last ACCEPTED height of the key is rejected. COOP_ANIM_GEO_GATE tuned
+ * from the s177 open-field crouch probe (probe3.log LEARN histogram): stand
+ * cycle h=0x18 n=4, crouch h=0x20 n=3 (diff 8), tear blends h=0x28 (diff 16),
+ * sway h=0x21 (diff 3). 0x07 rejects crouch + tears, keeps sway. s180: crouch
+ * has its own key (input-tagged), and the gate covers stand AND crouch —
+ * walk/rise/fall bboxes vary within their cycles and must not be gated. */
 #define COOP_ANIM_GEO_GATE 0x07
 static int16_t s_last_h[COOP_ANIM_KEYS];
 static uint8_t s_h_set[COOP_ANIM_KEYS];
 
 /* companion motion state (frame hook owner; render hook reads) */
-static int s_cmp_air, s_cmp_rise, s_cmp_face = 1, s_cmp_walk;
+static int s_cmp_air, s_cmp_rise, s_cmp_face = 1, s_cmp_walk, s_cmp_crouch;
 static int s_air_t = 99;   /* hooks since jump; apex guard for air-clear */
 static int s_p1_face = 1;          /* render hook owner */
 
 static void coop_anim_clear(void) {
     for (int k = 0; k < COOP_ANIM_KEYS; k++) {
-        s_ring_n[k] = 0; s_last_n[k] = 0;
+        s_ring_n[k] = 0; s_epi_seen[k] = 0;
         s_ring_seen[k] = 0; s_ring_frozen[k] = 0;
         s_last_h[k] = 0; s_h_set[k] = 0;
     }
+    s_epi_key = -1;
     s_anim_indep = 0;
 }
 
@@ -214,44 +245,38 @@ static void coop_anim_learn(int state, int face, int16_t p1wx, int16_t p1wy,
                     (uint16_t)ey[i], ew2[i]);
         fprintf(stderr, "\n");
     }
-    if (n < COOP_ANIM_LEARN_MIN || n > COOP_ANIM_LEARN_MAX) return;
+    /* s180: the crouch pose is 2 tiles (measured: a stable n=2 crouch hold,
+     * s180 chaos probe) — the s177 floor of 3 (2-tile tear fragments) would
+     * filter out the real pose. Crouch is geo-gated (height continuity) and
+     * episode-skipped (torn frames sit at episode starts), so tears stay out;
+     * stand/walk/rise/fall keep the floor of 3. */
+    int nmin = (state == COOP_ANIM_CROUCH) ? 2 : COOP_ANIM_LEARN_MIN;
+    if (n < nmin || n > COOP_ANIM_LEARN_MAX) return;
     int ns = n > COOP_ANIM_MAXN ? COOP_ANIM_MAXN : n;
     int key = state * 2 + (face > 0 ? 1 : 0);
     /* s177 F-012: freeze point (see s_ring_seen above). */
     if (s_ring_frozen[key]) return;
-    if (++s_ring_seen[key] >= COOP_ANIM_FREEZE_SEEN) s_ring_frozen[key] = 1;
-    /* s174 F-011: at a pose-change frame P1's slots are caught mid-builder-
-     * update (old-pose tiles not yet parked + new-pose tiles half written);
-     * the mixed set, replayed by the ring every 8 frames, reads as scattered
-     * pieces. Learn only from frames whose w2 multiset equals the previous
-     * frame's (pose stable): the ring loses one sample per phase, keeps the
-     * rest of the cycle. */
-    uint16_t cur[COOP_ANIM_MAXN];
-    for (int i = 0; i < n; i++) cur[i] = ew2[i];
-    for (int i = 1; i < n; i++) {
-        uint16_t v = cur[i];
-        int j = i - 1;
-        while (j >= 0 && cur[j] > v) { cur[j + 1] = cur[j]; j--; }
-        cur[j + 1] = v;
-    }
-    int stable = (s_last_n[key] == (uint8_t)n);
-    for (int i = 0; stable && i < n; i++)
-        if (s_last_w2[key][i] != cur[i]) stable = 0;
-    for (int i = 0; i < n; i++) s_last_w2[key][i] = cur[i];
-    s_last_n[key] = (uint8_t)n;
-    if (!stable) return;
-    /* s177 F-011: bbox-height continuity gate (see s_last_h above). */
+    /* s180 F-011: episode skip (see s_epi_seen above) — the builder's torn
+     * mid-update frame lands at the pose change, i.e. the first attempts of
+     * this key's episode; the rest of the episode is clean cycle samples. */
+    if (key != s_epi_key) { s_epi_key = key; s_epi_seen[key] = 1; }
+    else s_epi_seen[key]++;
+    if (s_epi_seen[key] <= COOP_ANIM_EPI_SKIP) return;
+    /* s177 F-011: bbox-height continuity gate (see s_last_h above). s180:
+     * extended to the crouch key — its ring now exists, and a torn stand+
+     * crouch blend must not enter it either. */
     int16_t ymin = ey[0], ymax = ey[0];
     for (int i = 1; i < n; i++) {
         if (ey[i] < ymin) ymin = ey[i];
         if (ey[i] > ymax) ymax = ey[i];
     }
-    if (state == COOP_ANIM_STAND && s_h_set[key]) {
+    int gated = (state == COOP_ANIM_STAND || state == COOP_ANIM_CROUCH);
+    if (gated && s_h_set[key]) {
         int16_t d = (int16_t)((ymax - ymin) - s_last_h[key]);
         if (d < 0) d = -d;
         if (d > COOP_ANIM_GEO_GATE) return;
     }
-    if (state == COOP_ANIM_STAND) {
+    if (gated) {
         s_last_h[key] = (int16_t)(ymax - ymin);
         s_h_set[key] = 1;
     }
@@ -281,6 +306,12 @@ static void coop_anim_learn(int state, int face, int16_t p1wx, int16_t p1wy,
         s->w1[i] = ew1[i]; s->w2[i] = ew2[i];
     }
     s->stamp = ++s_anim_tick;
+    /* s180: the freeze budget counts ACCEPTED snapshots only (the increment
+     * used to precede the stability/geo gates, so rejected attempts burned it
+     * and chaotic input froze rings EMPTY — the s179 root cause), and a ring
+     * with fewer than 2 snapshots never freezes (it must keep learning). */
+    if (++s_ring_seen[key] >= COOP_ANIM_FREEZE_SEEN && s_ring_n[key] >= 2)
+        s_ring_frozen[key] = 1;
 }
 
 void boogerman_coop_install(void) {
@@ -692,6 +723,15 @@ void boogerman_coop_frame(void) {
     } else if (vy >= 0x0200) {      /* edge fall (no jump): air, no rise */
         s_cmp_air = 1; s_cmp_rise = 0; s_air_t = 99;
     }
+    /* s180 F-011: crouch pick state — P2 holds DOWN while grounded and still
+     * (mirrors the learn-side tag: the guest's crouch dodge pose is a
+     * stationary vy=0/dx=0 pose; DOWN+direction walks as usual). Grounded =
+     * this hook's vy below the fall threshold, NOT vy0==0: the ground clamp
+     * does not zero the gravity poke every hook (vy0 flaps 0/0x40 on flat
+     * ground — measured s180: a strict vy0==0 test made the crouch pick
+     * alternate stand/crouch every hook). After the air block so s_cmp_air
+     * is this hook's value. */
+    s_cmp_crouch = (held & 0x02) && ix == 0 && vy < 0x0200 && !s_cmp_air;
 
 }
 
@@ -812,14 +852,25 @@ void boogerman_coop_render(void) {
     if (pvy != 0)            p1state = (pvy < 0) ? COOP_ANIM_RISE : COOP_ANIM_FALL;
     else if (pdx != 0)       { p1state = COOP_ANIM_WALK;
                                if (pdx > 0) s_p1_face = 1; else s_p1_face = -1; }
+    /* s180 F-011: crouch tag = P1's DOWN pad bit ($FF0502, s160 RE) held
+     * while grounded+still — the renderer's vy/dx classification cannot see
+     * it (crouch = vy 0, dx 0 = "stand"), and idle sway (h 0x21) vs crouch
+     * (h 0x20) is 1px apart, so height cannot separate them either (s179
+     * probe3). Before s180 these frames landed in the stand ring (rejected
+     * by the s177 height gate) and P2 crouch had no pose source at all. */
+    else if (glue_peek16(0x00FF0502) & 0x02)
+                             p1state = COOP_ANIM_CROUCH;
     else                     p1state = COOP_ANIM_STAND;
     coop_anim_learn(p1state, s_p1_face, p1wx, p1wy,
                     (int16_t)glue_peek16(0x00FF0698), lx, ly, lw1, lw2, ln);
 
     /* Companion pose pick: its own motion state (frame-hook tracking) ->
-     * ring snapshot (cycled every 8 frames) or the s169 live-mirror fallback. */
+     * ring snapshot (cycled every 8 frames) or the s169 live-mirror fallback.
+     * s180: crouch joins the pick states (P2 DOWN while grounded+still). */
     int cstate = s_cmp_air ? (s_cmp_rise ? COOP_ANIM_RISE : COOP_ANIM_FALL)
-                           : (s_cmp_walk ? COOP_ANIM_WALK : COOP_ANIM_STAND);
+                           : s_cmp_walk ? COOP_ANIM_WALK
+                           : s_cmp_crouch ? COOP_ANIM_CROUCH
+                           : COOP_ANIM_STAND;
     int ckey = cstate * 2 + (s_cmp_face > 0 ? 1 : 0);
     /* s174 F-011 diagnose: GENESIS_COOP_NO_RING=1 forces the s169 live-mirror
      * path (A/B against the ring pick — isolates ring data vs insertion). */
@@ -864,7 +915,8 @@ void boogerman_coop_render(void) {
      * stale-slot draw shows clone slots beyond n carrying chain links. */
     if (re_trace_on()) {
         static int s_pk_n;
-        static const char *s_pk_sn[4] = {"stand", "walk", "rise", "fall"};
+        static const char *s_pk_sn[5] = {"stand", "walk", "rise", "fall",
+                                         "crouch"};
         if (s_pk_n++ < trace_cap()) {
             int slot = snap ? (int)((g_frame_count >> 3) % s_ring_n[ckey]) : -1;
             fprintf(stderr, "[COOP-PICK] f=%llu key=%d st=%s face=%d src=%s "
@@ -885,7 +937,8 @@ void boogerman_coop_render(void) {
      * pattern sets differ — companion frames no longer P1's), periodic
      * summary (keys learned / INDEP count). */
     static int s_anim_last_key = -1, s_anim_sum_n;
-    static const char *s_anim_sn[4] = {"stand", "walk", "rise", "fall"};
+    static const char *s_anim_sn[5] = {"stand", "walk", "rise", "fall",
+                                       "crouch"};
     int akey = ckey * 2 + (snap ? 1 : 0);
     if (akey != s_anim_last_key) {
         s_anim_last_key = akey;

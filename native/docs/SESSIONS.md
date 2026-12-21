@@ -5842,4 +5842,63 @@ RETRACTED/SUPERSEDED markers.
   * No code/battery this session (research + docs + probe scripts).
   * => Next: s180 = the ring fix per the s179 direction + acceptance
     checks, then user re-test.
+- **Session 180 (2026-12-21): s180 companion-animation ring fix LANDED
+  (USER GATE): episode-skip learn gate + acceptance-based freeze + crouch
+  ring key; chaotic-input acceptance checks +8/platform; probe: P2
+  walk/jump/crouch all src=learned + INDEP; Win 86/90 (4 pre-existing
+  drift) + Linux 76/76 ALL PASS, OFF hash EXACT both; user re-test pending**
+  * Measured deepening of the s179 root cause BEFORE fixing: the s174
+    multiset-equality stability window STRUCTURALLY cannot learn cycles
+    whose art advances between the render hook's ~2-frame samples — the
+    probe's walk-R key saw 37 attempts, all-distinct multisets, 0 matches
+    (s172/s174 had learned walk only by sampling-phase aliasing). The
+    window is REPLACED by an episode-skip gate: COOP_ANIM_EPI_SKIP=3
+    in-range attempts skipped per (state,facing) episode (torn frames sit
+    at episode starts; filtered attempts do not advance the episode), then
+    every attempt accepted subject to the existing n/LEARN_MAX/geo gates.
+  * Freeze is acceptance-based (s179 root cause: the 240 budget counted
+    REJECTED attempts => chaotic input froze rings EMPTY => permanent
+    live-mirror): s_ring_seen increments only on stored snapshots and the
+    freeze guard requires s_ring_n[key] >= 2 (never freezes an empty ring).
+  * Crouch ring key added (s179: rings were 4 states x 2 faces, so P2
+    crouch could never animate): COOP_ANIM_CROUCH 4, KEYS 8->10. Learn tag
+    = P1 DOWN pad bit (FF0502 & 0x02) at the render seam, between the walk
+    and stand branches; pick = P2 DOWN grounded+still via
+    `vy < 0x0200 && !s_cmp_air` — a strict vy0==0 test flapped (the ground
+    clamp does not zero the gravity poke every hook; vy0 oscillates
+    0/0x40). Per-state learn floor: the crouch pose measures 2 tiles, so
+    LEARN_MIN=3 filtered it out (nmin=2 crouch-only; the bbox geo gate now
+    covers stand+crouch).
+  * New probe tools/s180-coop-chaos.input: chaotic P1 from spawn teaching
+    every state in BOTH facings (walk-R/L, crouch-L/R, jump-R/L) + HP pokes
+    (arena-churn / KO-respawn confound guards), then discrete P2 actions
+    facing LEFT (walk, 6x jump pulses @12f, crouch hold). Probe-side
+    pitfall found and fixed: chaos v1 taught crouch only after LEFT holds
+    and the clean rise attempts were face=-1 (rise-R attempts were
+    hit-contaminated n=7-8, correctly rejected by LEARN_MAX), so P2's
+    right-facing actions found empty rings — every state must be taught in
+    both facings for the per-(state,facing) rings.
+  * Measured (probe run 3, --capture-to 7600): walk f7187 st=walk face=-1
+    src=learned n=4; rise f7289 src=learned + INDEP f=7289 cmp-st=rise
+    cmp-w2=0D31 p1-st=stand p1-w2=0531 (companion's OWN jump pose while P1
+    stands — independence demonstrated); fall learned f7319; crouch f7445
+    src=learned n=2; SUMMARY f=7423 keys=8 indep=64; 568 [COOP-ART] lines
+    all match=1, zero match=0 (shatter-catcher silent); RUN_DONE frames=7601.
+  * Battery: +8 checks/platform (chaos spawned / walk learned / crouch
+    learned / INDEP / keys>=5 / art-no-miss / nohalt / RUN_DONE). Win 86/90
+    (4 FAIL = the known pre-existing hybrid-drift baseline, Next Work 8) +
+    Linux 76/76 ALL PASS; engine-off-byte-identical PASS both, f13000 hash
+    85BE2764...3227978C EXACT; all 8 s172 anim checks still PASS (the gate
+    redesign did not regress them).
+  * PS 5.1 pitfall: stderr capture WRAPS long [COOP-LEARN] lines (192/200
+    "mismatched" — not data loss); scratch .qwen/tmp/s180-analyze.ps1
+    reassembles continuation lines and replays the gate logic per key (the
+    diagnostic that found the all-distinct-multiset root cause).
+  * Residuals (documented in ANCHORS.md): untaught (state,facing) keys stay
+    live-mirror until taught; hurt/knockback frames can enter rings (learn
+    samples P1's renders incl. damage flicker); freeze latency = 240
+    accepted attempts/key; level-1 scope only. PLAY-public.txt companion
+    paragraph updated (walk/jump/fall/crouch).
+  * => Next: user re-test of F-011/F-012 (play truth supersedes markers,
+    s132 pattern); then d4(6) transition lifecycle, then d5 ship.
 

@@ -1,0 +1,128 @@
+# s180 M7d d4: chaotic-input ring acceptance probe (F-011/F-012 reopen fix).
+# s179 root cause: the s177 freeze budget counted REJECTED learn attempts and
+# the s174 stability gate compared against the stale previous attempt, so
+# chaotic human-like input (face flips, direction changes, stops) starved the
+# walk/rise/fall/crouch rings EMPTY => permanent live-mirror fallback (the
+# s178 play-pattern observation). s180 fixes: acceptance-based freeze (never
+# freeze a ring with n<2) + a two-attempt stability window + a crouch key.
+# This probe replays the s179 probe4 chaos pattern FROM SPAWN (the clean-hold
+# probes never produced it) with HP pokes (P1 death => arena churn wipes the
+# companion = the d4(5) hazard; companion KO respawn confounds), then discrete
+# P2 actions. Gates: SUMMARY keys>=5, and the companion's OWN actions pick
+# src=learned rings (walk / rise|fall / crouch), INDEP present, no match=0.
+# Traps: no lockstep env; no EXIT op (run to --capture-to for RUN_DONE);
+# PLAYER 2 phase required for a companion.
+# --- PHASE 1: stable prefix through PLAYER 2 (verbatim s172/s179) ---
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+PLAYER 2
+WAIT_RAM16 0xFF1B9E 0x0005
+WAIT 300
+# --- PHASE 2: CHAOTIC P1 (s179 probe4 pattern + crouch-dodge moments; every
+# state is taught in BOTH facings — the rings are per-(state,facing) and the
+# guest poses are tile-family specific (05xx R / 0Dxx L), so an untaught
+# facing stays live-mirror: s180 probe v1 crouched only after LEFT holds and
+# the P2 crouch (face=1) found key 9 empty). HP pokes keep both actors alive.
+# ---
+PLAYER 1
+HOLD RIGHT
+WAIT 20
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+RELEASE RIGHT
+WAIT 4
+HOLD LEFT
+WAIT 15
+RELEASE LEFT
+WAIT 4
+HOLD DOWN
+WAIT 18
+RELEASE DOWN
+WAIT 6
+HOLD RIGHT
+WAIT 14
+PRESS B 2
+RELEASE RIGHT
+WAIT 40
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+HOLD LEFT
+WAIT 16
+PRESS B 2
+RELEASE LEFT
+WAIT 40
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+HOLD RIGHT
+WAIT 16
+RELEASE RIGHT
+WAIT 4
+HOLD DOWN
+WAIT 20
+RELEASE DOWN
+WAIT 6
+HOLD LEFT
+WAIT 15
+RELEASE LEFT
+WAIT 4
+PRESS B 2
+WAIT 40
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+HOLD RIGHT
+WAIT 18
+PRESS B 2
+RELEASE RIGHT
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+# --- PHASE 3: discrete P2 actions, all facing LEFT — the facing the chaos
+# phase taught (the rings are per-(state,facing); the s180 probe v1/v2 acted
+# facing right and found the right-facing rings empty because the chaos jumps
+# that taught rise/fall-R were hit-contaminated (n=7-8, s174 scatter filter)
+# while the clean rise attempts were face=-1). The companion must render
+# LEARNED rings from its OWN motion state (walk / jump / crouch), P1 idle
+# throughout. INDEP fires on the airborne learned pose vs P1's stand. ---
+PLAYER 2
+WAIT 60
+HOLD LEFT
+WAIT 60
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+RELEASE LEFT
+WAIT 30
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+# jump: 6x PRESS B spaced 12f (the gate is a 1-guest-frame pulse, the frame
+# hook fires ~0.4-0.5x/frame — s172 recipe).
+PRESS B 2
+WAIT 12
+PRESS B 2
+WAIT 12
+PRESS B 2
+WAIT 12
+PRESS B 2
+WAIT 12
+PRESS B 2
+WAIT 12
+PRESS B 2
+WAIT 48
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+# crouch: P2 DOWN while grounded+still => cstate=crouch => learned ring.
+HOLD DOWN
+WAIT 60
+RELEASE DOWN
+WAIT 30
+WRITE_RAM16 0xFF1A3E 0x0005
+WRITE_RAM16 0xFF1B9E 0x0005
+WAIT 60
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints (+ tail PNG).

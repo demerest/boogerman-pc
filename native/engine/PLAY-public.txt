@@ -38,7 +38,7 @@ interpreter runs your own cartridge dump at runtime.
    when hit; at 0 hits he is knocked out briefly and respawns beside you at
    no life cost), and he stays leashed to the screen (dragged along at the
    screen edge instead of walking off). He animates with his OWN motion now -
-   his own walk/jump/fall poses, not a copy of yours (his pose set is
+   his own walk/jump/fall/crouch poses, not a copy of yours (his pose set is
    learned from your character's animations, so a pose you have not
    performed yet briefly borrows your current frame).
    Lives, throws, burps and score are shared party resources; health is

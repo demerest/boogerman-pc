@@ -315,6 +315,37 @@ check engine-coop-anim-nohalt $nh
 grep -q 'RUN_DONE frames=' "$CAP/s172lanim.log"; check engine-coop-anim-done $?
 rm -f "$INI"
 
+# --- s180 M7d d4: chaotic-input ring acceptance (F-011/F-012 reopen fix) ----
+# s179 root cause: the freeze budget counted REJECTED learn attempts and the
+# s174 multiset-equality gate cannot learn a cycle whose art advances between
+# the hook's ~2-frame samples => rings froze EMPTY under chaotic input =>
+# permanent live-mirror. s180: episode-skip learn gate (skip the first 3
+# in-range attempts of each (state,face) episode = the builder's torn frames
+# at episode starts), acceptance-based freeze (never freeze n<2), CROUCH key
+# (P1 DOWN bit tags learn, P2 DOWN grounded+still picks; crouch pose = 2
+# tiles => per-state floor). Probe: chaotic P1 from spawn (both facings
+# taught for every state, HP pokes), then discrete P2 actions facing LEFT
+# (the facing the chaos taught). Gates mirror the Win section.
+echo '== s180 d4: chaotic-input ring acceptance (episode-skip + crouch key) =='
+printf '[coop]\nmode = 1\n' > "$INI"
+GENESIS_COOP_ART_CHECK=1 GENESIS_RUN_DONE=1 \
+  "$E" "$U" --input-script "$R/native/tools/s180-coop-chaos.input" --capture-out "$CAP/s180lchaos" --capture-to 7600 --capture-every 7600 > "$CAP/s180lchaos.log" 2>&1
+grep -E 'COOP-ANIM' "$CAP/s180lchaos.log"
+grep -q '\[COOP\] companion ctx=' "$CAP/s180lchaos.log"; check engine-coop-chaos-spawned $?
+grep -qE '\[COOP-ANIM\] f=[0-9]+ st=walk face=-1 src=learned' "$CAP/s180lchaos.log"; check engine-coop-chaos-walk $?
+grep -qE '\[COOP-ANIM\] f=[0-9]+ st=crouch face=-1 src=learned' "$CAP/s180lchaos.log"; check engine-coop-chaos-crouch $?
+grep -q '\[COOP-ANIM\] INDEP ' "$CAP/s180lchaos.log"; check engine-coop-chaos-indep $?
+LAST=$(grep -oE '\[COOP-ANIM\] SUMMARY f=[0-9]+ keys=[0-9]+ indep=[0-9]+' "$CAP/s180lchaos.log" | tail -1)
+KY=$(echo "$LAST" | grep -oE 'keys=[0-9]+' | cut -d= -f2)
+echo "chaos-summary: ${LAST:-NONE} (expect keys>=5)"
+[ "${KY:-0}" -ge 5 ]; check engine-coop-chaos-keys $?
+if grep -q 'match=0' "$CAP/s180lchaos.log"; then nm=1; else nm=0; fi
+check engine-coop-chaos-art-no-miss $nm
+if grep -q 'HALT st=' "$CAP/s180lchaos.log"; then nh=1; else nh=0; fi
+check engine-coop-chaos-nohalt $nh
+grep -q 'RUN_DONE frames=' "$CAP/s180lchaos.log"; check engine-coop-chaos-done $?
+rm -f "$INI"
+
 echo '== co-op ON + P2-only route: P2 edges land in the guest joy block =='
 printf '[coop]\nmode = 1\n' > "$INI"
 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E \

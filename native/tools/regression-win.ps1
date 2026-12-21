@@ -565,6 +565,50 @@ Check 'engine-coop-anim-done' ([bool](Select-String -Path "$cap\s172anim.log" -P
 Remove-Item $ini -ErrorAction SilentlyContinue
 ClearGenesisEnv
 
+# --- s180 M7d d4: chaotic-input ring acceptance (F-011/F-012 reopen fix) ----
+# s179 root cause, measured here: the s177 freeze budget counted REJECTED
+# learn attempts, and the s174 multiset-equality stability gate structurally
+# cannot learn a cycle whose art advances between the render hook's ~2-frame
+# samples (chaos probe: 37 walk-R attempts, 0 window matches — s172/s174
+# clean-hold probes learned walk only by sampling-phase aliasing) =>
+# walk/rise/fall/crouch froze EMPTY => permanent live-mirror (the s178
+# play-pattern observation). s180 fixes: EPISODE-SKIP learn gate (skip the
+# first 3 in-range attempts of each (state,face) episode — the builder's torn
+# mid-update frames sit exactly at episode starts), acceptance-based freeze
+# (never freeze a ring with n<2), CROUCH key (P1 DOWN pad bit tags learn,
+# P2 DOWN grounded+still picks; the crouch pose is 2 tiles => per-state
+# floor; geo-gated + episode-skipped so tears stay out). Probe
+# s180-coop-chaos.input: chaotic P1 from spawn (face flips + direction
+# changes + jumps + crouch-dodges, every state taught in BOTH facings, HP
+# pokes keep both actors alive), then discrete P2 actions facing LEFT — the
+# facing the chaos taught (per-(state,facing) rings; the guest poses are tile
+# families 05xx/0Dxx). Gates: spawned; the companion's OWN walk and crouch
+# pick src=learned; INDEP (learned airborne pose != P1's stand); SUMMARY
+# keys>=5; no match=0 (shatter catcher); no halt; done.
+echo '== s180 d4: chaotic-input ring acceptance (episode-skip + crouch key) =='
+Set-Content -Path $ini -Value "[coop]`nmode = 1`n" -Encoding ASCII
+$env:GENESIS_COOP_ART_CHECK = '1'
+$env:GENESIS_RUN_DONE = '1'
+& $E $U --input-script "$nat\tools\s180-coop-chaos.input" --capture-out "$cap\s180chaos" --capture-to 7600 --capture-every 7600 > "$cap\s180chaos.log" 2>&1
+Show "$cap\s180chaos.log" 'COOP-ANIM'
+Check 'engine-coop-chaos-spawned' ([bool](Select-String -Path "$cap\s180chaos.log" -Pattern '\[COOP\] companion ctx='))
+Check 'engine-coop-chaos-walk' ([bool](Select-String -Path "$cap\s180chaos.log" -Pattern '\[COOP-ANIM\] f=\d+ st=walk face=-1 src=learned'))
+Check 'engine-coop-chaos-crouch' ([bool](Select-String -Path "$cap\s180chaos.log" -Pattern '\[COOP-ANIM\] f=\d+ st=crouch face=-1 src=learned'))
+Check 'engine-coop-chaos-indep' ([bool](Select-String -Path "$cap\s180chaos.log" -Pattern '\[COOP-ANIM\] INDEP '))
+$last = Select-String -Path "$cap\s180chaos.log" -Pattern '\[COOP-ANIM\] SUMMARY f=\d+ keys=(\d+) indep=(\d+)' | Select-Object -Last 1
+if ($last) {
+    $ky = [int]$last.Matches[0].Groups[1].Value
+    "chaos-summary-keys=$ky (expect keys>=5)"
+    Check 'engine-coop-chaos-keys' ($ky -ge 5)
+} else {
+    Check 'engine-coop-chaos-keys' $false
+}
+Check 'engine-coop-chaos-art-no-miss' (-not [bool](Select-String -Path "$cap\s180chaos.log" -Pattern 'match=0'))
+Check 'engine-coop-chaos-nohalt' (-not [bool](Select-String -Path "$cap\s180chaos.log" -Pattern 'HALT st='))
+Check 'engine-coop-chaos-done' ([bool](Select-String -Path "$cap\s180chaos.log" -Pattern 'RUN_DONE frames='))
+Remove-Item $ini -ErrorAction SilentlyContinue
+ClearGenesisEnv
+
 echo '== engine co-op ON + P2-only route: P2 edges land in the guest joy block =='
 # taps FF0504 (held) / FF050A (prev) / FF050E (rising-edge change). coop-p2.input
 # presses RIGHT@400, B@2200, C@2400, DOWN@2600, UP@2800 on P2 only.
