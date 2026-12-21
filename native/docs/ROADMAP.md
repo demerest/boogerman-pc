@@ -155,8 +155,10 @@ constants in ../tests/ANCHORS.md.
   (episode-skip gate + acceptance freeze + crouch key, KEYS 10;
   chaotic-input checks +8/platform): Win 86/90 (4 pre-existing drift) +
   Linux 76/76 ALL PASS, OFF hash EXACT both, probe src=learned on all P2
-  actions + INDEP + keys=8; user re-test pending. Next: d4(6) transition
-  lifecycle, then d5 (ship).
+  actions + INDEP + keys=8; user re-test 2026-12-21 FAILED (still
+  reproduced; s180 claim retracted at play level, s181 docs-only; replay
+  evidence preserved; research-first repro next). Next after the gate:
+  d4(6) transition lifecycle, then d5 (ship).
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
   (Next Work item 8), not caused by level select.
@@ -182,8 +184,14 @@ learn advancing cycles — 37 walk-R attempts, all-distinct multisets, 0
 matches) + acceptance-based freeze (never freezes n<2) + crouch ring key
 (KEYS 8->10); chaotic-input acceptance checks +8/platform; probe: P2
 walk/jump/crouch all src=learned + INDEP + keys=8; Win 86/90 (4
-pre-existing drift) + Linux 76/76 ALL PASS, OFF hash EXACT both. User
-re-test pending.**
+pre-existing drift) + Linux 76/76 ALL PASS, OFF hash EXACT both.
+**RE-TEST 2026-12-21: FAILED — F-011/F-012 still reproduced (pixel
+distortion; pattern looks different from earlier re-tests); the s180
+play-level claim is RETRACTED (third marker-vs-play verification gap,
+s132/s178); s181 docs-only; the re-test's feedback replay is preserved in
+playable/boogerman-engine-win64/logs/ (not committed). NEXT = research-
+first headless repro from that replay -> torn-snapshot source -> fix +
+play-pattern acceptance; gate holds until user-confirmed.**
 
 Closed: s134 EU audio interruptions gone (user PC+Deck re-test of
 v0.1.2); s137 public-safe package PUBLISHED as v0.2.0 (user-approved;
@@ -547,8 +555,11 @@ restaged d0-d5 / e1-e4).
           Win 86/90 (4 pre-existing drift) + Linux 76/76 ALL PASS, OFF
           hash EXACT both; probe: walk f7187 / rise f7289 + INDEP (0D31 vs
           P1 stand 0531) / fall f7319 / crouch f7445 all src=learned,
-          keys=8 indep=64, 568 ART match=1. User re-test pending
-          (F-011/F-012). Residuals in ANCHORS.md.
+          keys=8 indep=64, 568 ART match=1. **RE-TEST 2026-12-21: still
+          reproduced (pixel distortion, pattern looks different); s180
+          claim RETRACTED at play level; s181 docs-only; replay evidence
+          preserved in playable logs; research-first repro next.**
+          Residuals in ANCHORS.md.
           (6) Companion lifecycle across level transitions (was (4) before
           the 2026-12-19 reorder, (5) before the F-011 insert) — the
           guest's arena churn (field-entry

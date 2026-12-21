@@ -384,6 +384,14 @@ the n+geo filters can enter a ring (the old multiset gate accepted knockback
 repeats too); freeze latency = 240 accepted snapshots per key (before the
 freeze, P1's recent renders can still update the ring — the documented
 F-012 residual, now bounded); level-1 field range only (d-stage scope).
+RETRACTED 2026-12-21 (s181): play re-test of the s180 build still shows
+F-011/F-012 (pixel distortion; pattern looks different from earlier re-
+tests) — the constants/checks above remain valid battery facts, but the
+s180 fix claim does NOT hold at play level (markers passed while play
+refuted; third s132/s178-gap recurrence). The residuals above (ungated
+hurt/knockback frames, mid-episode tears, 2-tile crouch floor) are the
+prime suspects for the next research session; the user's replay is
+preserved at playable/boogerman-engine-win64/logs/Boogerman-feedback.replay*.
 
 P2 edge proof (`tools/coop-p2.input`, `[coop] mode = 1`,
 `GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E`, `--capture-to 3100`):

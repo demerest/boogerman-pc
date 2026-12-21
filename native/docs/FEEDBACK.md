@@ -100,6 +100,22 @@ Keep ROMs out of report zips.
   (companion rise 0D31 vs P1 stand 0531), SUMMARY keys=8 indep=64, zero
   ART misses. Battery Win 86/90 (4 pre-existing drift) + Linux 76/76 ALL
   PASS, OFF hash EXACT both.
+  **REOPENED 2026-12-21 (s180 re-test):** user: "F-011/F-012 are not fixed.
+  Both are still reproduced; pixel distortion pattern seems to be different
+  but nothing is fixed." The s180 "fix landed" claim is RETRACTED at play
+  level — the battery/probe markers passed on the s180 build while play
+  still shows distortion (the s132/s178 verification gap, third recurrence;
+  play truth supersedes markers). Direction: document only (s181), no fix
+  this session. Evidence preserved: the re-test left a feedback replay at
+  `playable/boogerman-engine-win64/logs/Boogerman-feedback.replay*`
+  (838,650 B @ 2026-12-21 21:49 local; widescreen OFF, no mods,
+  skip_launcher=1) — next session reproduces headless from it first (WSL
+  replay_diagnostic.py or the .input route). Hypothesis (INFERENCE,
+  unverified): the "different" pattern is consistent with rings now
+  learning under s180 (s178 was complete live-mirrored poses) but storing
+  torn/contaminated snapshots — hurt/knockback frames and mid-episode
+  builder updates pass the s180 gates (episode-skip only drops the first 3
+  attempts per key change; see the ANCHORS s180 residuals).
 
 ### F-013 — P2 companion always semi-transparent / blinking
 - **Reported:** 2026-12-20 (post-s174), playable build, US, PC. User:
@@ -176,6 +192,12 @@ Keep ROMs out of report zips.
   poses on P2 walk/jump/crouch, 568 [COOP-ART] read-backs all match=1
   (shatter-catcher silent). Battery Win 86/90 (4 pre-existing drift) +
   Linux 76/76 ALL PASS, OFF hash EXACT both.
+  **REOPENED 2026-12-21 (s180 re-test):** same re-test as F-012 — companion
+  animation still broken (pixel distortion on P2 actions; the user notes the
+  distortion pattern LOOKS DIFFERENT from earlier re-tests) and nothing is
+  fixed. The s180 "fix landed" claim is RETRACTED at play level; see F-012
+  for the shared status, the preserved replay evidence, and the unverified
+  torn-snapshot hypothesis. Docs-only session s181.
 - **Status (s174 history):** fixed s174 — pending user play re-test. Root cause
   (diagnosed s174, probe-proven): the ring learn captured P1's SAT slots at
   POSE-CHANGE frames, where the guest builder had only partially written the

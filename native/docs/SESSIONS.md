@@ -5901,4 +5901,40 @@ RETRACTED/SUPERSEDED markers.
     paragraph updated (walk/jump/fall/crouch).
   * => Next: user re-test of F-011/F-012 (play truth supersedes markers,
     s132 pattern); then d4(6) transition lifecycle, then d5 ship.
+- **Session 181 (2026-12-21): user re-test of s180 — F-011/F-012 STILL
+  REPRODUCED (pixel distortion; pattern looks different from earlier re-
+  tests); s180 "fixed" claim RETRACTED at play level; docs only per user
+  direction**
+  * User re-test (playable build post-s180, US): "F-011/F-012 are not fixed.
+    Both are still reproduced; pixel distortion pattern seems to be
+    different but nothing is fixed." Direction: document for now (no code).
+  * RETRACTED (play level): the s180 fix claim. The s180 build passed every
+    marker and both batteries (Win 86/90 baseline + Linux 76/76 ALL PASS,
+    OFF hash EXACT; chaos probe src=learned + INDEP + 568 ART match=1) yet
+    play still shows distortion. Third recurrence of the s132/s178
+    verification gap: markers prove probe properties, not play. The s180
+    entry above stands as the historical record (its "user re-test pending"
+    was accurate at the time).
+  * Evidence preserved (NOT committed — playable/ is gitignored +
+    ROM-derived): the re-test left `Boogerman-feedback.replay` (838,650 B,
+    2026-12-21 21:49 local) + .sav (0 B) + .config.ini (widescreen OFF, no
+    mods, skip_launcher=1) + .mods.txt ((none)) in
+    playable/boogerman-engine-win64/logs/. Next session: headless repro
+    from this replay FIRST (WSL replay_diagnostic.py or the .input route),
+    then locate the distortion source before any fix claim.
+  * Hypothesis (INFERENCE, not measured): "pattern seems different" is
+    consistent with the rings now learning under s180 (the s178 state was
+    complete live-mirrored poses) but storing torn/contaminated snapshots —
+    hurt/knockback frames and mid-episode builder updates pass the s180
+    gates (episode-skip only drops the first 3 attempts per key change; the
+    ANCHORS s180 residuals list exactly this exposure), and the 2-tile
+    crouch floor admits fragments the LEARN_MIN=3 states reject. Unverified.
+  * No code/build/battery this session. Docs: FEEDBACK F-011/F-012 REOPENED
+    with the retraction; ROADMAP gate + d4(5e) + milestones updated;
+    ANCHORS s180 block annotated. Playable NOT refreshed (docs-only; it was
+    refreshed at s180).
+  * => Next: research-first tearing diagnosis from the preserved replay
+    (repro headless -> which key/episode/snapshot renders distorted ->
+    gate fix + play-pattern acceptance checks), then user re-test. Gate
+    holds: nothing else proceeds until F-011/F-012 are user-confirmed.
 
