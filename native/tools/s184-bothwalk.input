@@ -1,0 +1,29 @@
+# s184: both-walk probe (the user's play pattern): P1+P2 walk together, then
+# P2 crouches while P1 keeps walking. The companion's cycle runs on its OWN
+# clock (s184), so its walk pose must NOT be phase-locked to P1's - the PNGs
+# are the pixel proof (two Boogermans, different walk frames at one instant).
+# Phase 1 verbatim from s180-coop-chaos.input (stable menu route).
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+PLAYER 2
+WAIT_RAM16 0xFF1B9E 0x0005
+WAIT 300
+PLAYER 1
+HOLD RIGHT
+PLAYER 2
+HOLD RIGHT
+WAIT 300
+RELEASE RIGHT
+# P1's RIGHT is still held (release above targeted P2): P1 walks through the
+# crouch phase = P1 motion + P2 crouch simultaneously.
+HOLD DOWN
+WAIT 60
+RELEASE DOWN
+WAIT 60

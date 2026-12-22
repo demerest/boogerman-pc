@@ -167,6 +167,11 @@ constants in ../tests/ANCHORS.md.
   don't see improvements; no distinct animations for P2, P1 animations
   still mirror on P2" - s182 claim retracted at play level; docs-only
   session; rework options below (user decision pending).**
+  **s184: user chose host-owned identity; companion-owned animation clock +
+  per-key phase offset landed (pick = ((own_tick>>3)+ckey*3)%rn, own resets
+  at each companion state entry); smoke own= resets verified, TEAR=0; Win
+  87/91 (4 drift) + Linux 77/77, no-tear PASS, OFF hash EXACT both; user
+  re-test pending.**
   Next after the gate: d4(6) transition lifecycle, then d5 (ship).
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
@@ -236,6 +241,14 @@ so this is cave-scale work touching boot/anchor-sensitive code - milestone-
 sized. RECOMMENDATION: (b) first (cheap, measurable: phase-diff marker +
 palette pixels + existing INDEP), (c) only if the user wants guest-authentic
 P2 and accepts the risk. NEXT = user decision; gate holds.**
+**s184: user chose host-owned identity; implemented as recommended (b):
+pick index = ((companion own tick>>3) + ckey*3) % rn, own tick resets at
+every companion state entry; [COOP-PICK] traces carry own=. Smoke: own=
+resets verified at walk/crouch entries (P1 still walking during the crouch
+entry), TEAR=0; battery Win 87/91 (4 pre-existing drift) + Linux 77/77,
+no-tear PASS both, keys=8, OFF hash EXACT both. Residuals: poses remain
+P1-derived art; empty-key live-mirror unchanged. NEXT = user re-test; gate
+holds until confirmed.**
 
 Closed: s134 EU audio interruptions gone (user PC+Deck re-test of
 v0.1.2); s137 public-safe package PUBLISHED as v0.2.0 (user-approved;

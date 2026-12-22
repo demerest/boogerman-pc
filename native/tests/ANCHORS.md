@@ -433,6 +433,21 @@ phase-locked clone of P1 regardless of gate quality. Rework options (host-
 owned animation identity vs guest-native 2P) in ROADMAP Next Work; user
 decision pending.
 
+s184 host-owned companion animation clock (user-chosen rework):
+- Pick index = ((s_cmp_anim_tick>>3) + ckey*3) % rn; s_cmp_anim_tick resets
+  on every companion cstate change (companion-owned, NOT g_frame_count).
+  The old global (g_frame_count>>3)%rn cycle was phase-locked to the
+  guest's art cadence = the "mirrors P1" perception (s183).
+- [COOP-PICK] trace carries own=%u (own tick at pick). Smoke facts: own
+  resets at walk entry (chaos probe f7187 own=0, slot=6=(0+2*3)%8) and at
+  the crouch entry while P1 still walks (bothwalk probe f7067 own=0);
+  TEAR=0 both probes.
+- s184 battery: Win 91 checks 87 PASS + 4 pre-existing hybrid drift; Linux
+  77/77; no-tear PASS both; keys=8; OFF f13000 EXACT both.
+- Both-walk pixel note: same-key-same-spawn probes OVERLAP the two actors
+  (identical velocity) - cadence desync is user-visible in real play only;
+  do not read overlap as a regression.
+
 Launcher (Win only): menu idx7 CO-OP toggles OFF/COMPANION (A/START/LEFT/RIGHT);
 QUIT is idx8. COMPANION persists `[coop] mode = 1` + `[input.p2] device = 3`;
 OFF persists `mode = 0` + `device = 0`. CONTROLS row0 PLAYER (LEFT/RIGHT)

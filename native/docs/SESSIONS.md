@@ -6011,3 +6011,31 @@ RETRACTED/SUPERSEDED markers.
   * => Next: user decision on the rework direction; then plan-mode the
     chosen option with play-pattern acceptance checks (HARNESS s178 rule).
 
+## s184 — host-owned companion animation clock (user-chosen rework)
+  * User chose the host-owned-identity option (ask_user_question, 2026-12-22)
+    after the s183 re-test failure and the rework options write-up.
+  * Change (native/engine/boogerman_coop.c): the ring pick cycle was
+    (g_frame_count>>3)%rn - GLOBAL, phase-locked to the guest's art cadence,
+    so the companion walked/swayed in sync with P1 (the s183-measured
+    perception). Now: s_cmp_anim_tick advances from the companion's OWN state
+    entry (reset on every cstate change) plus a fixed per-key phase offset
+    (ckey*3): pick = ((tick>>3) + ckey*3) % rn. [COOP-PICK] trace gains own=%u.
+  * Smoke (new exe, RE_TRACE): chaos probe - own= resets at each state entry
+    (walk f7187 own=0..; slot=6=(0+2*3)%8 phase applied), TEAR=0; both-walk
+    probe (new native/tools/s184-bothwalk.input: P1+P2 hold RIGHT together,
+    then P2 crouches while P1 keeps walking) - own= resets at the crouch
+    entry while P1 still walks, TEAR=0. Pixel note: the both-walk PNGs show
+    the two actors OVERLAPPED (same key from same spawn = same velocity);
+    in real play P2 moves independently, so the desync is user-visible by
+    cadence, not side-by-side pose comparison.
+  * Battery: Win 91 checks 87 PASS + 4 pre-existing hybrid drift; Linux
+    77/77 ALL PASS; engine-coop-chaos-no-tear PASS both; chaos keys=8 both;
+    OFF f13000 hash 85BE2764...3227978C EXACT both.
+  * Residuals unchanged/documented: empty-key live-mirror still shows P1's
+    current entries (crouch ring empty until P1 crouches once - measured in
+    the both-walk smoke, transient); poses remain P1-derived art (chosen
+    scope: cadence/identity, not new sprite data).
+  * Docs: FEEDBACK F-011/F-012 s184 status; ROADMAP gate + milestones;
+    ANCHORS s184 block. Playable refreshed.
+  * => Next: user re-test (play truth decides). Gate holds until confirmed.
+

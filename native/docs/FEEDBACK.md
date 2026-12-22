@@ -139,6 +139,14 @@ Keep ROMs out of report zips.
   phase-locked clone of P1, never as its own character. User asks whether
   the whole P2 display/animation approach should be reworked; options +
   recommendation live in ROADMAP Next Work (user decision pending).**
+  **s184: user chose the host-owned-identity option; landed - the ring pick
+  cycle now runs on the companion's OWN clock (reset at every companion
+  state entry) plus a per-key phase offset, so P2's cadence is no longer
+  phase-locked to P1's; [COOP-PICK] traces carry own=. Smoke: own= resets
+  verified at walk/crouch entries, TEAR=0; battery Win 87/91 (4 drift) +
+  Linux 77/77, no-tear PASS, keys=8, OFF hash EXACT both. Poses remain
+  P1-derived art (chosen scope); empty-key live-mirror residual unchanged.
+  User re-test pending.**
 
 ### F-013 — P2 companion always semi-transparent / blinking
 - **Reported:** 2026-12-20 (post-s174), playable build, US, PC. User:

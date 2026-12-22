@@ -215,6 +215,9 @@ static uint8_t s_h_set[COOP_ANIM_KEYS];
 
 /* companion motion state (frame hook owner; render hook reads) */
 static int s_cmp_air, s_cmp_rise, s_cmp_face = 1, s_cmp_walk, s_cmp_crouch;
+/* s184 F-011/F-012: companion-owned animation clock (see the pick site). */
+static int s_cmp_last_cstate = -1;
+static uint32_t s_cmp_anim_tick;
 static int s_air_t = 99;   /* hooks since jump; apex guard for air-clear */
 
 static void coop_anim_clear(void) {
@@ -923,6 +926,15 @@ void boogerman_coop_render(void) {
                            : s_cmp_crouch ? COOP_ANIM_CROUCH
                            : COOP_ANIM_STAND;
     int ckey = cstate * 2 + (s_cmp_face > 0 ? 1 : 0);
+    /* s184 F-011/F-012: companion-owned animation clock. The old cycle
+     * ((g_frame_count>>3)%rn) was phase-locked to the guest's global art
+     * cadence, so the companion walked/swayed IN SYNC with P1 - the "P1
+     * animations still mirror on P2" perception (s183 re-test, fourth
+     * marker-vs-play gap). The clock now advances from the companion's OWN
+     * state entry (reset on every cstate change) plus a fixed per-key phase
+     * offset, so P2's cycle starts and progresses independently of P1. */
+    if (cstate != s_cmp_last_cstate) { s_cmp_anim_tick = 0; s_cmp_last_cstate = cstate; }
+    else s_cmp_anim_tick++;
     /* s174 F-011 diagnose: GENESIS_COOP_NO_RING=1 forces the s169 live-mirror
      * path (A/B against the ring pick — isolates ring data vs insertion). */
     static int s_no_ring = -1;
@@ -934,7 +946,7 @@ void boogerman_coop_render(void) {
     const coop_anim_snap *snap = 0;
     if (!s_no_ring && s_ring_n[ckey]) {
         uint8_t rn = s_ring_n[ckey];
-        snap = &s_ring[ckey][(int)((g_frame_count >> 3) % rn)];
+        snap = &s_ring[ckey][(int)(((s_cmp_anim_tick >> 3) + ckey * 3) % rn)];
     }
     /* s182 F-011: pick-time shatter catcher — a torn ring snapshot replays
      * its jigsaw every 8 frames (the persistent user-visible symptom); the
@@ -978,12 +990,13 @@ void boogerman_coop_render(void) {
         static const char *s_pk_sn[5] = {"stand", "walk", "rise", "fall",
                                          "crouch"};
         if (s_pk_n++ < trace_cap()) {
-            int slot = snap ? (int)((g_frame_count >> 3) % s_ring_n[ckey]) : -1;
+            int slot = snap ? (int)(((s_cmp_anim_tick >> 3) + ckey * 3)
+                                    % s_ring_n[ckey]) : -1;
             fprintf(stderr, "[COOP-PICK] f=%llu key=%d st=%s face=%d src=%s "
-                    "rn=%u slot=%d n=%d clones=",
+                    "rn=%u slot=%d own=%u n=%d clones=",
                     (unsigned long long)g_frame_count, ckey, s_pk_sn[cstate],
                     s_cmp_face, snap ? "learned" : "live",
-                    s_ring_n[ckey], slot, n);
+                    s_ring_n[ckey], slot, (unsigned)s_cmp_anim_tick, n);
             for (int i = 0; i < n; i++)
                 fprintf(stderr, " %04X/%04X/%04X/%04X",
                         (uint16_t)cx_[i], (uint16_t)cy_[i],
