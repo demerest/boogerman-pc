@@ -147,6 +147,17 @@ Keep ROMs out of report zips.
   Linux 77/77, no-tear PASS, keys=8, OFF hash EXACT both. Poses remain
   P1-derived art (chosen scope); empty-key live-mirror residual unchanged.
   User re-test pending.**
+  **REOPENED 2026-12-23 (s184 re-test): user: "still as mirroring in play
+  and fix didn't seem change anything, at least what I observe." The s184
+  claim is RETRACTED at play level (fifth marker-vs-play gap: s132, s178,
+  s181, s182 re-test, this). USER DECISION (s185): the host-side
+  companion-mirror architecture - rings learned from P1's SAT renders in
+  any clock/gate variant - is ABANDONED; no further fixes on this route.
+  Chosen path: guest-native 2P (option (c) of the s183 rework list) - the
+  guest player routine duplicated for object 2, so P2 physics and
+  animation become guest-owned. F-011/F-012 stay open against that
+  initiative; NEXT = a planning session (scope + small value-bearing
+  sessions), docs-only here.**
 
 ### F-013 — P2 companion always semi-transparent / blinking
 - **Reported:** 2026-12-20 (post-s174), playable build, US, PC. User:
@@ -237,6 +248,9 @@ Keep ROMs out of report zips.
   User re-test pending.**
   **REOPENED 2026-12-22 (s182 re-test): see F-012 — same re-test, same
   retraction, same rework question (shared status line there).**
+  **REOPENED 2026-12-23 (s184 re-test): see F-012 — same re-test, same
+  retraction; the companion-mirror route is retired by user decision and
+  guest-native 2P is the path forward (planning next, s185).**
 - **Status (s174 history):** fixed s174 — pending user play re-test. Root cause
   (diagnosed s174, probe-proven): the ring learn captured P1's SAT slots at
   POSE-CHANGE frames, where the guest builder had only partially written the

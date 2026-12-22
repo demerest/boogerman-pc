@@ -172,6 +172,11 @@ constants in ../tests/ANCHORS.md.
   at each companion state entry); smoke own= resets verified, TEAR=0; Win
   87/91 (4 drift) + Linux 77/77, no-tear PASS, OFF hash EXACT both; user
   re-test pending.**
+  **s184 re-test FAILED 2026-12-23 (fifth marker-vs-play gap): companion
+  still mirrors P1 in play, fix produced no observable change; claim
+  retracted. USER DECISION (s185): host-side companion-mirror route
+  abandoned; guest-native 2P chosen for F-011/F-012. Docs-only; planning
+  session next.**
   Next after the gate: d4(6) transition lifecycle, then d5 (ship).
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
@@ -247,8 +252,18 @@ every companion state entry; [COOP-PICK] traces carry own=. Smoke: own=
 resets verified at walk/crouch entries (P1 still walking during the crouch
 entry), TEAR=0; battery Win 87/91 (4 pre-existing drift) + Linux 77/77,
 no-tear PASS both, keys=8, OFF hash EXACT both. Residuals: poses remain
-P1-derived art; empty-key live-mirror unchanged. NEXT = user re-test; gate
-holds until confirmed.**
+P1-derived art; empty-key live-mirror unchanged.
+**RE-TEST 2026-12-23 FAILED (fifth marker-vs-play gap): "still as mirroring
+in play and fix didn't seem change anything." s184 claim retracted at play
+level. USER DECISION (s185): proceed with guest-native 2P (option (c)) -
+duplicate the guest player routine for object 2 so the guest owns P2
+physics + animation natively; the host-side companion-mirror architecture
+is retired, no further fixes on this route. Gate redefined: F-011/F-012
+close via the initiative; d4(6) lifecycle + d5 ship stay queued behind it.
+NEXT = planning session for guest-native 2P: scope the guest-side work,
+split it into small sessions each carrying measurable value, define
+per-session acceptance; docs-only here, user deferred planning to a
+dedicated session ("just document the decision and stop").**
 
 Closed: s134 EU audio interruptions gone (user PC+Deck re-test of
 v0.1.2); s137 public-safe package PUBLISHED as v0.2.0 (user-approved;

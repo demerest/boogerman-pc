@@ -6039,3 +6039,29 @@ RETRACTED/SUPERSEDED markers.
     ANCHORS s184 block. Playable refreshed.
   * => Next: user re-test (play truth decides). Gate holds until confirmed.
 
+## s185 — s184 re-test FAILED (fifth gap); companion-mirror route retired; guest-native 2P chosen (docs only)
+
+- User re-test of the s184 build: "still as mirroring in play and fix
+  didn't seem change anything, at least what I observe." The s184
+  host-owned-clock claim is RETRACTED at play level - fifth marker-vs-play
+  gap (s132, s178, s181, s182 re-test, s184 re-test). Four successive fixes
+  (s177/s180/s182/s184) all passed markers and batteries while play still
+  showed a P1 clone; per the s183 read-the-code analysis the
+  ring-learns-from-P1-renders architecture cannot deliver a guest-distinct
+  P2 identity at the cadence the user perceives.
+- USER DECISION: abandon the host-side companion-mirror approach ("It is
+  not going anywhere"); agree to proceed with guest-native 2P (option (c)
+  of the s183 rework list): duplicate the guest player routine for object 2
+  in injected 68K so P2 physics + animation are guest-owned natively.
+  Known scale facts: guest keeps no pose bytes on object 2 (measured
+  s172/s179); 32,710 B free ROM at $03003A (s160); touches boot/
+  anchor-sensitive code => milestone-sized, riskier route.
+- Session scope: docs only (FEEDBACK F-011/F-012, ROADMAP milestone + Next
+  Work, this entry). No code, no battery run, no playable refresh (nothing
+  changed).
+- => Next: PLANNING SESSION for the guest-native 2P initiative - scope the
+  guest-side work, split it into small sessions each carrying measurable
+  value toward the final result, per-session acceptance (headless markers
+  AND play-level re-test). User explicitly deferred planning here: "For
+  now just document the decision and stop."
+
