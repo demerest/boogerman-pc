@@ -5983,3 +5983,31 @@ RETRACTED/SUPERSEDED markers.
   * => Next: user re-test of the s182 build (play truth decides; markers
     alone proved nothing three times). Gate holds until user-confirmed.
 
+## s183 — s182 re-test FAILED again; docs-only; rework options on the table
+  * User re-test 2026-12-22: "F-011/F-012 same behavior. don't see
+    improvements. no distinct animations for P2, P1 animations stil mirror
+    on P2." Fourth marker-vs-play gap (s132/s178/s181 before this); the
+    s182 fix claim is RETRACTED at play level. Docs-only session per user
+    ("just document"); no code/build/battery changes, playable NOT refreshed.
+  * Read-the-code mechanism for the perception (not guessed): the companion's
+    pick STATE follows P2's pad (ix/held from FF0504/FF050E, frame hook),
+    so state-level mirroring of P1 is NOT the defect; but (1) pose CONTENT
+    is P1's renders (the ring is learned from P1's SAT entries - the guest
+    keeps no pose bytes on object 2, s172/s179 ctx diff), (2) the ring cycle
+    clock is GLOBAL ((g_frame_count>>3)%rn), phase-locked to the guest's own
+    art cadence, and (3) an empty key's ring falls back to live-mirroring
+    P1's CURRENT entries. Net: the companion reads as a phase-locked clone
+    of P1 - "no distinct animations for P2" is inherent to the architecture,
+    not a gate bug. The s182 coherence work fixed fragmentation only.
+  * User asks whether the whole P2 display/animation approach should be
+    re-worked. Options recorded in ROADMAP Next Work: (a) host-owned cycle
+    clock + visual identity; (b) (a) + host-side pose timeline; (c)
+    guest-native 2P (cave-scale, boot/anchor-sensitive). Recommendation
+    (b) first; (c) only if guest-authentic P2 is wanted. USER DECISION
+    PENDING; gate holds either way.
+  * Docs: FEEDBACK F-011/F-012 REOPENED (2026-12-22) with the retraction +
+    rework pointer; ROADMAP gate + milestones; ANCHORS s182 block annotated
+    with the play-level retraction.
+  * => Next: user decision on the rework direction; then plan-mode the
+    chosen option with play-pattern acceptance checks (HARNESS s178 rule).
+

@@ -127,6 +127,18 @@ Keep ROMs out of report zips.
   from the set's own tile family + pick-time [COOP-TEAR] catcher (battery
   asserts zero, both platforms). Headless pixel proof: companion whole and
   coherent across stand/walk/crouch. User re-test pending.**
+  **REOPENED 2026-12-22 (s182 re-test):** user: "F-011/F-012 same behavior.
+  don't see improvements. no distinct animations for P2, P1 animations stil
+  mirror on P2." The s182 fix claim is RETRACTED at play level (fourth
+  marker-vs-play gap: s132/s178/s181 before this). s183 read-the-code facts
+  that explain the perception: the companion's PICK state does follow P2's
+  pad (ix/held from FF0504/FF050E), but the pose CONTENT is P1's renders
+  (ring learned from P1's SAT entries), the cycle clock is GLOBAL
+  ((g_frame_count>>3)%rn), and an empty key's ring falls back to a
+  live-mirror of P1's CURRENT entries - so the companion reads as a
+  phase-locked clone of P1, never as its own character. User asks whether
+  the whole P2 display/animation approach should be reworked; options +
+  recommendation live in ROADMAP Next Work (user decision pending).**
 
 ### F-013 — P2 companion always semi-transparent / blinking
 - **Reported:** 2026-12-20 (post-s174), playable build, US, PC. User:
@@ -215,6 +227,8 @@ Keep ROMs out of report zips.
   torn captures are rejected by the coherence gate, so rings hold whole
   poses only; pick follows the companion's OWN motion state as before.
   User re-test pending.**
+  **REOPENED 2026-12-22 (s182 re-test): see F-012 — same re-test, same
+  retraction, same rework question (shared status line there).**
 - **Status (s174 history):** fixed s174 — pending user play re-test. Root cause
   (diagnosed s174, probe-proven): the ring learn captured P1's SAT slots at
   POSE-CHANGE frames, where the guest builder had only partially written the

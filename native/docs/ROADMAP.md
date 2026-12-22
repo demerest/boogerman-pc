@@ -163,6 +163,10 @@ constants in ../tests/ANCHORS.md.
   gate + family-majority facing + [COOP-TEAR] catcher; headless pixel proof
   companion whole/coherent, TEAR=0; Win 87/91 (4 pre-existing drift) +
   Linux 77/77 ALL PASS, OFF hash EXACT both; user re-test pending).**
+  **s183 re-test FAILED again (fourth marker-vs-play gap): "same behavior,
+  don't see improvements; no distinct animations for P2, P1 animations
+  still mirror on P2" - s182 claim retracted at play level; docs-only
+  session; rework options below (user decision pending).**
   Next after the gate: d4(6) transition lifecycle, then d5 (ship).
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
@@ -211,6 +215,27 @@ majority (s_p1_face deleted). Pixel proof: chaos-probe captures 6500-7500
 show the companion whole/coherent in stand/walk/crouch; TEAR=0; rings stay
 full (14750 learned picks vs 7 live). NEXT = user re-test; gate holds until
 user-confirmed.**
+**RE-TEST 2026-12-22: FAILED AGAIN (fourth marker-vs-play gap) - "F-011/
+F-012 same behavior. don't see improvements. no distinct animations for P2,
+P1 animations stil mirror on P2." s182 claim retracted at play level; s183
+docs-only. READ-THE-CODE mechanism for the perception (s183): the companion's
+pick STATE follows P2's pad (FF0504/FF050E), but pose CONTENT is P1's
+renders (ring learned from P1's SAT entries), the cycle clock is GLOBAL
+((g_frame_count>>3)%rn), and an empty key falls back to live-mirroring P1's
+CURRENT entries => the companion reads as a phase-locked clone of P1, never
+its own character; the tear/coherence work fixed fragmentation, not
+independence. USER ASKS: re-work the whole P2 display/animation approach?
+Options (decision pending, gate holds): (a) HOST-OWNED ANIMATION IDENTITY -
+companion-owned cycle clock (phase per companion state entry, not global
+frame) + visual identity (palette/tile remap or distinct idle cadence);
+engine-only, small, keeps the ring as pose source. (b) (a) + host-side pose
+timeline (per-state entry ticks drive pick index). (c) GUEST-NATIVE 2P -
+duplicate the guest player routine for object 2 (real guest physics +
+animation); the guest keeps no pose bytes on object 2 (measured s172/s179),
+so this is cave-scale work touching boot/anchor-sensitive code - milestone-
+sized. RECOMMENDATION: (b) first (cheap, measurable: phase-diff marker +
+palette pixels + existing INDEP), (c) only if the user wants guest-authentic
+P2 and accepts the risk. NEXT = user decision; gate holds.**
 
 Closed: s134 EU audio interruptions gone (user PC+Deck re-test of
 v0.1.2); s137 public-safe package PUBLISHED as v0.2.0 (user-approved;

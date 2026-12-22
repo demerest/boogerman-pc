@@ -423,6 +423,15 @@ s182 F-011/F-012 torn-snapshot fix — coherence-gate constants + acceptance:
   live picks in the RE_TRACE smoke).
 - Capture-window facts: gameplay starts ~f6465 (attract loop); --capture-to
   ends the run only with --capture-out; RE_TRACE I/O starves turbo.
+RETRACTED 2026-12-22 (s183): play re-test of the s182 build still shows
+F-011/F-012 ("same behavior; no distinct animations for P2, P1 animations
+still mirror on P2") - fourth marker-vs-play gap. The constants/checks above
+remain valid battery facts (the coherence gate does stop torn picks), but
+the s182 fix claim does NOT hold at play level: the companion's pose content
+(P1-derived ring), global cycle clock and empty-ring live-mirror make it a
+phase-locked clone of P1 regardless of gate quality. Rework options (host-
+owned animation identity vs guest-native 2P) in ROADMAP Next Work; user
+decision pending.
 
 Launcher (Win only): menu idx7 CO-OP toggles OFF/COMPANION (A/START/LEFT/RIGHT);
 QUIT is idx8. COMPANION persists `[coop] mode = 1` + `[input.p2] device = 3`;
