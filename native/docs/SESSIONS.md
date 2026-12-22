@@ -6065,3 +6065,27 @@ RETRACTED/SUPERSEDED markers.
   AND play-level re-test). User explicitly deferred planning here: "For
   now just document the decision and stop."
 
+## s186 — guest-native 2P planning session (docs only; slices f1-f7 staged)
+
+- Executed the planning session deferred by the user in s185 ("careful
+  planning ... each session small enough but bringing value"). No code, no
+  battery run, no playable refresh (docs only).
+- Grounding re-read before staging: s183 option (c) wording; RAM_MAP
+  player facts (field logic 0080AE-0092xx A4=FF1A0E; 26 #FF1A0E
+  immediates; $FF0260 pointer variable with 3 readers = a partial
+  indirection already present; arena/allocator/create; $00453E + $0031B2
+  preserve a4); s160 cave + in-file free space; s172/s179 "guest keeps no
+  pose bytes on object 2"; legacy surface inventory (boogerman_coop.c
+  ring/render/clone machinery + GENESIS_COOP_* env knobs).
+- Staged plan recorded in ROADMAP Next Work 3f: f1 RE inventory (docs-
+  only output) -> f2 spawn+settle parity -> f3 locomotion -> f4 animation
+  parity -> f5 USER PLAY GATE (closes F-011/F-012) -> f6 interaction
+  carry-over (damage/leash/respawn) -> f7 retire legacy + ship. Rules:
+  one session per slice; battery Win+Linux + OFF hash EXACT every slice;
+  play-level re-test gates every user-visible slice (five marker-vs-play
+  gaps taught this); legacy host companion path stays live until f6
+  parity, retired at f7; engine-only first (hybrid patched-ROM deferred
+  per d2 precedent).
+- => Next: execute f1 (RE inventory of the player routine +
+  parameterization strategy, docs-only output).
+

@@ -177,6 +177,8 @@ constants in ../tests/ANCHORS.md.
   retracted. USER DECISION (s185): host-side companion-mirror route
   abandoned; guest-native 2P chosen for F-011/F-012. Docs-only; planning
   session next.**
+  **s186: guest-native 2P planning session DONE (Next Work 3f, slices
+  f1-f7); docs only, no code.**
   Next after the gate: d4(6) transition lifecycle, then d5 (ship).
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
@@ -264,6 +266,11 @@ NEXT = planning session for guest-native 2P: scope the guest-side work,
 split it into small sessions each carrying measurable value, define
 per-session acceptance; docs-only here, user deferred planning to a
 dedicated session ("just document the decision and stop").**
+**s186: PLANNING SESSION DONE (docs only). Guest-native 2P staged as Next
+Work 3f, slices f1-f7, each one small session with its own acceptance;
+legacy host companion path stays live until f6 parity, retired at f7;
+engine-only first (hybrid deferred); f5 = user play gate closing F-011/
+F-012. NEXT = execute f1 (RE inventory, docs-only output).**
 
 Closed: s134 EU audio interruptions gone (user PC+Deck re-test of
 v0.1.2); s137 public-safe package PUBLISHED as v0.2.0 (user-approved;
@@ -433,6 +440,10 @@ restaged d0-d5 / e1-e4).
       intro-card text table (~007495+); s158 labels rows "<world> <level>" in
       progression order (Boogerville..Pus Palace) + mode word.
    d. Local co-op mod — RESEARCHED s160, design chosen by the user:
+      **ROUTE RETIRED AT PLAY LEVEL s185/s186: the host-side companion-
+      mirror animation (d4(4)+ rings/clone) is superseded by the
+      guest-native 2P initiative in (f); the d0-d3 host facts and guest
+      RE below remain its foundation.**
       **COMPANION OBJECT** (the cheap "OR P2's pad into P1" shared-character
       variant was offered and REJECTED; making the player object itself
       generic — 154 absolute P1-pad reads + 26 `#FF1A0E` immediates + camera
@@ -678,6 +689,56 @@ restaged d0-d5 / e1-e4).
       e4. Ship LAN/direct-IP: launcher CO-OP → HOST / JOIN (IP:port) rows or
           env-only `GENESIS_NET_*` for the first cut, battery coverage on both
           platforms, PLAY.txt (port-forwarding reality documented), release.
+   f. GUEST-NATIVE 2P initiative — PLANNED s186 (user decision s185 after
+      the fifth marker-vs-play gap retired the host companion-mirror
+      route). Duplicate the guest player routine for object 2 in injected
+      68K so P2 physics + animation are guest-owned natively (s183
+      option (c)). Scale facts (measured, not guessed): guest keeps NO
+      pose bytes on object 2 (s172/s179 ctx diff) — pose state must be
+      duplicated too; player field logic = interpreter state machine
+      0080AE-0092xx with A4=FF1A0E (RAM_MAP); 26 × #FF1A0E immediates AND
+      a partial-indirection pointer variable $FF0260 (3 readers) already
+      exist; object arena FF1A0E..FF220E stride $58, allocator $002E30,
+      create $002CDA; ground clamp $00453E + dispatcher $0031B2 preserve
+      a4 (s168); cave $03003C is engine-only zero-fill (32,710 B), in-file
+      free space $01E1F0 (7,696 B) is the hybrid route; instruction_hook
+      is interp-only. Slices — each ONE session, small, with its own
+      acceptance; battery (Win+Linux, OFF hash EXACT) every slice;
+      play-level re-test gates every user-visible slice (s132 lesson:
+      play truth decides):
+      f1. RE inventory (research; docs-only output): locate the player
+          routine PCs + animation state words; enumerate every P1-specific
+          reference (pad reads FF0502/0508/050C, ctx immediates, camera,
+          SAT builder slot range); choose parameterization strategy (cave
+          copy with rewritten immediates vs re-pointing $FF0260-style
+          indirection) on measured evidence; record in RAM_MAP.
+          Acceptance: inventory + strategy committed; no code.
+      f2. Spawn + settle parity: object 2 exists and falls/settles/climbs
+          with real guest physics. Acceptance: s168-style collision probe
+          markers (settle/staircase/apex) + battery.
+      f3. Locomotion: P2 pad (FF0504/050A/050E) drives object 2
+          walk/jump/crouch through the duplicated input path.
+          Acceptance: displacement traces per action + INDEP marker +
+          battery.
+      f4. Animation parity: duplicated render builder writes object 2's
+          OWN pose into free SAT slots from object 2's own animation
+          state. Acceptance: pose-family trace + headless pixel proof of
+          whole, P2-independent poses + battery.
+      f5. USER PLAY GATE: re-test of the f4 build; F-011/F-012 close only
+          on user confirmation (the gate that failed 5x on markers).
+      f6. Interaction carry-over for object 2: damage/invuln (d3 equiv),
+          camera leash (d4(3) equiv), transition respawn (the s170
+          arena-churn hazard). Acceptance: per-item probes + battery.
+      f7. Retire + ship: retire the host companion ring/render-clone path
+          (boogerman_coop.c ring machinery) ONCE f6 parity holds (legacy
+          stays live until then so co-op never regresses), battery
+          extension, EU decision, playable refresh, version bump.
+      Out of scope for v1: hybrid patched-ROM profile (engine-only first,
+      d2 precedent); M7e online (unchanged). RISK register: boot/anchor
+      sensitivity (OFF must stay byte-identical), level-commit arena wipe
+      (s163 120-frame rule), SAT slot budget (P1 uploader 21-28; clone
+      pool 76-79 precedent), interp-only hook (engine patches g_rom).
+      NEXT = execute f1.
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.
