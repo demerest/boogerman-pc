@@ -179,6 +179,16 @@ constants in ../tests/ANCHORS.md.
   session next.**
   **s186: guest-native 2P planning session DONE (Next Work 3f, slices
   f1-f7); docs only, no code.**
+  **s187: guest-native 2P f1 RE inventory DONE (docs only): dispatcher
+  head 0080AE-009300 fully inventoried (54 absolute pad reads, 25
+  per-object flag sites, 41 continuation-PC immediates, ZERO ctx
+  immediates — A4-relative; cluster ~0080AE-00D2xx ≈ 20.8KB fits the
+  32,710B cave); builder pinned by OBJ-TL taps (sweep $004882 -> tile
+  writer $0048E0, SAT write site $004956, slots 21-28 rewritten every
+  frame, per-tile descriptor pattern word @ A0+$18CE = the animation
+  state; FF06D0 ticker NOT the driver); all callees object-generic;
+  STRATEGY = cave copy with rewritten immediates (Option A, evidence +
+  open items in RAM_MAP s187). NEXT = f2.**
   Next after the gate: d4(6) transition lifecycle, then d5 (ship).
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
@@ -706,13 +716,21 @@ restaged d0-d5 / e1-e4).
       acceptance; battery (Win+Linux, OFF hash EXACT) every slice;
       play-level re-test gates every user-visible slice (s132 lesson:
       play truth decides):
-      f1. RE inventory (research; docs-only output): locate the player
-          routine PCs + animation state words; enumerate every P1-specific
-          reference (pad reads FF0502/0508/050C, ctx immediates, camera,
-          SAT builder slot range); choose parameterization strategy (cave
-          copy with rewritten immediates vs re-pointing $FF0260-style
-          indirection) on measured evidence; record in RAM_MAP.
-          Acceptance: inventory + strategy committed; no code.
+      f1. DONE s187: RE inventory + strategy (docs only; the full tables
+          live in RAM_MAP s187). Dispatcher head 0080AE-009300: 54 pad
+          reads (FF0502 x31 / FF050C x21 / FF050E x2 combo quirk), 25
+          per-object flag sites (FF0266 x11, FF0248 x8, FF0240 x4,
+          FF0268 x2), 41 continuation-PC immediates -> (72,A4), ZERO ctx
+          immediates (A4-relative) + zero camera reads; the cluster spans
+          ~0080AE-00D2xx ≈ 20.8KB, fits the 32,710B cave. Builder pinned
+          by OBJ-TL taps: sweep $004882 -> tile writer $0048E0, write
+          site $004956, slots 21-28 rewritten EVERY frame, per-tile
+          descriptor pattern word @ A0+$18CE = the animation state
+          (producer PC = f4 RE); FF06D0 ticker NOT the driver. All
+          callees verified object-generic. STRATEGY = Option A: cave copy
+          with rewritten immediates (P1 bytes untouched; rewrite map
+          machine-verifiable); Option B (in-place generalisation)
+          rejected — no ON-path P1-identity anchor coverage.
       f2. Spawn + settle parity: object 2 exists and falls/settles/climbs
           with real guest physics. Acceptance: s168-style collision probe
           markers (settle/staircase/apex) + battery.
@@ -738,7 +756,7 @@ restaged d0-d5 / e1-e4).
       sensitivity (OFF must stay byte-identical), level-commit arena wipe
       (s163 120-frame rule), SAT slot budget (P1 uploader 21-28; clone
       pool 76-79 precedent), interp-only hook (engine patches g_rom).
-      NEXT = execute f1.
+      NEXT = execute f2.
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

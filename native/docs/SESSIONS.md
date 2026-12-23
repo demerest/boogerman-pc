@@ -6089,3 +6089,68 @@ RETRACTED/SUPERSEDED markers.
 - => Next: execute f1 (RE inventory of the player routine +
   parameterization strategy, docs-only output).
 
+## s187 — guest-native 2P f1 RE inventory + strategy (docs only)
+
+- Executed ROADMAP Next Work 3f slice f1 (s186's "NEXT = execute f1").
+  No code, no battery, no playable refresh (docs only; the f1 acceptance
+  "inventory + strategy committed" is this commit).
+- METHOD: static disasm (`tools/s70-disasm.ps1`, headless-Chrome 68k) of
+  the dispatcher head 0080AE-009300 + the builder region + the callee
+  helpers (captures `s187d1-d9`); runtime OBJ-TL write taps on the SAT
+  pattern words FF151A-FF1552 + ticker FF06D0 (`tools/s187-sat-tap.input`,
+  engine build 12/22, coop OFF, 8001 frames, RUN_DONE clean).
+- Results (full tables in RAM_MAP s187):
+  * The dispatcher head is fully A4-relative for ctx (ZERO #FF1A0E
+    immediates); the P1-specific set = 54 pad reads (FF0502 x31, FF050C
+    x21, FF050E x2 — the guest's own quirk: P1's combo test reads P2's
+    change mask) + 25 per-object flag sites (FF0266 x11, FF0248 x8,
+    FF0240 x4, FF0268 x2) + 41 continuation-PC immediates -> (72,A4).
+    Continuations span up to ~00D2xx => the cluster is ~20.8KB, fits the
+    32,710B cave. FF0508 unused (change masks precomputed by 0058B6).
+  * Builder pinned: sweep $004882 (row list @ $FF2212) -> tile writer
+    $0048E0; SAT write site $004956 writes ALL EIGHT pattern words every
+    frame (7268x each over 8001 frames); per-tile descriptor table
+    (stride 2): flags @+0x16EE, worldX @+0x178E, worldY @+0x182E,
+    PATTERN @+0x18CE (= the animation state; producer PC unresolved ->
+    f4 RE), size @+0x196F. Camera window tests on FF0698/FF069A + scroll
+    regs FF067C/7E/76 (shared camera — object 2 rides it). FF06D0 "anim
+    ticker" is NOT the driver (46 writes/8001f; builder never reads it).
+    Secondary SAT writers 0072FC/007264 (level-card re-park family, s80)
+    recorded — f4 must not race them.
+  * Every dispatcher callee verified object-generic: overlap queries
+    00405A/004212/0042F6 = A4 collision box + shared chain head + type
+    arg; helpers 003304/003310/0033EA/003806/00413E/00453E/004970/
+    yields/003A2E hit gate = A4-relative or $FF0000 base — zero
+    P1-specific absolutes (grep s187d7/d8/d9). The copy calls them as-is.
+  * STRATEGY: Option A ADOPTED — cave copy of the cluster with rewritten
+    immediates {pads -> P2 words (FF0502->FF0504, FF050C->FF050E,
+    FF050E->FF050C symmetric), per-object flags -> new obj-2 words,
+    continuation PCs -> +delta}; shared callees/resources kept. P1's
+    bytes untouched => zero P1-regression risk under ON + trivial OFF
+    guarantee (d2/d3 precedent); the rewrite map is machine-verifiable
+    (disasm diff copy-vs-original: every differing site in one of the
+    three classes). Option B (in-place generalisation) REJECTED: no
+    ON-path P1-identity anchor coverage for 54+ in-place pad rewrites on
+    P1's hottest path. $FF0260 indirection is not a 2P mechanism (one
+    variable, two simultaneous objects).
+  * Current-truth corrections folded in: object create = $002CDA (row
+    still carried the stale s77 $011104); rows added for dispatcher
+    $0031B2, player action dispatcher $0080AE, sprite builder, and the
+    P1-scoped flag words FF0268/FF0240/FF026C/FF026E.
+- Pitfalls: (1) WSL objdump has no m68k target ("can't use supplied
+  machine 68000") — s70-disasm stays the m68k tool; (2) s70 desyncs on
+  some builder-range bytes (dc.w artifacts 004890/0048A0/0048BC; fused
+  MOVE forms 004956/00495C) — the tap PCs + the re-synced 0048E0 decode
+  are the authority; `LEA $FF2212,A2` is an inferred reading; (3) the
+  first OBJ-TL taps land at f=78 (boot-phase zero writes) — the gameplay
+  window (~f6000+) is where pose values land; (4) 008268 writes attract
+  mode $34 from a dispatcher state (shared-mode hand-off, -> 00A32C =
+  the demo-controller overlap target) — flagged for f6 ownership.
+- Tooling: `tools/s187-sat-tap.input` (tap probe, kept per HARNESS §8);
+  disasm + tap log in captures-us (gitignored). RUNS: 1 engine tap run
+  (8001 frames, RUN_DONE clean). No engine change.
+- => Next: execute f2 (spawn + settle parity: object 2 exists and
+  falls/settles/climbs with real guest physics; s168-style markers +
+  battery). f2 inputs per RAM_MAP s187: per-object-2 flag-word selection
+  + spawn design, FF026C/FF026E semantics, tail-span reference scan.
+

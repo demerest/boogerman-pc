@@ -25,6 +25,7 @@ level config), s75 (HUD), s91 (flush chain).
 | lives | $FF022E | byte BCD; inc 0035A2 / dec 0035C4 (stores 0035BC/0035DC); game-over check 00A234 = `CMPI.W #0,(FF022E)` — a WORD compare (lives byte is the HIGH byte; s148's word pin 0x0002 kept it nonzero while the HUD byte read 0) | s75/s79/s150 |
 | cape hit counter (TRUE health) | $FF1A3E | player ctx+0x30 WORD: 2=red cape (2 hits), 1=yellow (1 hit), 3=flickering (extra cape, 3 hits), 0=death→respawn. Contact hits `SUB.W D0,(48,A0)` clamp 0 (0036E4/003734/003780, D0=1); reinit 007FD8=2; death fade reuses the word (003680 states 2/3; wipe 002F4A=FFFF). s148 "health" pin hit FF023E instead — inert (F-005) | s150 |
 | player hit flag | $FF0266 | word; set 1 on player contact (0036D8/00372E/00377A, gated by invuln 0248), cleared 00A040 (~2f pulse); dispatcher states TST it to branch hurt handling | s83/s84/s150 |
+| P1-scoped interaction flags | $FF0268 (dispatcher sets 1: 008896/0088A8), $FF0240 (CMPI.B #1 in flick states 008EE0/008F10/009214/009244; cleared 00A070 end-phase), gate words $FF026C/$FF026E (dispatcher head 0080AE-008116 via 00405A type queries 0x52/0x56; semantics TBD) | the guest-native-2P copy must privatize these per object (s187 inventory) | s96/s187 |
 | fade/respawn state | $FF024A | byte FE=death fade (003680), 01=hurt fade (00A062); word FFFF=respawn (00A17E). **Field steady state = FF00** (level reinit 005832 sets the FF byte; the field path never clears it — demo path clears via 0055FA) | s79/s150 |
 | burp charge meter (C attack; s75 "health" label corrected) | $FF023E | byte, max 0x20; start gate >=4 (009830/009AB2); holding C drains 1 per alternate tick (009C5A `SUBI.B #1`), release fires (009C6A → resume AACE); enemy contact -1/-4 gated !=0 (00F2C8/00F40A/00F8C4/00FA0A/012380/012510); pickup 003660 +8 BCD clamp 0x20; 0 = weakened pose, never kills alone — death is cape-counter-driven, not this bar. s151 INFINITE BURPS pins this byte | s75/s150/s151 |
 | burp charge-tick parity | $FF023F | bit7 toggled by `SUBI.B #80` at 009C4E each charge tick; the meter drain (009C5A) runs on alternate ticks (BNE 009ADC skips when bit7 was clear). NOT health (s148's word pin stored 0x20 here); do NOT pin (charge cadence) | s150/s151 |
@@ -59,7 +60,10 @@ level config), s75 (HUD), s91 (flush chain).
 | mode dispatch | 00515A: 006EFE[mode*2] → 09CBC4[N*4] → decompress → FF0A50 (even modes 00..36) | s126 |
 | flush chain | 00882A counter++ / 008832 mode←(0A98) / 00883C 284\|=5; head 008848 → 00CAD0 chunks → 008238 fade-wait | s91/s93 |
 | coroutine yields | 49B0 / 31E0 / 3A14 (`move.l (a7)+,(slot,a4); rts`); resume 014CC2 | s104/s119 |
-| object create | 011104 | s77 |
+| object create | 002CDA (s163 correction; 011104 is mid-instruction def-block data); D0=spawnX D1=spawnY D3=type index (ROM 003848 table; player 0x14) D4=flags2 D7=spawn-slot | s77→s163 |
+| object dispatcher (main layer) | 0031B2 (s163 correction; 000BEC = camera scroll-limit); walks the chain from FF1A0E, tail-JMPs ctx+4 with A4=ctx; yield JSR 0031E0 | s163 |
+| player action dispatcher (coroutine entry) | 0080AE (head 0080AE-009300 fully inventoried s187; continuation-PC span ~00D2xx; states: idle 008156, combo 0082AA, crouch 008642, walk 0089C6, jump 00902A, fart boost 009168/009180; attack callees burp 009806 / flick 009EF2) | s81/s187 |
+| player sprite builder | sweep 004882 (row list @ $FF2212) -> tile writer 0048E0; SAT write sites 004952 (Y) / 004956 (pattern) / 00495C (size); slots 21-28 rewritten EVERY frame; per-tile descriptor pattern word = animation state @ A0+$18CE | s169/s187 |
 | guest ground clamp | 00453E: col=(X>>4)*2, row=Y1>>4 (Y1=ctx+$26 feet); map base $FF0A38 (abs long), row width $FF06C4 (682B), rows $FF0A7A (21); tile word at base+row*width+col*2; solid=(tile&$FC00)>=$4000; scans rows r0-1..r0 ONLY; surface=(r+1)*16-h; d3=surface-Y1<0 => +d3 to $24(y0)/$18(wy)/$26(y1)/$1E(dy), zero $38(vy), return 1. Ride pre-check $004744 at entry (dy<0 -> $3F5A; dy==0 -> $47EE return-0 skip; ride -> push up + zero vy + return 1 @ $47C8). h from the $00F58 table — static decode UNRESOLVED (predicts 35 for C043, runtime effective 16; s168 residual): do NOT replicate — the co-op cave JSRs $00453E directly (dispatcher a4=ctx, clamp preserves a4) | s168 |
 | damage / death | contact hit routines 0036BA/0036F4/003744 → 0266=1 + `SUB.W D0,(48,A0)` cape counter (0036E4/003734/003780); death handler 003680 (fade states); 0037C0 = score BCD add, NOT damage (s77 mislabel corrected s150); 003790 = word table lookup FF028C→FF02A0 (SFX), NOT health-setter | s75/s79/s150 |
 | sound-driver interp excursion | 014AF0 (dispatch @098A30) | s115/s118 |
@@ -2317,3 +2321,139 @@ clip-to-4 pool (5-7-tile walk frames stored as 4-tile subsets).
 - **A/B knob:** GENESIS_COOP_NO_RING=1 forces the s169 live-mirror path
   (diagnose only). Evidence: `captures-us/s174/repro-fix2.log` +
   `png-fix2` f7375/f7400/f7525 (whole poses == the no-ring control).
+
+## s187: guest-native 2P f1 — player-routine RE inventory + parameterization strategy (US)
+(2026-12-23). Docs-only research session (ROADMAP Next Work 3f slice f1).
+METHOD: static disasm (`tools/s70-disasm.ps1`, headless-Chrome 68k) of the
+dispatcher head range + the builder region + the callee helpers, PLUS runtime
+OBJ-TL write taps on the SAT pattern words (`tools/s187-sat-tap.input`,
+engine build 12/22, coop OFF, 8001 frames, RUN_DONE clean). No code, no
+battery (nothing changed). Disasm artifacts `captures-us/s187d1-d9` +
+tap log `captures-us/s187tap.log` (gitignored captures; reproducible).
+
+### Player routine map
+- **Coroutine entry 0080AE; head range 0080AE-009300 fully measured.** The
+  continuation-PC immediates written to ctx+(72,A4) span A492/A4A8/A638/
+  A684/A69A/A870/AA9A/A924/A94A/ABFE/ADDE/AD04/AD4A/AD90/AE6A/AF54/B848/
+  B85E/B9EE/BA04/BA12/CA8C/CAD0/CC16/CD4E/CD7E/CF70/CEF8/D202 ⇒ the player
+  coroutine cluster is contiguous ~0080AE-00D2xx ≈ 20.8KB; the attack
+  subroutines (burp 009806, flick 009EF2) and the burp anim stages
+  (B38E/B47E/B588, s81) lie INSIDE that span. A cave copy fits
+  ($03003A-$037FFF = 32,710 B, s160/s163).
+- States re-confirmed with the head disasm (s81 labels hold): idle 008156
+  (combo test at 008156 reads **FF050E** — P2's change mask — the guest's
+  own P1 combo quirk, second read at 00831E), A+B+C combo launch 0082AA
+  (pokes (54/56,A4) velocity ±$F800/$0800), START-ish/ext-button state
+  008334 (FF050C bit12; TST FF0266 -> 00A03A hurt path), crouch 008642,
+  walk 0089C6, jump 00902A, fart boost 009168/009180, air flick 0091E4.
+  State-setup blocks write type (46,A4)=$14 (player) + hit gate (44,A4)=1
+  (ctx+$2C/$2E, s163/s164) — A4-relative.
+- 008268 `MOVE.W #34,(FF0244)` (attract-demo mode write) is a standalone
+  hand-off state -> 00A32C, the same target as the type-0x2E demo-controller
+  overlap check (00823C-008244) — a SHARED game-mode transition; object 2's
+  copy inherits it (edge case for f6: who owns the demo hand-off).
+- Physics/dispatch/integration object-generic (s163: dispatcher $0031B2,
+  integration $002752, clamp $00453E preserves a4) — unchanged.
+
+### Sprite builder (the animation materialiser) — pinned by taps
+- **Per-frame builder = sweep $004882 -> tile writer $0048E0.** The sweep
+  walks the row-descriptor list at **$FF2212** (A2; per row: base (64),
+  count (66)) and BSRs 0048E0 per row (D1 = count; A0 = tile-table base,
+  +2/tile; A1 = SAT entry base). SAT write sites: 004952 (Y word, $0180
+  when culled), **004956 (pattern word — the tap PC)**, 00495C (size byte).
+  A1 base $FF00A8 = the entry-21 SAT base ($FF00A8+$146E = $FF1516 = entry
+  21 Y); the park loop (D3=58) covers slots up to 79.
+- **Tap evidence (8001 frames):** pc=004956 wrote ALL EIGHT pattern words
+  (FF151A..FF1552) 7268x each = every frame — the builder rewrites the
+  whole 21-28 range per frame; the live subset = the current pose (s169).
+  Secondary writers: 0072FC (188x/entry — the level-card re-park family,
+  s80 0072CC/0072D4) and 007264 (94x, entry 21 only) — rare rewrites f4
+  must not race.
+- **Per-tile descriptor table (A0-relative, stride 2/tile):** flags byte
+  @ +0x16EE (bit0 = visible test, bit2 = hide test; fail -> park), worldX
+  word @ +0x178E, worldY word @ +0x182E, **pattern word @ +0x18CE = the
+  animation frame (the tile's pose state)**, size byte @ +0x196F.
+- **Camera:** window tests worldX - camX($FF0698) in [-$20,$160) and
+  worldY - camY($FF069A) in [-$20,$100); SAT X/Y computed through the
+  scroll registers FF067C/FF067E (+FF0676 Y add) — the single shared
+  camera; object 2 rides the same camera (consistent with the d4(3)
+  leash decision).
+- **Animation state = the descriptor pattern word; the producer PC is NOT
+  yet identified (f4 RE).** $FF06D0 ("anim ticker", s68) is NOT the driver:
+  46 writes in 8001 frames (0018CA x42, 00170C x4, 00026C x1 boot) and the
+  builder never reads it. Object 2 has no descriptor rows (s172/s179) ⇒ f4
+  must duplicate the descriptor PRODUCER + give object 2 a row + free SAT
+  slots (the 76-79 clone precedent retires at f7; slots 29-75 unused by
+  the player builder).
+- Decode caveat: s70 desyncs on some builder-range bytes (dc.w artifacts
+  004890/0048A0/0048BC; fused MOVE forms at 004956/00495C) — the tap PCs
+  + the re-synced 0048E0 decode (s187d3) are the authority; `LEA $FF2212,
+  A2` is an inferred reading of 45F9 00FF 2212.
+
+### P1-specific reference inventory (dispatcher head 0080AE-009300, measured)
+| Class | Sites | Copy rewrite (object 2) |
+|---|---|---|
+| pad held FF0502 | 31 | -> FF0504 (P2 held) |
+| pad change FF050C | 21 | -> FF050E (P2 mask) |
+| pad combo FF050E (quirk: P1 reads P2's mask; 008156/00831E) | 2 | -> FF050C (symmetric swap; self-mask FF050E alternative — f3 decision) |
+| pad prev FF0508 | 0 | n/a (change mask precomputed by 0058B6) |
+| hit flag FF0266 (TST) | 11 | -> per-object-2 hit word (new RAM; f2) |
+| FF0268 (MOVE #1) | 2 | -> per-object-2 word (f2) |
+| invuln FF0248 (CMPI) | 8 | -> per-object-2 invuln word (f2; FF0248 also gates the fade — must not be shared) |
+| FF0240 (CMPI.B #1) | 4 | -> per-object-2 word (f2) |
+| continuation PC -> (72,A4) (MOVE.L/CMPI.L) | 41 (head) | -> +cave_delta (mechanical; tail span proportional, f2 scan) |
+| gate words FF026C/FF026E (head; via 00405A type queries 0x52/0x56) | 5 | semantics TBD (f2); privatize if per-object |
+| shared resources FF023C/FF023E (throws/burps) | 8 | KEEP shared (d4(3) resource policy) |
+| mode/level globals FF0244 (x1 write #34), FF0258, FF0A98, FF0284 | 4 | KEEP shared (single game state) |
+| ctx immediates #FF1A0E | **0** | n/a — the head dispatcher is fully A4-relative |
+| camera reads | 0 (head) | n/a (builder only; shared camera) |
+
+### Object-generic callees (verified — no rewrite in the copy)
+- Overlap queries **00405A** (D0 = type; A4 collision box + chain head via
+  A0=$FF1A0E + type (46,A0)), **004212**, **0042F6** (also tests (8,A4)
+  bit11) — same shape: A4 + shared chain + type arg (s187d4/d5/d6).
+- Action/physics helpers: 003304/003310/0033EA (A1=$FF0000 work-RAM base,
+  s187d7), 003806 (s187d8), 00413E (chain-head A0, s187d9), clamp 00453E
+  (s168), sub-layer 004970 (A4), yields 0031E0/003A14/003ABE/003BA4 (A4),
+  hit gate 003A2E (reads ctx+$2C, s164). Grep over s187d7/d8/d9: only the
+  chain-head constant + the $FF0000 base — zero P1-specific absolutes.
+
+### Strategy decision (measured): CAVE COPY with rewritten immediates
+**Option A (ADOPTED):** copy the cluster 0080AE-00D2xx to the cave; rewrite
+{pad words -> P2 words, per-object flag words -> new obj-2 words,
+continuation PCs -> +delta}; keep the shared callees/resources. Object 2 =
+a real guest object (create $002CDA, type 0014, arena slot, 120-frame
+settle rule s163) whose resume points at the cave copy; the dispatcher
+$0031B2 already tail-JMPs ctx+4 with A4=ctx (d2 precedent).
+EVIDENCE: (1) the head dispatcher has ZERO ctx immediates (A4-relative) —
+the copy's ctx handling is free; (2) the P1-specific set is countable and
+regex-rewritable (54 pads + 25 flag sites + 41 continuation immediates in
+the head; tail proportional); (3) every callee verified A4-relative;
+(4) P1's bytes stay untouched ⇒ zero P1-regression risk under ON and the
+OFF guarantee is trivial (no patch when OFF — the d2/d3 precedent);
+(5) the cluster ≈ 20.8KB fits the 32,710B cave; (6) the rewrite map is
+machine-verifiable: a disasm diff of copy-vs-original must show every
+differing site in one of the three rewrite classes.
+**Option B (REJECTED):** in-place generalisation (one shared code path, no
+divergence) — rejected because it rewrites 54+ pad reads and the flag
+words IN PLACE on P1's hottest code path, and ON-path P1 identity has NO
+anchor coverage (the battery proves the OFF hash only) ⇒ a heavier
+verification burden on the most behaviour-critical code, for a divergence
+gain that (6) already neutralises. The $FF0260 indirection precedent
+(3 readers) is NOT a 2P mechanism (one variable cannot serve two
+simultaneous objects) and stays a curiosity: absolute ctx reads are rare
+(zero in the head range).
+
+### Open for f2
+- Per-object-2 flag words: pick free RAM (FF22xx gaps / unused object-2 ctx
+  offsets — the companion ctx is "position/box/free-timer/velocity only",
+  s172) + the spawn design (type, slot, settle gate).
+- FF026C/FF026E semantics (via the 00405A type 0x52/0x56 queries).
+- Tail-span (00A4xx-00D2xx) reference scan — same method (disasm + grep),
+  mechanical; sizes the full rewrite map.
+- The 008268 attract hand-off + the 00A32C demo-ctrl target: shared-mode
+  ownership for object 2 (f6 candidate).
+
+Tooling: `tools/s187-sat-tap.input` (tap probe); `captures-us/s187d1-d9`
++ `s187tap.log` (gitignored). RUNS: 1 engine tap run (8001 frames,
+RUN_DONE clean). No engine change; no battery (docs-only).

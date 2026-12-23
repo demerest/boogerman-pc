@@ -1,0 +1,34 @@
+# s187 f1 RE: locate the PLAYER sprite builder PC + animation state words.
+# Method: GENESIS_OBJ_TL write taps on the SAT mirror pattern words of
+# entries 21-28 ($FF146E + n*8, +4 = pattern; s169 proved the player uploader
+# writes 21-28) + the anim ticker $FF06D0. The taps report the writer PC of
+# every pattern word write => the builder PC + which entries are live per pose.
+# No coop (default OFF); P1 only; guest's own builder.
+# Phases: idle (stand) -> jump (PRESS B 2) -> walk (HOLD RIGHT 60) -> crouch.
+# Prefix = s169 gameplay entry (attract -> START -> crawl -> mode 10 field).
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+# --- phase: idle / stand pose ---
+WAIT 20
+# --- phase: jump ---
+PRESS B 2
+WAIT 12
+WAIT 60
+# --- phase: walk right ---
+HOLD RIGHT
+WAIT 60
+RELEASE RIGHT
+WAIT 20
+# --- phase: crouch ---
+HOLD DOWN
+WAIT 20
+RELEASE
+WAIT 10
+# Run on to --capture-to so RUN_DONE lands after the last phase.
