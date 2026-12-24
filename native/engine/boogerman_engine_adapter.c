@@ -16,6 +16,7 @@
 #include "native_call_frame.h"
 #include "boogerman_video.h"
 #include "boogerman_coop.h"
+#include "boogerman_coop2.h"
 #include <stdio.h>
 
 /* s148 M7b cheat pins live in boogerman_video.c (boogerman_cheats_frame),
@@ -41,6 +42,12 @@ static int engine_ws_hook(uint32_t pc) {
      * host-side only (glue_peek/poke), so it adds no guest instructions. */
     if (pc == 0x000776 && boogerman_coop_active()) {
         boogerman_coop_frame();
+        return 0;
+    }
+    /* s188 f2: guest-native object 2 shares the $000776 seam; the gates are
+     * mutually exclusive (coop2 requires legacy coop OFF — f5 chains them). */
+    if (pc == 0x000776 && boogerman_coop2_active()) {
+        boogerman_coop2_frame();
         return 0;
     }
     if (pc == 0x000782 && boogerman_coop_active()) {
@@ -205,7 +212,8 @@ void recomp_call_addr(uint32_t addr) { engine_interp(addr); }
 int game_dispatch_table_size(void) { return 0; }
 uint32_t game_dispatch_table_addr(int i) { (void)i; return 0; }
 int game_instruction_hook_site(uint32_t pc) {
-    if (pc == 0x000776 && boogerman_coop_active()) return 1;   /* s163 d2 */
+    if (pc == 0x000776 && (boogerman_coop_active() ||
+                           boogerman_coop2_active())) return 1;   /* s163 d2 / s188 f2 */
     if (pc == 0x000782 && boogerman_coop_active()) return 1;   /* s163 d2 render */
     if (pc == 0x0048D6 && boogerman_coop_active()) return 1;   /* s177 F-013 unpark */
     if (pc == 0x0048DE && boogerman_coop_active()) return 1;   /* s177 F-013 relink */

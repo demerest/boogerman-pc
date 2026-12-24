@@ -1,0 +1,43 @@
+# s188 f2 probe: guest-native object 2 (coop2) physics markers.
+# Env: GENESIS_COOP2=1 arms (legacy coop OFF); GENESIS_COOP2_SPAWN_X/Y
+# override the spawn (platform/STAIR run: Y=90). The APEX marker is driven by
+# REAL guest input on PLAYER 2: the site generator's PAD class swaps the
+# copy's pad reads to the P2 words (FF0502->FF0504 held, FF050C->FF050E
+# change, FF050E->FF050C — legacy-companion routing, RAM_MAP s188), so the
+# copy's B-edge check (00951C, now FF050E&$10) needs port-B input. RIGHT
+# enters walk, B fires the guest jump state 00902A — obj2 jumps with the
+# guest's own physics (a host-side vy/impulse kick cannot accumulate: the
+# jump state's subi #$900 vs the $26D4 gravity add cancel exactly).
+# Prefix = s166/s168 stable (attract -> START -> crawl -> mode 0x10 field).
+# coop2 installs after 120 stable gameplay frames (host gate); the stub spawns
+# obj2 (create $002CDA, resume = cave copy 030200) 32px above P1's ground row.
+# Markers: [COOP2] obj2 ctx= / [COOP2-SETTLE] wy= (imp==0 x8) / [COOP2-STAIR]
+# (settle wy < $C0) / [COOP2-APEX] (vel sign flip).
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+# settle window: install (120f stable) + stub spawn + fall + 8f episode
+WAIT 500
+# apex window: PLAYER 2 drives obj2's copy (PAD-swapped P2 words): RIGHT
+# hold, then the B-edge fires the guest jump state; rise -> vel flip (APEX)
+PLAYER 2
+HOLD RIGHT
+WAIT 30
+PRESS B 6
+WAIT 200
+RELEASE RIGHT
+WAIT 100
+PLAYER 1
+# terrain sanity: P1 walks right; obj2 settles
+HOLD RIGHT
+WAIT 120
+RELEASE RIGHT
+WAIT 200
+WAIT 2
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints.

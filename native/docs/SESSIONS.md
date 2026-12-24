@@ -6154,3 +6154,77 @@ RETRACTED/SUPERSEDED markers.
   battery). f2 inputs per RAM_MAP s187: per-object-2 flag-word selection
   + spawn design, FF026C/FF026E semantics, tail-span reference scan.
 
+## s188 — guest-native 2P f2: cave-copy object 2 (impl + probe + battery GREEN)
+
+- Executed ROADMAP Next Work 3f slice f2 (s187's "NEXT = implement f2").
+  f2 acceptance MET: s168-style collision probe markers (settle/staircase/
+  apex) fire from the guest's own physics on both spawn variants + battery
+  green both platforms (Win 102 checks, 98 PASS + only the 4 pre-existing
+  hybrid-drift FAILs; Linux 88/88; OFF f13000 hash EXACT both).
+- IMPLEMENTATION (Win build clean — all 3 targets relinked):
+  * Site table: 264 sites (`boogerman_coop2_sites.h`, generated); install
+    self-check + residual scan clean (264 sites, 0 residual).
+  * Stub $034000 (270 B, `tools/s188-coop2-cave.asm` assembled by
+    `s163-asm68k.py`): create $002CDA type **5** — the first probe ran
+    type 2 and the $4970 animation-handler gate `cmpi.w #$4,(2,A4)`
+    skipped the whole handler chain (impulse set, no lift, no jump);
+    frame-table ptr (4E,A4) = FF1A5C ($4B8C, called by the $AA9A handler,
+    reads (4E,a4); create leaves 0 => garbage fetches); resume = 0x030200;
+    cull-pin bit6; hit gate (2C,A4)=0 (design said 1 — the FF0266
+    producer's object-generality is unverified, f6); health 5; spawn words
+    = cave data $034200/$034202 (engine-poked at install; the design's
+    FF024E/FF0250 are guest-used by the mode-init writes); env
+    GENESIS_COOP2_SPAWN_X/Y (hex) override.
+  * Engine: `boogerman_coop2.c/h` — install behind the 120-frame
+    settled-arena gate (s163 lesson), $000776 hook via the adapter seam
+    (legacy-coop-exclusive), ctx located by the resume-in-copy-range scan,
+    markers [COOP2-SETTLE] (imp==0 x8 frames) / [COOP2-STAIR] (settle
+    wy < $C0) / [COOP2-APEX] (vy sign flip). All TEMP debug removed before
+    the final build.
+  * Probe input `tools/s188-coop2-probe.input`: PLAYER 2 window (the site
+    generator's PAD class routes the copy's pad reads to the P2 words
+    FF0504/FF050E — an early probe ran PLAYER 1 and obj2 never reacted);
+    RIGHT walk + B jump fires the guest jump state $00902A.
+- PROBE EVIDENCE (p5/p6 logs, --capture-to 8300; debug build — the marker
+  path is identical to the clean build): ground spawn X=0098/Y=00C0 =>
+  SETTLE wy=$E8, APEX wy=$B4 (52px rise), re-SETTLE $E8; platform spawn
+  X=0300/Y=0090 => SETTLE+STAIR wy=$A8, APEX wy=$74; ctx=$FF1B6E,
+  resume=$0312BA on both.
+- RE facts (RAM_MAP s188 "f2 implementation" addendum): ctx+$38 = Y
+  IMPULSE (transient; $26D4 clamps ±ctx+$3C, sign-flips by ctx+8 bit12,
+  adds to velocity); ctx+$34 = Y VELOCITY (8.8 persistent; $2752 folds
+  the integer part into wy ctx+$18, zeroes the impulse) — CONFLICTS with
+  the s163-era note above (the Y pair is swapped there); the s188 disasm
+  sweep supersedes it and the markers are symmetric under the swap (the
+  battery is unaffected either way); the full X/Y word layout = f3. The
+  jump state's per-iteration `subi #$900,(0x38,A4)` cancels $26D4's
+  FF0A52 gravity add exactly => a host vy/impulse kick cannot accumulate;
+  the apex marker needs REAL P2 input.
+- Battery: sections ADDED (Win s188cg/s188cp; Linux s188lcg/s188lcp; 11
+  checks/platform) + the ANCHORS coop2 block. RESULTS 2026-12-24: Win
+  TOTAL 102, PASS 98, FAIL = only the 4 pre-existing hybrid drift checks
+  (Next Work 8 baseline); Linux 88/88; engine-off-byte-identical hash
+  85BE2764…3227978C EXACT both platforms; all 11 coop2 checks PASS both
+  (the clean build reproduces the p5/p6 anchors exactly: ground settle
+  $E8 + apex $B4, platform settle+stair $A8 + apex $74). Logs:
+  captures-us/battery-win-s188.log, /tmp/battery-linux-s188.log.
+- Pitfalls: (1) type 2 objects skip $4970's handler chain (the cmpi.w
+  #$4 gate) — jump impulse without lift; (2) create leaves ctx+$4E = 0 —
+  the frame-table ptr must be copied from FF1A5C or $4B8C fetches garbage;
+  (3) s163-asm68k.py parses bare numbers as DECIMAL — hex displacements
+  need the `(0x4E,A4)` form (the stub's older `(44,A4)` = +0x2C decimal);
+  (4) the copy reads the P2 pad words (PAD class) — the probe input needs
+  PLAYER 2; (5) host vy kicks cannot accumulate (jump-state subi vs
+  $26D4 gravity — exact cancel); (6) WSL objdump has no m68k target —
+  `s165-m68k.py` (capstone) is the disasm helper; (7) the battery scripts
+  carry pre-existing em-dashes despite the ASCII-only header — the s188
+  additions were kept ASCII (both scripts parse-check clean: PS Parser
+  0 errors + bash -n OK).
+- Tooling: `s188-coop2-cave.asm` + `s188-coop2-probe.input` kept per
+  HARNESS §8; probe logs captures-us/s188p*.log (gitignored).
+- => Next: f3 (locomotion: P2 pad drives object 2 walk/jump/crouch through
+  the duplicated input path; displacement traces per action + INDEP marker
+  + battery). f2 residuals carried forward: hit gate 0 (f6), obj2
+  invisible (f4), cluster upper bound + pad-combo quirk + FF0266 producer
+  generality (f3 census/CFG walk).
+

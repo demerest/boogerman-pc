@@ -189,6 +189,15 @@ constants in ../tests/ANCHORS.md.
   state; FF06D0 ticker NOT the driver); all callees object-generic;
   STRATEGY = cave copy with rewritten immediates (Option A, evidence +
   open items in RAM_MAP s187). NEXT = f2.**
+  **s188: guest-native 2P f2 DONE — cave copy [0080AE,00B300) → 0x030200
+  (264 sites, 0 residual), stub $034000 (type 5 — the $4970 cmpi.w #$4 gate
+  skips type<4 handlers; frame-table ptr (4E,A4)=FF1A5C; hit gate 0 — f6;
+  spawn words = cave data $034200/02 + env override), engine markers;
+  s168-style probe markers PROVEN on both spawn variants (ground settle
+  $E8 + apex $B4; platform settle+stair $A8 + apex $74; PLAYER 2 drives
+  the copy via the PAD class — a host kick cannot accumulate); battery
+  GREEN: Win 102 checks 98 PASS + only the 4 pre-existing hybrid-drift
+  FAILs, Linux 88/88, OFF hash EXACT both; coop2 11/11 both. NEXT = f3.**
   Next after the gate: d4(6) transition lifecycle, then d5 (ship).
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
@@ -722,7 +731,10 @@ restaged d0-d5 / e1-e4).
           per-object flag sites (FF0266 x11, FF0248 x8, FF0240 x4,
           FF0268 x2), 41 continuation-PC immediates -> (72,A4), ZERO ctx
           immediates (A4-relative) + zero camera reads; the cluster spans
-          ~0080AE-00D2xx ≈ 20.8KB, fits the 32,710B cave. Builder pinned
+          ~0080AE-00D2xx ≈ 20.8KB, fits the 32,710B cave. [RETRACTED s188:
+          tail scan shows continuations live at 012396→01240C, span ≥41.8KB
+          and unconverged — full contiguous copy impossible; f2 = minimal
+          copy, RAM_MAP s188.] Builder pinned
           by OBJ-TL taps: sweep $004882 -> tile writer $0048E0, write
           site $004956, slots 21-28 rewritten EVERY frame, per-tile
           descriptor pattern word @ A0+$18CE = the animation state
@@ -733,7 +745,18 @@ restaged d0-d5 / e1-e4).
           rejected — no ON-path P1-identity anchor coverage.
       f2. Spawn + settle parity: object 2 exists and falls/settles/climbs
           with real guest physics. Acceptance: s168-style collision probe
-          markers (settle/staircase/apex) + battery.
+          markers (settle/staircase/apex) + battery. DONE s188: minimal
+          copy [0080AE,00B300) → 0x030200 (delta 0x28152; 264-site table,
+          0 residual), stub $034000 (create $002CDA type 5 — the $4970
+          cmpi.w #$4 gate skips type<4 handler chains; frame-table ptr
+          (4E,A4)=FF1A5C; hit gate 0 — f6; spawn words = cave data
+          $034200/$034202, env GENESIS_COOP2_SPAWN_X/Y), coop2 engine
+          markers (SETTLE imp==0 x8 / STAIR wy<$C0 / APEX vy sign flip);
+          probe PROVEN both spawns (ground $E8/$B4; platform $A8/$74;
+          PLAYER 2 drives the copy via the PAD class FF0504/FF050E — a
+          host kick cannot accumulate); battery GREEN (Win 98/102 + 4
+          known drift, Linux 88/88, OFF hash EXACT; coop2 11/11 both).
+          Evidence: RAM_MAP s188 + SESSIONS s188 + ANCHORS coop2 block.
       f3. Locomotion: P2 pad (FF0504/050A/050E) drives object 2
           walk/jump/crouch through the duplicated input path.
           Acceptance: displacement traces per action + INDEP marker +
@@ -756,7 +779,11 @@ restaged d0-d5 / e1-e4).
       sensitivity (OFF must stay byte-identical), level-commit arena wipe
       (s163 120-frame rule), SAT slot budget (P1 uploader 21-28; clone
       pool 76-79 precedent), interp-only hook (engine patches g_rom).
-      NEXT = execute f2.
+      NEXT = f3 (locomotion: P2 pad drives object 2 walk/jump/crouch
+      through the duplicated input path; displacement traces per action +
+      INDEP marker + battery). f2 residuals: hit gate 0 (f6), invisible
+      obj2 (f4), cluster upper bound + pad-combo quirk + FF0266 producer
+      generality (f3 census/CFG walk).
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

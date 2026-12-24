@@ -1,0 +1,228 @@
+/* s188 f2: guest-native object 2 (coop2) — see boogerman_coop2.h.
+ *
+ * RE foundation: RAM_MAP s188 (cut [0080AE,00B300), delta 0x28152, rewrite
+ * classes) + SESSIONS s187/s188. The player coroutine is a dispatcher-driven
+ * state machine: ctx+4 holds the resume PC, the dispatcher $0031B2 tail-JMPs
+ * it with A4=ctx, and continuations are saved back to ctx+4. Copying the cut
+ * into the cave and shifting every continuation/pad/flag site (the generated
+ * table) makes the guest run the SAME coroutine against a second ctx — real
+ * guest physics (gravity, ground clamp, state machine), no host emulation.
+ *
+ * OFF (no GENESIS_COOP2) => install never runs => zero writes => byte-identical
+ * guest (f13000 hash contract). Legacy coop ON => coop2 refuses (shared
+ * $000776 patch site; both-on chain is f5). */
+#include "boogerman_coop2.h"
+#include "boogerman_coop2_sites.h"
+#include "genesis_runtime.h"
+#include "genesis_machine.h"
+#include "app_config.h"
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+#define COOP2_CUT_SRC   0x0080AEu
+#define COOP2_CUT_END   0x00B300u
+#define COOP2_COPY_ORG  0x030200u
+#define COOP2_COPY_END  0x033452u   /* COPY_ORG + (CUT_END - CUT_SRC) */
+#define COOP2_STUB_ORG  0x034000u
+#define COOP2_SPAWN_XW  0x034200u   /* stub data words (engine-poked) */
+#define COOP2_SPAWN_YW  0x034202u
+#define COOP2_PATCH_PC  0x000776u
+#define COOP2_ARENA     0x00FF1A0Eu
+#define COOP2_ARENA_END 0x00FF220Eu
+#define COOP2_SETTLE_N  8           /* frames imp==0 => one settle episode */
+#define COOP2_STAIR_WY  0x00C0      /* settle above this wy = platform/stair */
+
+/* s188-coop2-cave.asm assembled at org $034000 by s163-asm68k.py (270 bytes;
+ * regenerate in WSL: python3 native/tools/s163-asm68k.py
+ * native/tools/s188-coop2-cave.asm 34000 — self-test runs first). */
+static const uint8_t s_coop2_stub[] = {
+    0x30, 0x39, 0x00, 0xff, 0x02, 0x44, 0x02, 0x40, 0x00, 0xff, 0x0c, 0x40,
+    0x00, 0x10, 0x67, 0x00, 0x00, 0x0a, 0x0c, 0x40, 0x00, 0x24, 0x66, 0x00,
+    0x00, 0x08, 0x4e, 0xb9, 0x00, 0x03, 0x40, 0x2e, 0x4e, 0xb9, 0x00, 0x00,
+    0x31, 0xb2, 0x4e, 0xb9, 0x00, 0x00, 0x27, 0x52, 0x4e, 0x75, 0x49, 0xf9,
+    0x00, 0xff, 0x1a, 0x0e, 0x4a, 0x6c, 0x00, 0x00, 0x6b, 0x00, 0x00, 0x1c,
+    0x20, 0x2c, 0x00, 0x04, 0x0c, 0x80, 0x00, 0x03, 0x02, 0x00, 0x6d, 0x00,
+    0x00, 0x0e, 0x0c, 0x80, 0x00, 0x03, 0x34, 0x52, 0x6c, 0x00, 0x00, 0x04,
+    0x4e, 0x75, 0x3e, 0x2c, 0x00, 0x00, 0x02, 0x47, 0x7f, 0xff, 0xd8, 0xc7,
+    0xb9, 0xfc, 0x00, 0xff, 0x22, 0x0e, 0x6d, 0x00, 0xff, 0xcc, 0x30, 0x39,
+    0x00, 0x03, 0x42, 0x00, 0x32, 0x39, 0x00, 0x03, 0x42, 0x02, 0x36, 0x39,
+    0x00, 0xff, 0x0a, 0x5c, 0x78, 0x00, 0x7a, 0x00, 0x3e, 0x3c, 0xff, 0xff,
+    0x4e, 0xb9, 0x00, 0x00, 0x2c, 0xda, 0xb9, 0xfc, 0x00, 0x00, 0x00, 0x00,
+    0x67, 0x00, 0x00, 0x7a, 0x02, 0x6c, 0x7f, 0xff, 0x00, 0x00, 0x39, 0x7c,
+    0x00, 0x05, 0x00, 0x02, 0x00, 0x6c, 0x00, 0x40, 0x00, 0x08, 0x29, 0x7c,
+    0x00, 0x03, 0x02, 0x00, 0x00, 0x04, 0x29, 0x79, 0x00, 0xff, 0x1a, 0x5c,
+    0x00, 0x4e, 0x39, 0x7c, 0x00, 0x50, 0x00, 0x14, 0x33, 0xfc, 0x1a, 0x0e,
+    0x00, 0xff, 0x22, 0xaa, 0x39, 0x7c, 0x00, 0x00, 0x00, 0x2c, 0x39, 0x7c,
+    0x00, 0x05, 0x00, 0x30, 0x42, 0x79, 0x00, 0xff, 0x05, 0x04, 0x42, 0x79,
+    0x00, 0xff, 0x05, 0x0e, 0x42, 0x79, 0x00, 0xff, 0x02, 0x70, 0x42, 0x79,
+    0x00, 0xff, 0x02, 0x71, 0x42, 0x79, 0x00, 0xff, 0x02, 0x72, 0x42, 0x79,
+    0x00, 0xff, 0x02, 0x73, 0x42, 0x79, 0x00, 0xff, 0x02, 0x74, 0x42, 0x79,
+    0x00, 0xff, 0x02, 0x75, 0x42, 0x79, 0x00, 0xff, 0x02, 0x43, 0x42, 0x79,
+    0x00, 0xff, 0x02, 0x4d, 0x4e, 0x75,
+};
+
+static int s_installed;
+
+int boogerman_coop2_active(void) {
+    static int s_on = -1;
+    if (s_on < 0) s_on = getenv("GENESIS_COOP2") ? 1 : 0;
+    return s_on && !g_genesis_pal && g_app_config.coop_mode != 1;
+}
+
+void boogerman_coop2_install(void) {
+    if (s_installed) return;
+    if (!boogerman_coop2_active()) return;
+
+    /* 1. copy the cut into the cave. */
+    const uint32_t copy_size = COOP2_CUT_END - COOP2_CUT_SRC;
+    for (uint32_t i = 0; i < copy_size; i++)
+        g_rom[COOP2_COPY_ORG + i] = g_rom[COOP2_CUT_SRC + i];
+
+    /* 2. apply the generated site table; self-check every written byte
+     * (mismatch => abort BEFORE the patch: the copy stays inert data and the
+     * guest runs unmodified). */
+    int bad = 0;
+    for (unsigned s = 0; s < COOP2_SITE_COUNT; s++) {
+        const coop2_site *st = &s_coop2_sites[s];
+        if (st->origAddr < COOP2_CUT_SRC || st->origAddr >= COOP2_CUT_END) {
+            fprintf(stderr, "[COOP2] ABORT site %u origAddr %06X outside cut\n",
+                    s, st->origAddr);
+            return;
+        }
+        uint32_t dst = COOP2_COPY_ORG + (st->origAddr - COOP2_CUT_SRC) + st->byteOff;
+        for (int i = 0; i < st->newLen; i++) g_rom[dst + i] = st->newBytes[i];
+        for (int i = 0; i < st->newLen; i++) {
+            if (g_rom[dst + i] != st->newBytes[i]) {
+                if (bad < 8)
+                    fprintf(stderr, "[COOP2] SITE MISMATCH site %u @copy+%06X "
+                            "(orig %06X+%u) want %02X got %02X\n",
+                            s, dst - COOP2_COPY_ORG, st->origAddr, st->byteOff,
+                            st->newBytes[i], g_rom[dst + i]);
+                bad++;
+            }
+        }
+    }
+    if (bad) {
+        fprintf(stderr, "[COOP2] ABORT — %d site mismatches; no patch\n", bad);
+        return;
+    }
+
+    /* 3. residual scan: every rewritten SOURCE operand must be gone from the
+     * copy (a hit = a generator classification miss; warn, do not abort —
+     * the site self-check above is the correctness gate). */
+    static const uint8_t residual[9][3] = {
+        {0xff,0x05,0x02}, {0xff,0x02,0x66}, {0xff,0x02,0x48}, {0xff,0x02,0x4a},
+        {0xff,0x02,0x6c}, {0xff,0x02,0x6e}, {0xff,0x02,0x40}, {0xff,0x02,0x41},
+        {0xff,0x02,0x68},
+    };
+    int res = 0;
+    for (uint32_t i = 0; i + 2 < copy_size; i++)
+        for (int r = 0; r < 9; r++)
+            if (g_rom[COOP2_COPY_ORG + i] == residual[r][0] &&
+                g_rom[COOP2_COPY_ORG + i + 1] == residual[r][1] &&
+                g_rom[COOP2_COPY_ORG + i + 2] == residual[r][2]) {
+                if (res < 8)
+                    fprintf(stderr, "[COOP2] RESIDUAL FF%02X%02X @copy+%06X\n",
+                            residual[r][1], residual[r][2], i);
+                res++;
+            }
+    if (res)
+        fprintf(stderr, "[COOP2] WARN %d residual source operands (generator miss?)\n", res);
+
+    /* 4. stub + spawn data words + patch $000776: JSR stub ; NOP (the stub
+     * reproduces both displaced calls and RTSes to the NOP, falling through
+     * to the original $00077E — legacy coop trampoline contract). */
+    for (unsigned i = 0; i < sizeof(s_coop2_stub); i++)
+        g_rom[COOP2_STUB_ORG + i] = s_coop2_stub[i];
+    uint16_t sx = (uint16_t)(glue_peek16(0x00FF0A58) + 0x18);  /* P1 X + 24px */
+    uint16_t sy = (uint16_t)(glue_peek16(0x00FF0A5A) - 0x20);  /* 32px above P1 */
+    const char *e;
+    if ((e = getenv("GENESIS_COOP2_SPAWN_X"))) sx = (uint16_t)strtol(e, NULL, 16);
+    if ((e = getenv("GENESIS_COOP2_SPAWN_Y"))) sy = (uint16_t)strtol(e, NULL, 16);
+    g_rom[COOP2_SPAWN_XW]     = (uint8_t)(sx >> 8);
+    g_rom[COOP2_SPAWN_XW + 1] = (uint8_t)(sx & 0xFF);
+    g_rom[COOP2_SPAWN_YW]     = (uint8_t)(sy >> 8);
+    g_rom[COOP2_SPAWN_YW + 1] = (uint8_t)(sy & 0xFF);
+    static const uint8_t patch[8] = {
+        0x4E, 0xB9, 0x00, 0x03, 0x40, 0x00, 0x4E, 0x71
+    };
+    for (int i = 0; i < 8; i++) g_rom[COOP2_PATCH_PC + i] = patch[i];
+
+    s_installed = 1;
+    fprintf(stderr,
+            "[COOP2] copy %06X..%06X -> %06X (%u bytes, %u sites, %d residual), "
+            "stub @ %06X, spawn X=%04X Y=%04X, patch @ %06X\n",
+            COOP2_CUT_SRC, COOP2_CUT_END, COOP2_COPY_ORG, copy_size,
+            (unsigned)COOP2_SITE_COUNT, res, COOP2_STUB_ORG, sx, sy, COOP2_PATCH_PC);
+}
+
+void boogerman_coop2_frame(void) {
+    uint16_t mode = glue_peek16(0x00FF0244) & 0x00FF;
+    int gameplay = (mode == 0x10 || mode == 0x24);
+    static int s_stable;
+    s_stable = gameplay ? s_stable + 1 : 0;
+    if (!s_installed) {
+        /* s163 lesson: spawn only into a SETTLED arena (level-commit churn +
+         * the field-entry arena wipe would re-init/kill a freshly carved ctx). */
+        if (s_stable < 120) return;
+        boogerman_coop2_install();
+        if (!s_installed) return;
+    }
+    if (!gameplay) return;
+
+    /* Locate obj2 by its cave resume PC (unique: P1 resumes live in the
+     * original cluster, the legacy companion's are below the copy range). */
+    uint32_t a = COOP2_ARENA, ctx = 0;
+    while (a < COOP2_ARENA_END) {
+        uint16_t link = glue_peek16(a);
+        if (!(link & 0x8000)) {
+            uint32_t resume = glue_peek32(a + 4);
+            if (resume >= COOP2_COPY_ORG && resume < COOP2_COPY_END) { ctx = a; break; }
+        }
+        uint16_t step = link & 0x7FFF;
+        if (!step) break;
+        a += step;
+    }
+    static int s_logged, s_lost;
+    if (!ctx) {
+        if (s_logged && !s_lost) {
+            s_lost = 1;
+            fprintf(stderr, "[COOP2] ctx LOST\n");
+        }
+        return;
+    }
+    if (!s_logged) {
+        s_logged = 1;
+        fprintf(stderr, "[COOP2] obj2 ctx=%06X resume=%06X\n", ctx, glue_peek32(ctx + 4));
+    }
+
+    /* f2 physics markers (s188, RE-corrected): settle = impulse==0 for 8
+     * frames (idle signature: imp=0, vel=gravity residue $9, wy on the rest
+     * row); stair = settle above the platform surface; apex = VELOCITY sign
+     * flip (- -> +), driven by REAL guest input on PLAYER 2 (the site
+     * generator's PAD class points the copy at the P2 pad words).
+     * s188 RE ($26D4/$2752 sweep): ctx+0x38 = Y IMPULSE (consumed by
+     * $26D4: clamped to ±ctx+0x3C, sign-flipped by ctx+8 bit12, added to
+     * vel); ctx+0x34 = Y VELOCITY (8.8; the $2752 sweep folds the integer
+     * part into wy ctx+0x18). */
+    uint16_t wy = glue_peek16(ctx + 0x18);
+    int16_t vy = (int16_t)glue_peek16(ctx + 0x34);   /* Y VELOCITY (8.8) */
+    int16_t im = (int16_t)glue_peek16(ctx + 0x38);   /* Y IMPULSE (transient) */
+    static int s_rest, s_settled, s_prev_vy, s_prev_init;
+    if (im == 0) {
+        if (++s_rest == COOP2_SETTLE_N && !s_settled) {
+            s_settled = 1;
+            fprintf(stderr, "[COOP2-SETTLE] wy=%04X\n", wy);
+            if (wy < COOP2_STAIR_WY)
+                fprintf(stderr, "[COOP2-STAIR] wy=%04X\n", wy);
+        }
+    } else {
+        s_rest = 0;
+        s_settled = 0;
+    }
+    if (s_prev_init && s_prev_vy < 0 && vy >= 0)
+        fprintf(stderr, "[COOP2-APEX] wy=%04X vy=%04X\n", wy, (uint16_t)vy);
+    s_prev_vy = vy;
+    s_prev_init = 1;
+}

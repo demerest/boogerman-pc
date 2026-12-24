@@ -2457,3 +2457,146 @@ simultaneous objects) and stays a curiosity: absolute ctx reads are rare
 Tooling: `tools/s187-sat-tap.input` (tap probe); `captures-us/s187d1-d9`
 + `s187tap.log` (gitignored). RUNS: 1 engine tap run (8001 frames,
 RUN_DONE clean). No engine change; no battery (docs-only).
+
+## s188 (2026-12-23) — f2 input: tail-span census + minimal-copy design
+(Research session; disasm `captures-us/s188d1-d7` gitignored, reproducible
+via `tools/s70-disasm.ps1`.)
+
+### Census result — s187 span estimate RETRACTED
+The player coroutine cluster does NOT end at ~D2xx. Continuation writes
+`(72,A4)` remain active through the tail: d4 (00E400-F400) ends with targets
+F04A/F160/F260/F356 still live; d5 (00F400-010400) reaches 0103EC; d6
+(010400-011400) last target 010CE0 (a self-contained terminal impulse-Y
+sequence, staged ADDI/SUBI #imm,(52,A4)=+0x34 + JSR 0049B0 wait loops); d7
+(011400-012400) still active at 012396→**01240C**. Span >= 0080AE-012400+
+(~41.8KB) and NOT converged — linear census stopped by design (f3 must do a
+CFG/reachability walk; a full contiguous copy cannot fit the 32,710B cave at
+$03003A-$037FFF anyway). **f2 therefore = minimal copy** of the ground-physics
+subset, not the full cluster.
+
+### New facts (tail scan)
+- **FF026C/FF026E SOLVED** (s187d1 head 0080AE-00811E): one-shot latch words —
+  `CMPI.W #0` test → `JSR 00405A` type-0x52/0x56 overlap query → found: branch
+  to combo state (0082A4 JMP 09BD88 / 0083B8); not found: `MOVE.W #2` latch.
+  Per-object → privatize (obj-2 words below).
+- **New rewrite class: absolute ctx+offset reads.** `00F0B4`/`00F1BC`
+  `MOVE.W (FF1A44).L,(54,A4)` — FF1A44 = FF1A0E+0x36 = P1 ctx velocity X;
+  s70 prints ea offsets DECIMAL so (54,A4)=A4+0x36 = the same word for P1
+  (identity read; the real flick kick is the following `ADDI.W #0800`). Copy
+  rewrite = NOP (provably identical to P1). Above the f2 cut — f3 item.
+- FF0268 = action-counter INPUT: 10x `MOVE.W (FF0268).L,(76,A4)` (A59A-A672)
+  + 2 head `MOVE #1` writes → per-object → privatize.
+- Hurt path 00A03A fully mapped: clears FF0266/FF0240/FF0241; sets
+  FF024A=1 + FF0248=$40 when (48,A4)<2 else FF024A=0 + FF0248=$40 +
+  `ANDI.W #FFFE,(FF05E2)` (FF05E2 producer unknown — f3 check).
+- Game-over tail 00A234-A0370: FF022E test → FF0260=0 (lives), FF0242=0,
+  FF0244=2, FF0284|=$0005, FF0230=1, FF0256 test, FF0258=0, FF0252→FF0254,
+  FF0256→FF0244, FF0A62→FF0244, respawn camX+$A0/camY+$78 (00A26A/00A278).
+  ALL shared game state → obj2 copy must never execute it (neutered via its
+  only 2 in-cut entries: 00A14E/00A22C `BMI` health checks).
+- New words above cut (f3 census): FF0242 (010184 w from (84,A4)=A4+0x54,
+  0100C6 r), FF024B (010A36 MOVE.B #FF), FF0286 (01209C/0120DA r/o);
+  FF225A LEAs (flick slot table, shared data); FF023E ammo sites; FF067A/7E/82
+  scroll writes (shared); FF027A/FF027C camera staging (shared; writers
+  009676-00969C + AE6A-B2xx — in f2 cut, unreachable without input).
+- d1 structure: continuation writes stop after 00A396; A396-B300 = yield-based
+  states (camera staging, action counters) via JSR 0031E0. Burp entry 009806
+  → B264/B2A6 (in-cut) → B38E+ (escape); flick entry 009EF2 → AC86/ACBE
+  (in-cut) → C87E/C93E (escape).
+
+### f2 design — MINIMAL CAVE COPY (decided; implementation next)
+- Copy [0080AE, 00B300) = 12,882 B → cave org **0x030200** (legacy coop cave
+  ends ~0x030108; cave top 0x037FFF; 19,374 B spare). **delta = 0x28152**;
+  idle hub A492 → copy 0x0325E4. Cut = provisional; builder's machine
+  disasm-diff verification catches any straddle/partial-instruction at the edge.
+- Dispatch is automatic: create $002CDA carves the ctx; dispatcher $0031B2
+  tail-JMPs ctx+4 with A4=ctx (s163 precedent) → spawn sets **ctx+4 = 0x030200**
+  (copy entry). No dispatcher patch. Locate obj2 ctx by ctx+4==0x030200
+  (unique; legacy cave-resume-PC trick). ctx+0x2C=1 (hit gate), +0x30=5
+  (health), +0x8 bit6 (cull pin, s165 precedent). No host settle gate — the
+  guest copy settles object 2 itself (falls → JSR 00453E clamp → idle).
+- Rewrite classes (site table generated from s187d1+s188d1 disasm by
+  `tools/s188-gen-sites.mjs`; every instruction line in the cut classified):
+  1. pads → P2: FF0502→FF0504, FF050C→FF050E, FF050E→FF050C (symmetric swap;
+     f3 re-decides).
+  2. flags → obj-2 words: FF0266→FF0270, FF0248→FF0271, FF024A→FF0272,
+     FF026C→FF0273, FF026E→FF0274, FF0240→FF0275, FF0241→FF0243,
+     FF0268→FF024D (all s187 free-candidate words).
+  3. continuations `MOVE.L #T,(72,A4)` + head range-check `CMPI.L #ABFE/#AE6A`:
+     T < B300 → T+delta; T ≥ B300 → A492+delta (idle redirect).
+  4. `CMPI.L` compares against escape continuation constants (CC72/CC16/CE5A/
+     B43E/B47E/B638/B678/BA92/BA20/C45C…): **keep as-is** — the copy's (72,A4)
+     never holds them (redirected), so the compares are dead = behaviorally
+     identical for a non-riding obj2.
+  5. branches Bcc/BRA.W: target < B300 → displacement UNCHANGED (contiguous
+     copy); target ≥ B300 → recompute displacement to A492. In-cut escape
+     branches: C6B4 (00A558), B37E (00A572/00B09A/00B120), D226 (00A58C),
+     B30C (00B2BE).
+  6. `JMP (09BD88).L` (0082A4, FF026C-latch combo path) → A492+delta.
+  7. game-over tail neutered at entries 00A14E/00A22C (BMI → idle).
+  8. keep-shared: FF023C/FF023E/FF023F (ammo), FF027A/FF027C (camera),
+     FF0244/FF0258/FF0A98/FF0284/FF0230/FF0256/FF0252/FF0254/FF022E/FF0260/
+     FF0242/FF0A62/FF05E2, all JSR/BSR callees < 0080AE (verified A4-relative,
+     s187), A024/A32C damage+demo states (unreachable in gameplay probe).
+- Verification: install self-check (expected bytes at every table site) +
+  residual scan for old pad/flag 24-bit operands in the copy; disasm-diff
+  copy-vs-original (every differing site in one class) as the deep check.
+- Probe (f2 acceptance): s168-style — obj2 spawns above the staircase/platform
+  with NO P2 input wiring (FF0504/FF050E = 0 → idle/physics only); engine
+  coop2 frame hook emits markers from obj2 ctx (+0x18 Y, +0x38 vy):
+  settle (vy=0 grounded, stable), apex (vy sign flip), staircase (grounded on
+  stair geometry). obj2 is invisible (no SAT descriptor rows — s172/s179;
+  render parity = f4). Markers prove GUEST physics settled object 2.
+- Gating: GENESIS_COOP2 env knob, inert by default → OFF path installs nothing
+  (byte-identical, hash EXACT). Legacy host companion untouched until f7.
+- f3 hand-off: cluster upper bound unresolved (≥01240C) → CFG walk; FF1A44
+  ctx-abs class; FF0242/FF024B/FF0286 census; camera-staging privatization
+  when input wires; FF0266/FF05E2 producer object-generality; pad-combo quirk
+  decision; A32C/008268 demo ownership (f6).
+
+RUNS: 7 s70 disasm runs (d1-d7, gitignored). No engine change yet; no battery
+yet (design phase).
+
+### f2 implementation (s188p2-p6) — stub + physics RE (measured)
+
+- **Stub $034000, 270 B** (`tools/s188-coop2-cave.asm`, assembled by
+  `s163-asm68k.py` in WSL; hex displacements need the `(0x4E,A4)` form —
+  bare `4E` parses as decimal 78). Reproduces the displaced
+  `BSR 0031B2 ; BSR 002752`, scans the arena for a resume inside
+  [$030200,$033452) (unique to the copy), writes FF22AA=$FF1A0E, clears the
+  obj-2 flag words (FF0270-75, FF0243, FF024D) and the P2 pad words
+  (FF0504, FF050E), then RTSes to the NOP at $00077E.
+- **Type 5, not type 2**: the $4970 animation-handler dispatch gate
+  `cmpi.w #$4,(2,A4)` skips type <4 — a type-2 obj2 got the jump impulse but
+  the handler chain ($AA9A/$A924 via ctx+0x48) never ran => no lift. Type 5
+  = the player path.
+- **Frame-table pointer**: the $AA9A handler calls $4B8C, which reads
+  `(0x4E,A4)`; create leaves 0 => garbage fetches. The stub copies P1's
+  FF1A5C (`MOVE.L (FF1A5C).L,(0x4E,A4)`).
+- **Spawn words = cave data $034200/$034202** (engine-poked at install),
+  not the designed FF024E/FF0250 — FF0250 is guest-used by the mode-init
+  writes. Defaults = P1 config FF0A58+$18 / FF0A5A-$20; env
+  GENESIS_COOP2_SPAWN_X/Y (hex) override.
+- **Physics word roles (s188 $26D4/$2752 sweep)**: ctx+$38 = Y IMPULSE
+  (transient; $26D4 clamps it ±ctx+$3C, sign-flips by ctx+8 bit12, adds to
+  velocity); ctx+$34 = Y VELOCITY (8.8 persistent; $2752 folds the integer
+  part into wy ctx+$18, zeroes the impulse). Ground-rest signature:
+  impulse==0, velocity = gravity residue $9. CONFLICT: the s163-era note
+  above (integration = $002752: "folds velocity (+$36/$38) into impulse
+  (+$32/$34)") swaps the Y pair; the s188 disasm sweep supersedes it, and
+  the marker behavior is symmetric under the swap (battery anchors
+  unaffected either way). Full X/Y word layout = f3 item.
+- **Jump state $00902A** (B edge via the FF050E change word): gate $4212,
+  `ori #1,(8,A4)`, handler dispatch $AA9A/$A924 via ctx+0x48, then
+  `subi #$900,(0x38,A4)` per iteration => a host vy/impulse kick cannot
+  accumulate (it cancels $26D4's FF0A52 gravity add exactly); the apex
+  marker needs REAL P2 input.
+- **Probe anchors (p5/p6, --capture-to 8300)**: ground spawn X=0098/Y=00C0
+  => SETTLE wy=$E8, APEX wy=$B4 (52px), second SETTLE $E8; platform spawn
+  X=0300/Y=0090 => SETTLE+STAIR wy=$A8, APEX wy=$74. ctx=$FF1B6E,
+  resume=$0312BA on both. Battery: regression-win.ps1 / regression-linux.sh
+  `coop2-*` checks (anchors in tests/ANCHORS.md).
+
+RUNS: 6 p-series probes (p2-p6; p2t/p2tl/p2x/p3/p4 = debug iterations with
+the now-removed COOP2-DBG/T traces; p5/p6 = the clean-marker runs whose
+values became the battery anchors).

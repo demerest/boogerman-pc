@@ -1,0 +1,240 @@
+#!/usr/bin/env node
+/* s188 f2: generate the cave-copy rewrite site table for object 2.
+ *
+ * Parses the s70 disasm of the player-coroutine cut [0080AE, 00B300)
+ * (captures-us/s187d1-disasm.txt + s188d1-disasm.txt, gitignored) and emits
+ * native/engine/boogerman_coop2_sites.h — the site table the engine applies
+ * after memcpy'ing the cut to the cave (RAM_MAP s188 design).
+ *
+ * Rewrite classes:
+ *   CLS_PAD         FF0502->FF0504, FF050C->FF050E, FF050E->FF050C (P2 swap)
+ *   CLS_FLAG        per-object flag words -> obj-2 words (RAM_MAP s188 map)
+ *   CLS_CONT_SHIFT  MOVE.L/CMPI.L #T,(72,A4) with T < CUT  -> T+DELTA
+ *   CLS_CONT_IDLE   continuation #T with T >= CUT (or T==A234? no: cont) -> IDLE+DELTA
+ *   CLS_BRANCH_IDLE Bcc/BRA target >= CUT (or == A234 game-over neuter) -> IDLE
+ *   CLS_JMP_SHIFT   JMP (T).L with T < CUT -> T+DELTA
+ *   CLS_JMP_IDLE    JMP (T).L with T >= CUT -> IDLE+DELTA
+ * keep-shared: everything else (pads/flags not listed, ammo FF023C/3E/3F,
+ * camera FF027A/7C, game-state words, callees < 0080AE, in-cut branches).
+ * CMPI.L against escape continuation constants = DEAD COMPARE -> keep as-is.
+ *
+ * Usage: node s188-gen-sites.mjs [--check]
+ *   (no args: write the header + print the summary; --check: verify only)
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const CAP = join(ROOT, 'native', 'captures-us');
+const OUT = join(ROOT, 'native', 'engine', 'boogerman_coop2_sites.h');
+
+/* ---- design constants (RAM_MAP s188) ---- */
+const CUT_START = 0x80ae;
+const CUT_END = 0xb300;          // exclusive
+const COPY_ORG = 0x030200;
+const DELTA = COPY_ORG - CUT_START;          // 0x28152
+const IDLE = 0xa492;            // idle hub (head default continuation)
+const IDLE_COPY = IDLE + DELTA; // 0x0325e4
+const GAMEOVER = 0xa234;        // shared-lives tail -> neuter (idle redirect)
+const COPY_SIZE = CUT_END - CUT_START;       // 12882
+
+const PADS = { 0x0502: 0x0504, 0x050c: 0x050e, 0x050e: 0x050c };
+const FLAGS = {
+  0x0266: 0x0270, 0x0248: 0x0271, 0x024a: 0x0272, 0x026c: 0x0273,
+  0x026e: 0x0274, 0x0240: 0x0275, 0x0241: 0x0243, 0x0268: 0x024d,
+};
+const CLS = {
+  PAD: 1, FLAG: 2, CONT_SHIFT: 3, CONT_IDLE: 4,
+  BRANCH_IDLE: 5, JMP_SHIFT: 6, JMP_IDLE: 7, BRANCH_SHIFT: 8,
+};
+const CLS_NAME = {
+  1: 'PAD', 2: 'FLAG', 3: 'CONT_SHIFT', 4: 'CONT_IDLE',
+  5: 'BRANCH_IDLE', 6: 'JMP_SHIFT', 7: 'JMP_IDLE', 8: 'BRANCH_SHIFT',
+};
+
+/* ---- parse ---- */
+const errors = [];
+const sites = [];          // {origAddr, byteOff, newBytes, cls}
+const stats = {};          // class -> count
+const artifacts = [];      // dc.w lines inside the cut
+const keepLog = [];        // notable keeps (LEA FFxxxx, dead compares, JSR>=CUT error candidates)
+let parsed = 0, kept = 0;
+
+const bump = (k) => { stats[k] = (stats[k] || 0) + 1; };
+
+function bytesOf(hexTok) {
+  const h = hexTok.replace(/\s+/g, '');
+  if (h.length % 2) errors.push(`odd hex len: ${hexTok}`);
+  const b = [];
+  for (let i = 0; i < h.length; i += 2) b.push(parseInt(h.slice(i, i + 2), 16));
+  return b;
+}
+function findAll(hay, needle) {
+  const out = [];
+  for (let i = 0; i + needle.length <= hay.length; i++) {
+    let ok = true;
+    for (let j = 0; j < needle.length; j++) if (hay[i + j] !== needle[j]) { ok = false; break; }
+    if (ok) out.push(i);
+  }
+  return out;
+}
+function addSite(origAddr, byteOff, newBytes, cls) {
+  sites.push({ origAddr, byteOff, newBytes, cls });
+  bump(CLS_NAME[cls]);
+}
+function word3(w) { return [(w >> 16) & 0xff, (w >> 8) & 0xff, w & 0xff]; }
+function word4(w) { return [(w >>> 24) & 0xff, (w >>> 16) & 0xff, (w >>> 8) & 0xff, w & 0xff]; }
+
+const BRANCH_RE = /^(BRA|BEQ|BNE|BGT|BGE|BLT|BLE|BPL|BMI|BCC|BCS|BHS|BLO|BSR)\.W$/;
+const LINE_RE = /^([0-9A-F]{6}): ([0-9A-F]{4}(?: [0-9A-F]{4})*)\s+([A-Za-z][A-Za-z0-9.]*)(?: (.*))?$/;
+
+for (const f of ['s187d1-disasm.txt', 's188d1-disasm.txt']) {
+  const txt = readFileSync(join(CAP, f), 'utf8');
+  for (const line of txt.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const m = LINE_RE.exec(line);
+    if (!m) { errors.push(`unparsed line [${f}]: ${line}`); continue; }
+    const addr = parseInt(m[1], 16);
+    if (addr < CUT_START || addr >= CUT_END) continue; // outside the cut
+    parsed++;
+    const bytes = bytesOf(m[2]);
+    const mnem = m[3];
+    const ops = m[4] || '';
+
+    if (mnem === 'dc.w') { artifacts.push(line); kept++; bump('ARTIFACT'); continue; }
+
+    let nSites = 0;
+
+    /* (a)+(b) pad / flag absolute words — byte-level, mnemonic-agnostic */
+    for (const mm of ops.matchAll(/\(FF([0-9A-F]{4})\)\.L/g)) {
+      const w = parseInt(mm[1], 16);
+      if (PADS[w] !== undefined) {
+        const hits = findAll(bytes, word3(0xff0000 | w));
+        if (hits.length !== 1) { errors.push(`pad ${w.toString(16)} @${addr.toString(16)}: ${hits.length} byte hits`); continue; }
+        addSite(addr, hits[0], word3(0xff0000 | PADS[w]), CLS.PAD); nSites++;
+      } else if (FLAGS[w] !== undefined) {
+        const hits = findAll(bytes, word3(0xff0000 | w));
+        if (hits.length !== 1) { errors.push(`flag ${w.toString(16)} @${addr.toString(16)}: ${hits.length} byte hits`); continue; }
+        addSite(addr, hits[0], word3(0xff0000 | FLAGS[w]), CLS.FLAG); nSites++;
+      } else {
+        keepLog.push(`shared-abs FF${w.toString(16).padStart(4, '0')} @${addr.toString(16)} (${mnem})`);
+      }
+    }
+
+    /* (c) continuation immediates #T,(72,A4) — MOVE.L shift/idle; CMPI.L dead-keep */
+    for (const mm of ops.matchAll(/#([0-9A-F]{1,8}),\(72,A4\)/g)) {
+      const T = parseInt(mm[1], 16);
+      const hits = findAll(bytes, word4(T));
+      if (hits.length !== 1) { errors.push(`cont #${T.toString(16)} @${addr.toString(16)}: ${hits.length} byte hits`); continue; }
+      if (mnem === 'MOVE.L') {
+        if (T >= CUT_START && T < CUT_END) addSite(addr, hits[0], word4(T + DELTA), CLS.CONT_SHIFT);
+        else if (T >= CUT_END) addSite(addr, hits[0], word4(IDLE_COPY), CLS.CONT_IDLE);
+        else { errors.push(`cont below-cut #${T.toString(16)} @${addr.toString(16)} — manual review`); bump('CONT_BELOW'); }
+        nSites++;
+      } else if (mnem === 'CMPI.L') {
+        if (T >= CUT_START && T < CUT_END) addSite(addr, hits[0], word4(T + DELTA), CLS.CONT_SHIFT);
+        else { keepLog.push(`dead-cmp #${T.toString(16)} @${addr.toString(16)}`); bump('DEAD_CMP'); }
+        nSites++;
+      } else {
+        errors.push(`unexpected imm-on-(72,A4) mnem ${mnem} @${addr.toString(16)}`);
+      }
+    }
+
+    /* (d) branch targets */
+    if (BRANCH_RE.test(mnem)) {
+      const tm = /^\s*([0-9A-F]{6})\s*$/.exec(ops);
+      if (!tm) { errors.push(`branch no-target @${addr.toString(16)}: ${ops}`); continue; }
+      const T = parseInt(tm[1], 16);
+      if (T >= CUT_END || T === GAMEOVER) {
+        if (bytes.length < 2) { errors.push(`branch short @${addr.toString(16)}`); continue; }
+        const newDisp = (IDLE - (addr + 2)) & 0xffff; // s70 model: target = src+2+disp
+        const nb = [(newDisp >> 8) & 0xff, newDisp & 0xff];
+        addSite(addr, bytes.length - 2, nb, CLS.BRANCH_IDLE); nSites++;
+      } else if (T < CUT_START) {
+        // shared target below the cut: abs addr stays, but the branch PC moved
+        // by delta, so the disp shrinks by delta (BRANCH_SHIFT).
+        if (bytes.length < 2) { errors.push(`branch short @${addr.toString(16)}`); continue; }
+        const newDisp = (T - (addr + 2) - DELTA) & 0xffff;
+        const nb = [(newDisp >> 8) & 0xff, newDisp & 0xff];
+        addSite(addr, bytes.length - 2, nb, CLS.BRANCH_SHIFT); nSites++;
+      } else bump('BRANCH_KEEP');
+    }
+
+    /* (e) JMP abs */
+    if (mnem === 'JMP') {
+      const tm = /^\(([0-9A-F]{6})\)\.L$/.exec(ops);
+      if (!tm) { errors.push(`JMP odd ops @${addr.toString(16)}: ${ops}`); continue; }
+      const T = parseInt(tm[1], 16);
+      const hits = findAll(bytes, word3(T));
+      if (hits.length !== 1) { errors.push(`JMP ${T.toString(16)} @${addr.toString(16)}: ${hits.length} hits`); continue; }
+      if (T >= CUT_START && T < CUT_END) addSite(addr, hits[0], word3(T + DELTA), CLS.JMP_SHIFT);
+      else if (T >= CUT_END) addSite(addr, hits[0], word3(IDLE_COPY), CLS.JMP_IDLE);
+      else { bump('JMP_KEEP'); keepLog.push(`JMP shared-below-cut ${T.toString(16)} @${addr.toString(16)}`); }
+      nSites++;
+    }
+
+    /* (f) JSR abs — shared callee keep; internal/escape = error (manual) */
+    if (mnem === 'JSR') {
+      const tm = /^\(([0-9A-F]{6})\)\.L$/.exec(ops);
+      if (!tm) { errors.push(`JSR odd ops @${addr.toString(16)}: ${ops}`); continue; }
+      const T = parseInt(tm[1], 16);
+      if (T < CUT_START) bump('JSR_KEEP');
+      else if (T < CUT_END) { errors.push(`JSR internal ${T.toString(16)} @${addr.toString(16)} — manual review`); bump('JSR_INT'); }
+      else { errors.push(`JSR escape ${T.toString(16)} @${addr.toString(16)} — manual review`); bump('JSR_ESC'); }
+    }
+
+    /* (g) LEA FFxxxx — shared data, log only */
+    if (mnem === 'LEA') {
+      const mm = /\(FF([0-9A-F]{4})\)\.L/.exec(ops);
+      if (mm) keepLog.push(`LEA FF${mm[1]} @${addr.toString(16)}`);
+    }
+
+    if (nSites === 0) { kept++; bump('KEEP'); }
+  }
+}
+
+/* ---- report ---- */
+const order = ['PAD', 'FLAG', 'CONT_SHIFT', 'CONT_IDLE', 'BRANCH_IDLE', 'JMP_SHIFT', 'JMP_IDLE',
+  'BRANCH_SHIFT', 'JMP_KEEP', 'CONT_BELOW', 'BRANCH_KEEP', 'JSR_KEEP', 'DEAD_CMP', 'KEEP', 'ARTIFACT', 'JSR_INT', 'JSR_ESC'];
+console.log(`cut [${CUT_START.toString(16)},${CUT_END.toString(16)}) size=${COPY_SIZE} delta=0x${DELTA.toString(16)} idleCopy=0x${IDLE_COPY.toString(16)}`);
+console.log(`parsed=${parsed} sites=${sites.length} kept=${kept}`);
+for (const k of order) if (stats[k]) console.log(`  ${k}: ${stats[k]}`);
+console.log(`errors: ${errors.length}`);
+for (const e of errors) console.log(`  ERR ${e}`);
+console.log(`artifacts (dc.w in cut): ${artifacts.length}`);
+for (const a of artifacts) console.log(`  ART ${a}`);
+if (keepLog.length) { console.log('notable keeps:'); for (const k of keepLog) console.log(`  KEEP ${k}`); }
+
+if (errors.length) { console.log('GEN FAILED — errors above'); process.exit(1); }
+
+/* ---- emit header ---- */
+sites.sort((a, b) => a.origAddr - b.origAddr || a.byteOff - b.byteOff);
+let h = `/* s188 f2: GENERATED by tools/s188-gen-sites.mjs — DO NOT EDIT.\n`;
+h += ` * Source disasm: captures-us/s187d1-disasm.txt + s188d1-disasm.txt (gitignored;\n`;
+h += ` * regenerate: node native/tools/s188-gen-sites.mjs).\n`;
+h += ` * Cut [0080AE,00B300) -> cave 0x030200, delta 0x28152 (RAM_MAP s188).\n`;
+h += ` * Sites are absolute-address patches applied to the copied bytes.\n */\n`;
+h += `#ifndef BOOGERMAN_COOP2_SITES_H\n#define BOOGERMAN_COOP2_SITES_H\n\n`;
+h += `enum {\n`;
+for (const k of Object.keys(CLS)) h += `    COOP2_CLS_${k} = ${CLS[k]},\n`;
+h += `};\n\n`;
+h += `typedef struct {\n`;
+h += `    uint32_t origAddr; /* original ROM address of the site instruction */\n`;
+h += `    uint16_t byteOff;  /* byte offset within that instruction */\n`;
+h += `    uint16_t newLen;   /* replacement byte count */\n`;
+h += `    uint8_t  newBytes[4];\n`;
+h += `    uint8_t  cls;\n`;
+h += `} coop2_site;\n\n`;
+h += `static const coop2_site s_coop2_sites[] = {\n`;
+let prev = null;
+for (const s of sites) {
+  const pad = (n) => ' '.repeat(Math.max(0, n));
+  h += `    { 0x${s.origAddr.toString(16).padStart(6, '0')}, ${s.byteOff}, ${s.newBytes.length}, {${s.newBytes.map(b => '0x' + b.toString(16).padStart(2, '0')).join(',')}}${pad(4 - s.newBytes.length)}, COOP2_CLS_${CLS_NAME[s.cls]} },\n`;
+  prev = s;
+}
+h += `};\n\n`;
+h += `#define COOP2_SITE_COUNT ${sites.length}\n\n`;
+h += `#endif /* BOOGERMAN_COOP2_SITES_H */\n`;
+writeFileSync(OUT, h);
+console.log(`wrote ${OUT} (${sites.length} sites)`);

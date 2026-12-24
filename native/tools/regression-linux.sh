@@ -350,6 +350,38 @@ check engine-coop-chaos-nohalt $nh
 grep -q 'RUN_DONE frames=' "$CAP/s180lchaos.log"; check engine-coop-chaos-done $?
 rm -f "$INI"
 
+# --- s188 f2: guest-native object 2 (coop2) physics markers -----------------
+# Mirrors the Win section (same probe input, same anchors): the player
+# coroutine cut [0080AE,00B300) copied to the cave $030200 + the 264-site
+# table; the stub at $034000 spawns obj2 (create $002CDA, type 5, resume =
+# the copy) so the guest dispatcher runs the COPY against obj2's ctx: real
+# guest physics. GENESIS_COOP2 (inert default) + legacy coop OFF (no ini).
+# The apex needs REAL guest input on PLAYER 2 (the PAD class points the
+# copy's pad reads at FF0504/FF050E); a host vy kick cannot accumulate.
+echo '== s188 f2: coop2 ground spawn: guest settle + jump apex =='
+rm -f "$INI"
+GENESIS_COOP2=1 GENESIS_RUN_DONE=1 \
+  "$E" "$U" --input-script "$R/native/tools/s188-coop2-probe.input" --capture-out "$CAP/s188lcg" --capture-to 8300 --capture-every 8300 > "$CAP/s188lcg.log" 2>&1
+grep -E 'COOP2' "$CAP/s188lcg.log" | head -6
+grep -q '\[COOP2\] obj2 ctx=' "$CAP/s188lcg.log"; check coop2-ground-spawned $?
+grep -q '\[COOP2-SETTLE\] wy=00E8' "$CAP/s188lcg.log"; check coop2-ground-settle $?
+grep -q '\[COOP2-APEX\] wy=00B4' "$CAP/s188lcg.log"; check coop2-ground-apex $?
+if grep -q 'HALT st=' "$CAP/s188lcg.log"; then nh=1; else nh=0; fi
+check coop2-ground-nohalt $nh
+grep -q 'RUN_DONE frames=' "$CAP/s188lcg.log"; check coop2-ground-done $?
+
+echo '== s188 f2: coop2 platform spawn: settle + stair + apex =='
+GENESIS_COOP2=1 GENESIS_COOP2_SPAWN_X=300 GENESIS_COOP2_SPAWN_Y=90 GENESIS_RUN_DONE=1 \
+  "$E" "$U" --input-script "$R/native/tools/s188-coop2-probe.input" --capture-out "$CAP/s188lcp" --capture-to 8300 --capture-every 8300 > "$CAP/s188lcp.log" 2>&1
+grep -E 'COOP2' "$CAP/s188lcp.log" | head -8
+grep -q '\[COOP2\] obj2 ctx=' "$CAP/s188lcp.log"; check coop2-platform-spawned $?
+grep -q '\[COOP2-SETTLE\] wy=00A8' "$CAP/s188lcp.log"; check coop2-platform-settle $?
+grep -q '\[COOP2-STAIR\] wy=00A8' "$CAP/s188lcp.log"; check coop2-platform-stair $?
+grep -q '\[COOP2-APEX\] wy=0074' "$CAP/s188lcp.log"; check coop2-platform-apex $?
+if grep -q 'HALT st=' "$CAP/s188lcp.log"; then nh=1; else nh=0; fi
+check coop2-platform-nohalt $nh
+grep -q 'RUN_DONE frames=' "$CAP/s188lcp.log"; check coop2-platform-done $?
+
 echo '== co-op ON + P2-only route: P2 edges land in the guest joy block =='
 printf '[coop]\nmode = 1\n' > "$INI"
 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E \

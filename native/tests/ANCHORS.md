@@ -393,6 +393,50 @@ hurt/knockback frames, mid-episode tears, 2-tile crouch floor) are the
 prime suspects for the next research session; the user's replay is
 preserved at playable/boogerman-engine-win64/logs/Boogerman-feedback.replay*.
 
+## Co-op guest-native object 2 (s188 f2 — coop2)
+
+Slice f2 of the guest-native 2P initiative: the player coroutine cut
+[0080AE,00B300) is copied to the cave at $030200 (delta $28152) with the
+264-site generated rewrite table (`boogerman_coop2_sites.h`); a stub at
+$034000 spawns obj2 via the guest create $002CDA — **type 5** (the $4970
+animation-handler gate `cmpi.w #$4,(2,A4)` skips type <4: type 2 gets an
+impulse with no handler lift), resume = the copy entry, frame-table pointer
+(4E,A4) = FF1A5C ($4B8C, called by the $AA9A handler, reads (4E,a4); create
+leaves 0 => garbage fetches), cull-pin bit6, hit gate (2C,A4)=0 (design said
+1 — the FF0266 producer's object-generality is unverified; hittability
+returns with f6), health 5 — so the guest dispatcher $0031B2 runs the COPY
+against obj2's own ctx: real guest physics, no host emulation. Gate:
+`GENESIS_COOP2` env (inert default; OFF = zero writes — the f13000
+byte-identity anchor above is the OFF parity proof) + US + legacy coop OFF
+(the both-on chain at the shared $000776 site is f5). Spawn X/Y come from
+cave data words $034200/$034202 (engine-poked at install; default = P1
+config FF0A58+$18 / FF0A5A-$20; env `GENESIS_COOP2_SPAWN_X/Y` hex override).
+
+Physics model (s188 RE, $26D4/$2752): ctx+$38 = Y IMPULSE (consumed by
+$26D4: clamped ±ctx+$3C, sign-flipped by ctx+8 bit12, added to velocity);
+ctx+$34 = Y VELOCITY (8.8; the $2752 sweep folds the integer part into wy
+ctx+$18 and zeroes the impulse). Settle = impulse==0 for 8 frames. A
+host-side vy/impulse kick CANNOT accumulate: the jump state $00902A's
+per-iteration `subi #$900,(38,A4)` cancels $26D4's FF0A52 gravity add
+exactly — the apex marker is driven by REAL guest input (the PAD class
+points the copy's pad reads at the P2 words FF0504 held / FF050E change, so
+the probe's PLAYER 2 window walks + jumps obj2 through the guest's own
+state machine).
+
+Probe `tools/s188-coop2-probe.input` (`GENESIS_COOP2=1`, `GENESIS_RUN_DONE=1`,
+`--capture-to 8300`; both runs, same script):
+- ground (default spawn X=0098/Y=00C0):
+  - `coop2-ground-spawned`: `[COOP2] obj2 ctx=` (ctx=$FF1B6E resume=$0312BA).
+  - `coop2-ground-settle`: `[COOP2-SETTLE] wy=00E8` (flat row 16, surface
+    $100 − feet $18 — the s168 rest row).
+  - `coop2-ground-apex`: `[COOP2-APEX] wy=00B4` (52px rise, guest jump).
+- platform (`GENESIS_COOP2_SPAWN_X=300 GENESIS_COOP2_SPAWN_Y=90`):
+  - `coop2-platform-settle` + `coop2-platform-stair`: `[COOP2-SETTLE] wy=00A8`
+    and `[COOP2-STAIR] wy=00A8` (row-12 platform surface $C0 − $18; stair =
+    settle above $C0).
+  - `coop2-platform-apex`: `[COOP2-APEX] wy=0074`.
+- Both runs: `*-nohalt` (no `HALT st=`) and `*-done` (`RUN_DONE frames=`).
+
 P2 edge proof (`tools/coop-p2.input`, `[coop] mode = 1`,
 `GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E`, `--capture-to 3100`):
 P2-only presses RIGHT@400, B@2200, C@2400, DOWN@2600, UP@2800 (GPAD bits

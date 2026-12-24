@@ -1,0 +1,102 @@
+; s188 f2 — guest-native object 2 (coop2) cave stub. US, engine/interpreter build.
+; Assembled by s163-asm68k.py at org $034000 (past the obj2 coroutine copy
+; [030200,033452); legacy coop cave [03003C,~030108) unused when coop2 arms).
+; Patch site $000776 (BSR $0031B2 ; BSR $002752) -> JSR $034000 ; NOP, ONLY when
+; GENESIS_COOP2 armed + US + legacy coop OFF (f2 standalone; both-on chain = f5).
+;
+; The stub reproduces the two displaced calls and RTSes to the NOP at $00077C.
+; Spawn (once per level, lazy): a real guest object via create $002CDA with the
+; player's data-driven type (FF0A5C), resume = the cave copy entry $030200, so
+; the guest dispatcher $0031B2 tail-JMPs into the COPIED player coroutine
+; (RAM_MAP s188) against object 2's own ctx — no dispatcher patch, no host
+; settle gate (the guest copy settles itself). Located by ctx+4 in
+; [030200,033452) — unique to obj2 (P1 resumes live in the original cluster;
+; the legacy companion's cave resumes are below 030200).
+; Spawn X/Y = cave data words $034200/$034202, engine-poked at install
+; (defaults: P1 config X+$18 / Y-$20 so obj2 drops onto the same ground row;
+; env GENESIS_COOP2_SPAWN_X/Y override for the platform probe). No guest RAM
+; words are consumed — FF0250 et al are guest-used (mode-init writes).
+;
+; f2 deviations from the s188 card, recorded for SESSIONS:
+;  - ctx+0x2C (hit gate) = 0, NOT 1: the FF0266 hit-flag producer's
+;    object-generality is unverified (card f3 item); a hittable obj2 beside P1
+;    could corrupt P1's shared hit state through the damage pipeline. Hittable
+;    returns with f6 once the producer is mapped.
+;  - Zeroes the P2 pad words (FF0504 held / FF050E change) at spawn: P2 is
+;    unassigned in f2, so the input layer never writes them and create-flag
+;    garbage would drive random states. FF050C (P1 change) is NOT zeroed —
+;    the copy's combo-quirk swap reads it legitimately (f3 revisit).
+;  - s188p4 fixes: type 5 (not 2 — $4970's handler gate is >=4; type 2 left
+;    obj2's jump state running handler-less, imp/vel cancelled to zero, no
+;    lift) + copy P1's frame-table pointer FF1A5C -> ctx+0x4E ($4B8C in the
+;    handler chain reads (4E,a4); 0 = garbage fetch).
+entry:
+    MOVE.W  $FF0244.L,D0        ; mode word
+    ANDI.W  #$00FF,D0           ; low byte = game_mode
+    CMPI.W  #$0010,D0           ; field gameplay?
+    BEQ.W   do_spawn
+    CMPI.W  #$0024,D0           ; sewers?
+    BNE.W   run_dispatch
+do_spawn:
+    JSR     spawn
+run_dispatch:
+    JSR     $0031B2             ; object logic sweep (dispatches obj2's copy)
+    JSR     $002752             ; chain integration (consumes obj2 impulses)
+    RTS                         ; pop the JSR return -> NOP @ $00077C -> $00077E
+
+spawn:                          ; create object 2 once per level (lazy)
+    LEA     $FF1A0E.L,A4        ; chain head
+scan:
+    TST.W   (0,A4)
+    BMI.W   scan_next           ; bit15 set = free block, skip
+    MOVE.L  (4,A4),D0           ; resume PC
+    CMPI.L  #$030200,D0
+    BLT.W   scan_next           ; below the copy range (P1/legacy/etc)
+    CMPI.L  #$033452,D0
+    BGE.W   scan_next           ; at/above the copy end
+    RTS                         ; obj2 already exists -> back to run_dispatch
+scan_next:
+    MOVE.W  (0,A4),D7
+    ANDI.W  #$7FFF,D7
+    ADDA.W  D7,A4
+    CMPA.L  #$FF220E,A4         ; arena end
+    BLT.W   scan
+    ; not found -> create object 2 beside P1
+    MOVE.W  $034200.L,D0        ; spawn X (engine-poked at install)
+    MOVE.W  $034202.L,D1        ; spawn Y
+    MOVE.W  $FF0A5C.L,D3        ; player type (data-driven, 0x14 in field)
+    MOVEQ   #0,D4               ; flags2 = 0
+    MOVEQ   #0,D5               ; load, not demo
+    MOVE.W  #$FFFF,D7           ; no spawn-table slot
+    JSR     $002CDA             ; guest create -> A4 = new ctx (0 on fail)
+    CMPA.L  #0,A4
+    BEQ.W   done
+    ANDI.W  #$7FFF,(0,A4)       ; link active (bit15 clear)
+    MOVE.W  #5,(2,A4)           ; type 5 = player (s188p4: type 2 silently
+                                ; skipped $4970's handler gate (>=4), so the
+                                ; jump state's self-set handler $AA9A/$A924
+                                ; never ran — no lift, stuck jump loop;
+                                ; $2752's integration gate is >=2, 5 passes)
+    ORI.W   #$0040,(8,A4)       ; s165 d3: cull-pin bit6 — off-view resume
+                                ; reload returns string-table garbage -> the
+                                ; destroy-tail chain wipes the arena (HALT PC=0)
+    MOVE.L  #$030200,(4,A4)     ; resume = cave copy entry (guest-native!)
+    MOVE.L  $FF1A5C.L,(0x4E,A4) ; P1's frame-table pointer: $4B8C (handler
+                                ; chain via $4970) reads (4E,a4); create
+                                ; leaves 0 -> garbage fetches (s188p4 dump)
+    MOVE.W  #$0050,(20,A4)      ; dispatch idx (legacy precedent; A6 unused)
+    MOVE.W  #$1A0E,$FF22AA.L    ; restore player hit entry FF225A[0x50]
+    MOVE.W  #0,(44,A4)          ; f2: hit gate 0 (see header — FF0266 producer)
+    MOVE.W  #$0005,(48,A4)      ; health 5 (inert while unhittable)
+    CLR.W   $FF0504.L           ; P2 held pad = 0 (unassigned in f2)
+    CLR.W   $FF050E.L           ; P2 change pad = 0
+    CLR.W   $FF0270.L           ; obj2 hit flag    (FF0266 copy)
+    CLR.W   $FF0271.L           ; obj2 invuln      (FF0248 copy)
+    CLR.W   $FF0272.L           ; obj2 hurt sub    (FF024A copy)
+    CLR.W   $FF0273.L           ; obj2 latch       (FF026C copy)
+    CLR.W   $FF0274.L           ; obj2 latch       (FF026E copy)
+    CLR.W   $FF0275.L           ; obj2 flick       (FF0240 copy)
+    CLR.W   $FF0243.L           ; obj2 flick       (FF0241 copy)
+    CLR.W   $FF024D.L           ; obj2 action ctr  (FF0268 copy)
+done:
+    RTS

@@ -613,6 +613,54 @@ Check 'engine-coop-chaos-done' ([bool](Select-String -Path "$cap\s180chaos.log" 
 Remove-Item $ini -ErrorAction SilentlyContinue
 ClearGenesisEnv
 
+# --- s188 f2: guest-native object 2 (coop2) physics markers -----------------
+# Guest-native 2P slice f2: the player coroutine cut [0080AE,00B300) is copied
+# to the cave at $030200 (delta $28152) with the 264-site generated rewrite
+# table; a stub at $034000 spawns obj2 via the guest create $002CDA (type 5:
+# the $4970 handler gate cmpi.w #$4 requires >=4; type 2 skips the handler
+# chain; resume = the copy entry, frame-table pointer from FF1A5C, cull-pin
+# bit6, hit gate 0, health 5) so the guest dispatcher $0031B2 runs the COPY
+# against obj2's own ctx: real guest physics (gravity, ground clamp, the
+# guest jump state $00902A), no host emulation. Gate: GENESIS_COOP2 env
+# (inert default; OFF = zero writes = the f13000 byte-identity anchor) + US +
+# legacy coop OFF (the both-on chain at the shared $000776 site is f5).
+# Probe s188-coop2-probe.input: stable prefix -> mode 0x10 -> settle window
+# -> PLAYER 2 window (the site generator's PAD class swaps the copy's pad
+# reads to the P2 words FF0504/FF050E): RIGHT walk + B jump fires the guest
+# jump state; a host-side vy/impulse kick cannot accumulate (the jump
+# state's per-iteration subi #$900 cancels the $26D4 gravity add exactly).
+# Markers: [COOP2] ctx= / [COOP2-SETTLE] wy= (imp==0 x8) / [COOP2-STAIR]
+# (settle wy < $C0) / [COOP2-APEX] (vel sign flip). Ground run (default spawn
+# X=0098/Y=00C0 = P1 config +$18/-$20): settle $E8 (flat row 16, the s168
+# rest row), apex $B4 (52px rise). Platform run (SPAWN_X=300 SPAWN_Y=90):
+# settle+stair $A8 (row-12 platform surface $C0 - $18), apex $74.
+echo '== s188 f2: coop2 ground spawn: guest settle + jump apex =='
+$env:GENESIS_COOP2 = '1'
+$env:GENESIS_RUN_DONE = '1'
+& $E $U --input-script "$nat\tools\s188-coop2-probe.input" --capture-out "$cap\s188cg" --capture-to 8300 --capture-every 8300 > "$cap\s188cg.log" 2>&1
+Show "$cap\s188cg.log" 'COOP2'
+Check 'coop2-ground-spawned' ([bool](Select-String -Path "$cap\s188cg.log" -Pattern '\[COOP2\] obj2 ctx='))
+Check 'coop2-ground-settle' ([bool](Select-String -Path "$cap\s188cg.log" -Pattern '\[COOP2-SETTLE\] wy=00E8'))
+Check 'coop2-ground-apex' ([bool](Select-String -Path "$cap\s188cg.log" -Pattern '\[COOP2-APEX\] wy=00B4'))
+Check 'coop2-ground-nohalt' (-not [bool](Select-String -Path "$cap\s188cg.log" -Pattern 'HALT st='))
+Check 'coop2-ground-done' ([bool](Select-String -Path "$cap\s188cg.log" -Pattern 'RUN_DONE frames='))
+ClearGenesisEnv
+
+echo '== s188 f2: coop2 platform spawn: settle + stair + apex =='
+$env:GENESIS_COOP2 = '1'
+$env:GENESIS_COOP2_SPAWN_X = '300'
+$env:GENESIS_COOP2_SPAWN_Y = '90'
+$env:GENESIS_RUN_DONE = '1'
+& $E $U --input-script "$nat\tools\s188-coop2-probe.input" --capture-out "$cap\s188cp" --capture-to 8300 --capture-every 8300 > "$cap\s188cp.log" 2>&1
+Show "$cap\s188cp.log" 'COOP2'
+Check 'coop2-platform-spawned' ([bool](Select-String -Path "$cap\s188cp.log" -Pattern '\[COOP2\] obj2 ctx='))
+Check 'coop2-platform-settle' ([bool](Select-String -Path "$cap\s188cp.log" -Pattern '\[COOP2-SETTLE\] wy=00A8'))
+Check 'coop2-platform-stair' ([bool](Select-String -Path "$cap\s188cp.log" -Pattern '\[COOP2-STAIR\] wy=00A8'))
+Check 'coop2-platform-apex' ([bool](Select-String -Path "$cap\s188cp.log" -Pattern '\[COOP2-APEX\] wy=0074'))
+Check 'coop2-platform-nohalt' (-not [bool](Select-String -Path "$cap\s188cp.log" -Pattern 'HALT st='))
+Check 'coop2-platform-done' ([bool](Select-String -Path "$cap\s188cp.log" -Pattern 'RUN_DONE frames='))
+ClearGenesisEnv
+
 echo '== engine co-op ON + P2-only route: P2 edges land in the guest joy block =='
 # taps FF0504 (held) / FF050A (prev) / FF050E (rising-edge change). coop-p2.input
 # presses RIGHT@400, B@2200, C@2400, DOWN@2600, UP@2800 on P2 only.
