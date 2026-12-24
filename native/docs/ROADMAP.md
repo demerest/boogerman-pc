@@ -198,6 +198,15 @@ constants in ../tests/ANCHORS.md.
   the copy via the PAD class — a host kick cannot accumulate); battery
   GREEN: Win 102 checks 98 PASS + only the 4 pre-existing hybrid-drift
   FAILs, Linux 88/88, OFF hash EXACT both; coop2 11/11 both. NEXT = f3.**
+  **s189: guest-native 2P f3 DONE — combo-quirk pad swap REMOVED (obj2's
+  combo reads its OWN FF050E — F-012 gate; 262 sites, was 264); locomotion
+  markers XMOVE/INDEP1/INDEP2/CROUCH on worldX ctx+0x16 (crouch word
+  ctx+0x24); camera census NO ACTION (FF027A/7C = effect staging; camera =
+  FF0698/9A via 003550; zero writes in the cut); FF0266 producer external
+  (hit gate 0 kept); probe deterministic (walk +/-, crouch, jump apex $B4,
+  INDEP both ways); battery GREEN: Win 113 checks 109 PASS + only the 4
+  pre-existing drift FAILs, Linux 99/99, OFF hash EXACT both; coop2-loco
+  11/11 both. NEXT = f4.**
   Next after the gate: d4(6) transition lifecycle, then d5 (ship).
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
@@ -760,7 +769,17 @@ restaged d0-d5 / e1-e4).
       f3. Locomotion: P2 pad (FF0504/050A/050E) drives object 2
           walk/jump/crouch through the duplicated input path.
           Acceptance: displacement traces per action + INDEP marker +
-          battery.
+          battery. DONE s189: combo-quirk swap removed (obj2's combo
+          reads its OWN FF050E — F-012 gate; 262 sites), XMOVE/INDEP1/
+          INDEP2/CROUCH markers on worldX ctx+0x16 (crouch word
+          ctx+0x24, 00865E slide); camera census NO ACTION (FF027A/7C =
+          effect staging consumed by 0034E0; camera = FF0698/9A via
+          003550; zero writes in the cut); FF0266 producer external
+          (hit gate 0 kept for f6); probe deterministic — walk +/-
+          ($98->$1EF->$A4), crouch, jump apex $B4, INDEP1 x3 + INDEP2;
+          battery GREEN (Win 109/113 + 4 known drift, Linux 99/99, OFF
+          hash EXACT; coop2-loco 11/11 both). Evidence: RAM_MAP s189 +
+          SESSIONS s189 + ANCHORS f3 block.
       f4. Animation parity: duplicated render builder writes object 2's
           OWN pose into free SAT slots from object 2's own animation
           state. Acceptance: pose-family trace + headless pixel proof of
@@ -779,11 +798,13 @@ restaged d0-d5 / e1-e4).
       sensitivity (OFF must stay byte-identical), level-commit arena wipe
       (s163 120-frame rule), SAT slot budget (P1 uploader 21-28; clone
       pool 76-79 precedent), interp-only hook (engine patches g_rom).
-      NEXT = f3 (locomotion: P2 pad drives object 2 walk/jump/crouch
-      through the duplicated input path; displacement traces per action +
-      INDEP marker + battery). f2 residuals: hit gate 0 (f6), invisible
-      obj2 (f4), cluster upper bound + pad-combo quirk + FF0266 producer
-      generality (f3 census/CFG walk).
+      NEXT = f4 (animation parity: the duplicated render builder writes
+      object 2's OWN pose into free SAT slots from object 2's own
+      animation state; pose-family trace + headless pixel proof +
+      battery). Carried: cluster upper-bound census (f4 scope), hit
+      gate 0 (f6), obj2 invisible until f4. s189 closed the f3 census
+      items: pad-combo quirk (fixed), FF0266 producer (external),
+      camera (no action).
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

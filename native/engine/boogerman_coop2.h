@@ -26,13 +26,18 @@ void boogerman_coop2_install(void);
  * $000776 hook site alongside boogerman_coop_active(). */
 int  boogerman_coop2_active(void);
 /* Per-frame host logic at the $000776 hook: lazy install behind the 120-frame
- * settled-arena gate (s163 lesson), obj2 ctx location, and the f2 physics
- * markers — [COOP2-SETTLE]/[COOP2-STAIR] (imp==0 x8, wy on the rest row;
- * stair = settle above $C0) and [COOP2-APEX] (vy sign flip). The apex is
- * driven by REAL guest input on PLAYER 2: the site generator's PAD class
- * points the copy at the P2 pad words (FF0504/FF050E), so the probe script's
- * PLAYER 2 window (RIGHT walk + B jump) exercises the guest's own jump
- * state — a host-side vy/impulse kick cannot accumulate (the jump state's
+ * settled-arena gate (s163 lesson), obj2 ctx location, and the markers —
+ * f2 physics: [COOP2-SETTLE]/[COOP2-STAIR] (imp==0 x8, wy on the rest row;
+ * stair = settle above $C0) and [COOP2-APEX] (vy sign flip). s189 f3
+ * locomotion: [COOP2-XMOVE] (worldX ctx+0x16 episode, dir/from/to/p1x),
+ * [COOP2-INDEP1] (obj2 moves while P1 frozen), [COOP2-INDEP2] (P1 moves
+ * while obj2 frozen), [COOP2-CROUCH] (+0x18 delta on ctx+0x24, the
+ * 00865E slide signature). The apex/walk are driven by REAL guest input on
+ * PLAYER 2: the site generator's PAD class points the copy at the P2 pad
+ * words (FF0504 held / FF050E change; s189 removed the FF050E->FF050C
+ * combo-quirk swap so obj2's combo test reads its OWN edge), so the probe
+ * script's PLAYER 2 windows exercise the guest's own walk/jump/crouch
+ * states — a host-side vy/impulse kick cannot accumulate (the jump state's
  * per-iteration subi #$900 cancels $26D4's FF0A52 gravity add exactly). */
 void boogerman_coop2_frame(void);
 

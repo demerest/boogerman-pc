@@ -498,6 +498,42 @@ OFF persists `mode = 0` + `device = 0`. CONTROLS row0 PLAYER (LEFT/RIGHT)
 switches the P1/P2 page; a P2 key rebind persists to `[input.p2]` (checked via
 the section body, never P1's identical keys).
 
+## Co-op guest-native object 2 f3 (s189 — locomotion)
+
+Slice f3: the P2 pad drives obj2's walk/crouch/jump through the duplicated
+input path. Generator fix: the s188 symmetric pad swap (`FF050E->FF050C`) at
+the combo-test sites 008156/00831E made obj2's combo read P1's change mask
+(input bleed); removed — obj2 reads its OWN FF050E, mirroring the guest
+quirk (F-012 gate holds: P1 presses cannot enter obj2's combo state).
+Sites header regenerated: **262 sites** (was 264); FF050e at 008156/00831e
+logged KEEP shared-abs.
+
+RE facts (s189, s70 decimal ea): worldX = ctx+0x16 ((22,A4) — the effect-
+spawn staging reads it next to (24,A4)=worldY), velX = ctx+0x36, impulse =
+ctx+0x38, crouch-slide word = ctx+0x24 (00865E `ADDI #0018`). P1 worldX =
+0xFF1A24 (FF1A0E+0x16). FF027A/7C are effect-spawn staging words consumed
+atomically by 0034E0 (a create wrapper, JSR 002CDA) — NOT camera words
+(camera = FF0698/FF069A via helper 003550; the cut has zero camera writes,
+no privatization needed). FF0266 (hit flag) producer is external (only a
+clear at 00A040 hurt path) — obj2's FF0270 stays inert, hit gate 0
+maintained for f6.
+
+Markers (host, cap `COOP2_EMIT_MAX` 64): XMOVE episode on worldX
+(|x-base|>=3 starts; 12 samples with <2 change end; dir/from/to/p1x),
+INDEP1 (XMOVE while P1 worldX frozen), INDEP2 (P1 episode while obj2
+frozen; once), CROUCH (+0x18 delta on ctx+0x24). Probe
+`tools/s189-coop2-loco.input` (`GENESIS_COOP2=1`, deterministic — two
+identical runs, logs captures-us/s189p1/p2.log):
+- `coop2-loco-settle`: `[COOP2-SETTLE] wy=00E8`; walk right:
+  `[COOP2-XMOVE] dir=+1 from=0098` (to=01EF); walk left: `dir=-1`
+  (to=00A4); `coop2-loco-crouch`: `[COOP2-CROUCH]`; `coop2-loco-apex`:
+  `[COOP2-APEX] wy=00B4` (guest jump, f2 anchor).
+- `coop2-loco-xmove-count`: exactly 3 XMOVE lines (the 3rd is the jump
+  arc + residual walk while RIGHT is held; P1's phase adds none);
+  `coop2-loco-indep1`: 3 INDEP1 lines, unique p1x = 1; `coop2-loco-indep2`:
+  `[COOP2-INDEP2] p1=0083->01D7 objx=0321` present.
+- Win/Linux battery mirrors: 12 checks each; OFF-hash contract unchanged.
+
 ## HD redraw (s145, Windows OpenGL only)
 
 `[video] internal_scale = 2` (or 4/8), `GENESIS_HD_VERIFY_AT=10000`:

@@ -7,7 +7,11 @@
  * after memcpy'ing the cut to the cave (RAM_MAP s188 design).
  *
  * Rewrite classes:
- *   CLS_PAD         FF0502->FF0504, FF050C->FF050E, FF050E->FF050C (P2 swap)
+ *   CLS_PAD         FF0502->FF0504, FF050C->FF050E (P2 swap). s189: the
+ *     FF050E->FF050C combo-quirk swap is REMOVED — the guest's P1 combo
+ *     test reads FF050E (P2's change mask, quirk); obj2 keeping FF050E
+ *     reads its OWN edge (mirrors the guest quirk) instead of P1's
+ *     (the symmetric swap leaked P1 presses into obj2's combo state).
  *   CLS_FLAG        per-object flag words -> obj-2 words (RAM_MAP s188 map)
  *   CLS_CONT_SHIFT  MOVE.L/CMPI.L #T,(72,A4) with T < CUT  -> T+DELTA
  *   CLS_CONT_IDLE   continuation #T with T >= CUT (or T==A234? no: cont) -> IDLE+DELTA
@@ -39,7 +43,7 @@ const IDLE_COPY = IDLE + DELTA; // 0x0325e4
 const GAMEOVER = 0xa234;        // shared-lives tail -> neuter (idle redirect)
 const COPY_SIZE = CUT_END - CUT_START;       // 12882
 
-const PADS = { 0x0502: 0x0504, 0x050c: 0x050e, 0x050e: 0x050c };
+const PADS = { 0x0502: 0x0504, 0x050c: 0x050e };  // s189: no 050e swap (combo quirk keeps FF050E)
 const FLAGS = {
   0x0266: 0x0270, 0x0248: 0x0271, 0x024a: 0x0272, 0x026c: 0x0273,
   0x026e: 0x0274, 0x0240: 0x0275, 0x0241: 0x0243, 0x0268: 0x024d,

@@ -2600,3 +2600,41 @@ yet (design phase).
 RUNS: 6 p-series probes (p2-p6; p2t/p2tl/p2x/p3/p4 = debug iterations with
 the now-removed COOP2-DBG/T traces; p5/p6 = the clean-marker runs whose
 values became the battery anchors).
+
+## s189 (2026-12-24) — f3 locomotion: ctx word layout + camera census + combo-quirk fix (US)
+
+Slice f3 of the guest-native 2P initiative: the P2 pad drives obj2's
+walk/crouch/jump through the duplicated input path. Closes the s188
+"Full X/Y word layout = f3 item" note.
+
+- **ctx word layout (s189, s70 decimal ea)**: ctx+$16 = worldX ((22,A4) —
+  the effect-spawn staging blocks read it next to (24,A4)=worldY),
+  ctx+$36 = velX, ctx+$34 = velY, ctx+$38 = impulse (s188), ctx+$24 =
+  crouch-slide word (00865E `ADDI.W #0018,(36,A4)` — s70 prints decimal;
+  36 dec = $24 hex). P1 worldX = FF1A24 (arena FF1A0E + $16).
+- **Camera census (RESOLVED — no action)**: FF027A/FF027C looked like
+  camera staging words, but 0034E0 disasm shows a create wrapper (JSR
+  $002CDA) consuming them atomically — they are effect-spawn staging.
+  The camera helper is 003550 (`ADD.W D0,(FF0698)`; camera words
+  FF0698/FF069A). The cut contains ZERO camera writes => no privatization
+  needed for f3.
+- **Combo-quirk pad fix**: the s188 symmetric swap (FF050E->FF050C) at the
+  combo-test sites 008156/00831E made obj2's combo read P1's change mask
+  (input bleed — F-012 violation). The swap is REMOVED from the generator
+  (PADS map now {0502->0504, 050C->050E}); obj2's combo reads its OWN
+  FF050E, mirroring the guest quirk. Sites header regenerated: 262 sites
+  (was 264); 008156/00831E logged KEEP shared-abs. F-012 gate verified:
+  P1 presses no longer enter obj2's combo state (INDEP markers).
+- **FF0266 census**: the hit-flag producer is EXTERNAL to the cut (only a
+  clear at 00A040, the hurt path). obj2's FF0270 stays 0 => hit gate 0
+  maintained for f6 (hittability returns with the f6 interaction slice).
+- **Markers (host, cap 64)**: XMOVE episode on worldX (|x-base|>=3 starts,
+  12 samples <2 change ends; dir/from/to/p1x), INDEP1 (XMOVE while P1
+  frozen), INDEP2 (P1 episode while obj2 frozen; once), CROUCH (+$18 delta
+  on ctx+$24). Probe tools/s189-coop2-loco.input is deterministic (two
+  identical runs; captures-us/s189p1/p2.log): SETTLE wy=$E8, walk right
+  XMOVE dir=+1 from=$98 to=$1EF, walk left dir=-1 to=$A4, CROUCH, APEX
+  wy=$B4 (f2 anchor), 3rd XMOVE = jump arc + residual walk (RIGHT held
+  after landing; to=$321), INDEP1 x3 (unique p1x=$80), INDEP2
+  p1=$83->$1D7 objx=$321. Battery: Win/Linux 12 checks each (anchors in
+  tests/ANCHORS.md "f3 (s189)" block).

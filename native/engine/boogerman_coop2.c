@@ -1,4 +1,6 @@
-/* s188 f2: guest-native object 2 (coop2) — see boogerman_coop2.h.
+/* s188 f2 / s189 f3: guest-native object 2 (coop2) — see boogerman_coop2.h.
+ * s189 f3: combo-quirk pad swap removed (generator), locomotion markers
+ * (XMOVE/INDEP1/INDEP2/CROUCH) on worldX ctx+0x16, P1 worldX 0xFF1A24.
  *
  * RE foundation: RAM_MAP s188 (cut [0080AE,00B300), delta 0x28152, rewrite
  * classes) + SESSIONS s187/s188. The player coroutine is a dispatcher-driven
@@ -32,6 +34,7 @@
 #define COOP2_ARENA_END 0x00FF220Eu
 #define COOP2_SETTLE_N  8           /* frames imp==0 => one settle episode */
 #define COOP2_STAIR_WY  0x00C0      /* settle above this wy = platform/stair */
+#define COOP2_EMIT_MAX  64          /* s189 f3 marker emission cap */
 
 /* s188-coop2-cave.asm assembled at org $034000 by s163-asm68k.py (270 bytes;
  * regenerate in WSL: python3 native/tools/s163-asm68k.py
@@ -225,4 +228,71 @@ void boogerman_coop2_frame(void) {
         fprintf(stderr, "[COOP2-APEX] wy=%04X vy=%04X\n", wy, (uint16_t)vy);
     s_prev_vy = vy;
     s_prev_init = 1;
+
+    /* s189 f3 locomotion markers. Word roles (s189 RE, s70 decimal ea):
+     * ctx+0x16 = worldX ((22,A4) — the effect-spawn staging reads it next
+     * to (24,A4)=worldY), ctx+0x36 = velX, ctx+0x24 = crouch-slide word
+     * (00865E ADDI #0018). P1 worldX = 0xFF1A24 (FF1A0E+0x16). Episodes:
+     * |x-base| >= 3 starts, 12 samples with <2 change end. INDEP1 = obj2
+     * moves while P1 frozen (P2 drives obj2); INDEP2 = P1 moves while obj2
+     * frozen (P1 does not drive obj2). CROUCH = +0x18 delta on ctx+0x24. */
+    uint16_t wx = glue_peek16(ctx + 0x16);
+    uint16_t w24 = glue_peek16(ctx + 0x24);
+    uint16_t p1x = glue_peek16(0x00FF1A24);
+    static int s_xinit, s_xepi, s_xbase, s_xfrom, s_xlast, s_xstill;
+    static int s_p1init, s_p1epi, s_p1base, s_p1last, s_p1still, s_p1epix;
+    static int s_w24init, s_w24last, s_emits, s_indep2, s_xatp1;
+    if (s_emits < COOP2_EMIT_MAX) {
+        if (!s_xinit) {
+            s_xinit = 1; s_xbase = s_xlast = wx;
+            s_p1init = 1; s_p1base = s_p1last = p1x;
+            s_w24init = 1; s_w24last = w24;
+        }
+        /* crouch-slide signature */
+        if (s_w24init && (int)(w24 - s_w24last) == 0x18) {
+            s_emits++;
+            fprintf(stderr, "[COOP2-CROUCH] w24=%04X wx=%04X\n", w24, wx);
+        }
+        s_w24last = w24;
+        /* obj2 worldX episode */
+        if (!s_xepi) {
+            if (wx - s_xbase >= 3 || s_xbase - wx >= 3) {
+                s_xepi = 1; s_xfrom = s_xbase; s_xstill = 0; s_p1epix = p1x;
+            }
+        } else if (wx - s_xlast < 2 && s_xlast - wx < 2) {
+            if (++s_xstill >= 12) {
+                int dir = (wx - s_xfrom >= 0) ? 1 : -1;
+                s_emits++;
+                fprintf(stderr, "[COOP2-XMOVE] dir=%+d from=%04X to=%04X p1x=%04X\n",
+                        dir, s_xfrom, wx, p1x);
+                if (p1x == s_p1epix) {
+                    s_emits++;
+                    fprintf(stderr, "[COOP2-INDEP1] from=%04X to=%04X p1x=%04X\n",
+                            s_xfrom, wx, p1x);
+                }
+                s_xepi = 0; s_xbase = wx; s_xstill = 0;
+            }
+        } else {
+            s_xstill = 0;
+        }
+        s_xlast = wx;
+        /* P1 worldX episode (INDEP2: P1 moves while obj2 stays) */
+        if (!s_p1epi) {
+            if (p1x - s_p1base >= 3 || s_p1base - p1x >= 3) {
+                s_p1epi = 1; s_p1still = 0; s_p1epix = p1x; s_xatp1 = wx;
+            }
+        } else if (p1x - s_p1last < 2 && s_p1last - p1x < 2) {
+            if (++s_p1still >= 12) {
+                if (!s_xepi && wx - s_xatp1 < 3 && s_xatp1 - wx < 3 && !s_indep2) {
+                    s_indep2 = 1; s_emits++;
+                    fprintf(stderr, "[COOP2-INDEP2] p1=%04X->%04X objx=%04X\n",
+                            s_p1epix, p1x, wx);
+                }
+                s_p1epi = 0; s_p1base = p1x; s_p1still = 0;
+            }
+        } else {
+            s_p1still = 0;
+        }
+        s_p1last = p1x;
+    }
 }

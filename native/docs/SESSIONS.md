@@ -6228,3 +6228,56 @@ RETRACTED/SUPERSEDED markers.
   invisible (f4), cluster upper bound + pad-combo quirk + FF0266 producer
   generality (f3 census/CFG walk).
 
+## s189 — guest-native 2P f3: locomotion (combo-quirk fix + XMOVE/INDEP/CROUCH markers + battery GREEN)
+
+Slice f3: the P2 pad drives obj2's walk/crouch/jump through the duplicated
+input path. Closes the s188 f3-census items (pad-combo quirk, FF0266
+producer, camera) and the s188 "full X/Y word layout = f3" note.
+
+- **Combo-quirk fix**: the s188 symmetric pad swap (FF050E->FF050C) at the
+  combo-test sites 008156/00831E made obj2's combo read P1's change mask
+  (input bleed — an F-012 violation). Removed from the generator's PADS
+  map (now {0502->0504, 050C->050E}); obj2 reads its OWN FF050E, mirroring
+  the guest quirk. Sites header regenerated: 262 sites (was 264), 0
+  errors; 008156/00831e logged KEEP shared-abs.
+- **RE (s189, s70 decimal ea)**: worldX = ctx+0x16 ((22,A4) — the effect-
+  spawn staging reads it next to (24,A4)=worldY), velX = ctx+0x36,
+  crouch-slide word = ctx+0x24 (00865E `ADDI.W #0018,(36,A4)`; 36 dec =
+  $24 hex). P1 worldX = FF1A24. **Camera census — NO ACTION**: FF027A/7C
+  are effect-spawn staging words consumed atomically by 0034E0 (a create
+  wrapper, JSR $002CDA), not camera words; the camera is FF0698/FF069A via
+  helper 003550 (`ADD.W D0,(FF0698)`); the cut has ZERO camera writes.
+  **FF0266 census**: the producer is external only (the sole clear is the
+  00A040 hurt path) — obj2's FF0270 stays 0; hit gate 0 maintained for f6.
+- **Markers** (boogerman_coop2_frame, cap COOP2_EMIT_MAX 64): XMOVE episode
+  on worldX (|x-base|>=3 starts; 12 samples with <2 change end;
+  dir/from/to/p1x), INDEP1 (XMOVE while P1 frozen), INDEP2 (P1 episode
+  while obj2 frozen; once), CROUCH (+$18 delta on ctx+0x24).
+- **Probe** tools/s189-coop2-loco.input (s188 stable prefix; P2 walk
+  right/left 120f, crouch, jump RIGHT+B, then P1 walks while P2 idle):
+  deterministic — two identical runs (captures-us/s189p1/p2.log). Anchors:
+  SETTLE wy=$E8; XMOVE dir=+1 from=$98 to=$1EF; dir=-1 to=$A4; CROUCH
+  w24=$E8; APEX wy=$B4 (f2 anchor reproduced); 3rd XMOVE = jump arc +
+  residual walk (RIGHT held ~70f after landing; to=$321); INDEP1 x3
+  (unique p1x=$80); INDEP2 p1=$83->$1D7 objx=$321.
+- **Battery**: sections ADDED to both scripts (11 checks each; the Linux
+  mirror landed this session). RESULTS 2026-12-24: Win TOTAL 113, PASS
+  109, FAIL = only the 4 pre-existing hybrid-drift checks (Next Work 8
+  baseline); Linux 99/99 ALL PASS; engine-off-byte-identical hash
+  85BE2764…3227978C EXACT both platforms; all 11 coop2-loco checks PASS
+  both. Logs: captures-us/battery-win-s189.log, /tmp/battery-linux-s189.log.
+- Pitfalls: (1) the cmd.exe host shell has no grep — use the grep_search
+  tool or findstr; (2) PS `PSParser::Tokenize` counts TOKENS, not errors —
+  parse-check with `Language.Parser::ParseFile` (errors ref); (3) the
+  jump-phase XMOVE merges the arc and the post-landing walk into ONE
+  episode (RIGHT still held) — xmove-count=3 and its INDEP1 is legitimate
+  (P1 frozen at $80 the whole phase).
+- Tooling: s189-coop2-loco.input kept per HARNESS §8; the generator
+  (s188-gen-sites.mjs) PADS map updated in place (no new tool).
+- Carried: the cluster upper-bound census stays open (s188 retraction: the
+  span is unconverged at >=41.8KB) — needed for the f4 scope (render-
+  builder duplication); hit gate 0 (f6); obj2 invisible (f4).
+- => Next: f4 (animation parity: the duplicated render builder writes
+  object 2's OWN pose into free SAT slots from object 2's own animation
+  state; pose-family trace + headless pixel proof + battery).
+

@@ -615,7 +615,8 @@ ClearGenesisEnv
 
 # --- s188 f2: guest-native object 2 (coop2) physics markers -----------------
 # Guest-native 2P slice f2: the player coroutine cut [0080AE,00B300) is copied
-# to the cave at $030200 (delta $28152) with the 264-site generated rewrite
+# to the cave at $030200 (delta $28152) with the generated rewrite table
+# (264 sites at s188; 262 since s189 removed the combo-quirk pad swap)
 # table; a stub at $034000 spawns obj2 via the guest create $002CDA (type 5:
 # the $4970 handler gate cmpi.w #$4 requires >=4; type 2 skips the handler
 # chain; resume = the copy entry, frame-table pointer from FF1A5C, cull-pin
@@ -659,6 +660,41 @@ Check 'coop2-platform-stair' ([bool](Select-String -Path "$cap\s188cp.log" -Patt
 Check 'coop2-platform-apex' ([bool](Select-String -Path "$cap\s188cp.log" -Pattern '\[COOP2-APEX\] wy=0074'))
 Check 'coop2-platform-nohalt' (-not [bool](Select-String -Path "$cap\s188cp.log" -Pattern 'HALT st='))
 Check 'coop2-platform-done' ([bool](Select-String -Path "$cap\s188cp.log" -Pattern 'RUN_DONE frames='))
+ClearGenesisEnv
+
+# --- s189 f3: coop2 locomotion — P2 pad drives obj2 walk/crouch/jump ---------
+# s189: the generator's combo-quirk swap (FF050E->FF050C at the guest's P1
+# combo test 008156/00831E) is REMOVED — obj2's combo reads its OWN change
+# mask (FF050E), so P1 presses can no longer enter obj2's combo state (the
+# F-012 gate). Probe s189-coop2-loco.input: P2 walk right/left -> [COOP2-
+# XMOVE] episodes on worldX ctx+0x16 ((22,A4) s70 decimal ea); P2 DOWN ->
+# [COOP2-CROUCH] (+0x18 delta on ctx+0x24, the 00865E slide signature);
+# P2 RIGHT+B -> [COOP2-APEX] (f2 marker); then P1 walks while P2 idles ->
+# [COOP2-INDEP2] (P1 moves, obj2 frozen). INDEP1 = XMOVE emitted while P1's
+# worldX (0xFF1A24) never changed: P2 drives obj2, P1 never does. Anchor
+# values are guest-state deterministic (two identical Win runs; the Linux
+# battery mirrors): settle $E8, apex $B4, XMOVE count 3, INDEP1 count 3,
+# one unique p1x across XMOVEs. s189 RE: FF027A/7C = effect-spawn staging
+# (0034E0 = create wrapper), NOT camera — the copy never writes camX/camY.
+echo '== s189 f3: coop2 locomotion: P2 walk/crouch/jump + INDEP =='
+$env:GENESIS_COOP2 = '1'
+$env:GENESIS_RUN_DONE = '1'
+& $E $U --input-script "$nat\tools\s189-coop2-loco.input" --capture-out "$cap\s189lo" --capture-to 8300 --capture-every 8300 > "$cap\s189lo.log" 2>&1
+Show "$cap\s189lo.log" 'COOP2' 14
+Check 'coop2-loco-spawned' ([bool](Select-String -Path "$cap\s189lo.log" -Pattern '\[COOP2\] obj2 ctx='))
+Check 'coop2-loco-settle' ([bool](Select-String -Path "$cap\s189lo.log" -Pattern '\[COOP2-SETTLE\] wy=00E8'))
+Check 'coop2-loco-walk-right' ([bool](Select-String -Path "$cap\s189lo.log" -Pattern '\[COOP2-XMOVE\] dir=\+1 from=0098'))
+Check 'coop2-loco-walk-left' ([bool](Select-String -Path "$cap\s189lo.log" -Pattern '\[COOP2-XMOVE\] dir=-1'))
+Check 'coop2-loco-crouch' ([bool](Select-String -Path "$cap\s189lo.log" -Pattern '\[COOP2-CROUCH\]'))
+Check 'coop2-loco-apex' ([bool](Select-String -Path "$cap\s189lo.log" -Pattern '\[COOP2-APEX\] wy=00B4'))
+$xm = @(Select-String -Path "$cap\s189lo.log" -Pattern '\[COOP2-XMOVE\]')
+Check 'coop2-loco-xmove-count' ($xm.Count -eq 3)
+$p1xs = @($xm | ForEach-Object { if ($_.Line -match 'p1x=([0-9A-F]{4})') { $Matches[1] } } | Sort-Object -Unique)
+$i1 = @(Select-String -Path "$cap\s189lo.log" -Pattern '\[COOP2-INDEP1\]').Count
+Check 'coop2-loco-indep1' (($p1xs.Count -eq 1) -and ($i1 -eq 3))
+Check 'coop2-loco-indep2' ([bool](Select-String -Path "$cap\s189lo.log" -Pattern '\[COOP2-INDEP2\]'))
+Check 'coop2-loco-nohalt' (-not [bool](Select-String -Path "$cap\s189lo.log" -Pattern 'HALT st='))
+Check 'coop2-loco-done' ([bool](Select-String -Path "$cap\s189lo.log" -Pattern 'RUN_DONE frames='))
 ClearGenesisEnv
 
 echo '== engine co-op ON + P2-only route: P2 edges land in the guest joy block =='

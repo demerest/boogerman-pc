@@ -382,6 +382,36 @@ if grep -q 'HALT st=' "$CAP/s188lcp.log"; then nh=1; else nh=0; fi
 check coop2-platform-nohalt $nh
 grep -q 'RUN_DONE frames=' "$CAP/s188lcp.log"; check coop2-platform-done $?
 
+# --- s189 f3: coop2 locomotion — P2 pad drives obj2 walk/crouch/jump ---------
+# Mirrors the Win section (same probe, same anchors). s189: the generator's
+# combo-quirk swap (FF050E->FF050C) is REMOVED — obj2's combo reads its OWN
+# change mask, so P1 presses can no longer enter obj2's combo state. Markers:
+# XMOVE episodes on worldX ctx+0x16, CROUCH (+0x18 on ctx+0x24), APEX
+# (guest-state anchors $E8/$B4), INDEP1 (P1 frozen during XMOVEs), INDEP2
+# (P1 moves while obj2 frozen). FF027A/7C = effect-spawn staging, NOT camera.
+echo '== s189 f3: coop2 locomotion: P2 walk/crouch/jump + INDEP =='
+rm -f "$INI"
+GENESIS_COOP2=1 GENESIS_RUN_DONE=1 \
+  "$E" "$U" --input-script "$R/native/tools/s189-coop2-loco.input" --capture-out "$CAP/s189loco" --capture-to 8300 --capture-every 8300 > "$CAP/s189loco.log" 2>&1
+grep -E 'COOP2' "$CAP/s189loco.log" | head -14
+grep -q '\[COOP2\] obj2 ctx=' "$CAP/s189loco.log"; check coop2-loco-spawned $?
+grep -q '\[COOP2-SETTLE\] wy=00E8' "$CAP/s189loco.log"; check coop2-loco-settle $?
+grep -q '\[COOP2-XMOVE\] dir=+1 from=0098' "$CAP/s189loco.log"; check coop2-loco-walk-right $?
+grep -q '\[COOP2-XMOVE\] dir=-1' "$CAP/s189loco.log"; check coop2-loco-walk-left $?
+grep -q '\[COOP2-CROUCH\]' "$CAP/s189loco.log"; check coop2-loco-crouch $?
+grep -q '\[COOP2-APEX\] wy=00B4' "$CAP/s189loco.log"; check coop2-loco-apex $?
+XM=$(grep -c '\[COOP2-XMOVE\]' "$CAP/s189loco.log")
+echo "xmove-count=$XM (expect 3)"
+[ "$XM" = "3" ]; check coop2-loco-xmove-count $?
+P1X=$(grep -oE 'p1x=[0-9A-F]{4}' "$CAP/s189loco.log" | sort -u | wc -l)
+I1=$(grep -c '\[COOP2-INDEP1\]' "$CAP/s189loco.log")
+echo "indep1-p1x-unique=$P1X indep1-count=$I1 (expect 1 and 3)"
+[ "$P1X" = "1" ] && [ "$I1" = "3" ]; check coop2-loco-indep1 $?
+grep -q '\[COOP2-INDEP2\]' "$CAP/s189loco.log"; check coop2-loco-indep2 $?
+if grep -q 'HALT st=' "$CAP/s189loco.log"; then nh=1; else nh=0; fi
+check coop2-loco-nohalt $nh
+grep -q 'RUN_DONE frames=' "$CAP/s189loco.log"; check coop2-loco-done $?
+
 echo '== co-op ON + P2-only route: P2 edges land in the guest joy block =='
 printf '[coop]\nmode = 1\n' > "$INI"
 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E \
