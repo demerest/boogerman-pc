@@ -6331,9 +6331,10 @@ insertion code is a no-op safety net).
 - **Carried**: size parity completion (pattern-keyed mirror or guest-native
   tail production for obj2 — the sway-set-mismatch garble above); f5 user
   play gate; hit gate 0 (f6).
-- Battery: Win regression with the f4 section = this session's second run
-  (first run pre-dated the section); Linux mirror section added, run after
-  commit. Anchors: tests/ANCHORS.md "f4 (s190)" block.
+- Battery: Win 115 checks 109+6 PASS + only the 4 pre-existing hybrid-drift
+  FAILs (first run pre-dated the f4 section: 113/109+4 = no regression);
+  Linux 105/105 (f4 6/6); OFF hash EXACT both. Anchors:
+  tests/ANCHORS.md "f4 (s190)" block.
 - => Next: f4 remainder (size parity completion: pattern-keyed size mirror
   as the cheap stopgap, else duplicate the tail's pose->(pattern,size,wx,wy)
   production into the cave copy) + f5 USER PLAY GATE re-test.
