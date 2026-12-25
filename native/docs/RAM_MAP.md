@@ -2742,3 +2742,35 @@ properly is expected to clear symptom 3 as well.
 - Pitfall: a truncated replay-best + appended DUMP/EXIT script stalls on a
   mid-route WAIT_RAM op kept out of order — do not build dump probes by
   filtering frame lines; use OBJ-TL or a purpose-built prefix instead.
+
+## s193 (2026-12-26) — f4 RE receipt: the animation/upload trigger + handler map (US)
+
+Tooling: WSL objdump is x86-only (cannot -m m68k); used WSL python3 capstone
+5.0.7 (CS_ARCH_M68K, big-endian) + byte-pattern scans for jsr targets
+(.qwen/tmp/s193-disasm*.py, s193-scan.py). Disasm from a mid-routine address
+desyncs; anchor at known entries (the $48 self-write targets) or byte-scan.
+- TRIGGER: the copy calls `$4970` at 26 sites (00821A..008BDE). `$4970` = gate
+  (link bit15 clear + type>=4) + `ctx+$4C` countdown timer, then
+  `movea.l $48(a4),a1 ; jmp (a1)` — dispatch via the ctx+$48 POSE-HANDLER ptr.
+- POSE HANDLERS: object-generic state machine at ~$D358/$D380/... that
+  self-chain via `move.l #imm,$48(a4)`; they call `$4AF2` (set park bit1 on all
+  obj descriptors), `$4B14`/`$4B36` (clear park = visible), and the producers.
+  Producer jsr sites: `$49B6` x164 and `$49FC` x94 at $D328..$FDxx (the per-pose
+  tail, OUTSIDE the cut [0080AE,00B300)).
+- FRAME TABLE / SIZE / PATTERN: `$4B8C` = `d0&=FFFF; d0*=4; a0=(ctx+$4E);
+  a1=(a0,d0); a0+=a1; count=(a0)+; a1=$FF0000+ctx+$40; loop{ size=(a0)+ ->
+  $196E(a1); clear park $16EE(a1) }` then `$4BC6` pattern producer. So the
+  pose CONTENT comes from the frame table pointed by ctx+$4E at index d0.
+  obj2's ctx+$4E = FF1A5C = P1's LIVE frame-table ptr (stub) => obj2 reads
+  P1's frame selection = the mirror (symptom 2).
+- UPLOAD DMA: `$4B4C..$4B8A` flushes a GLOBAL upload queue at $FF045E (head
+  $FF045A, staging buffer $FF3852) via `$4F86`/`$4FD0` (the VDP DMA). Pose
+  handlers enqueue pattern uploads; with obj2's UNINITIALIZED art state the
+  queued dest/size are garbage => the DMA overwrites plane B (symptom 3).
+- => f4 IMPLEMENTATION PLAN (s194): give obj2 its OWN initialized art state so
+  the guest pose-handler chain produces obj2's pose and uploads to a valid
+  private region: (a) own frame-table ptr at ctx+$4E (a private copy of the
+  player frame-table pointer word, NOT P1's live FF1A5C) + own frame index;
+  (b) own bank ctx+$3E (stop the P1 mirror); (c) valid upload-queue dest/size
+  for obj2 (or route obj2 uploads to a private VRAM bank). Acceptance: BG clean
+  (route A/B f7000), obj2 pose INDEP of P1 ([COOP2-POSE] vs P1), battery, f5.

@@ -6423,3 +6423,32 @@ insertion code is a no-op safety net).
   * => Next: s193 f4 remainder — obj2 guest-native art production (or gate the
     P1 upload path in the copy), expected to clear symptoms 2+3; then f5.
 
+## s193 — f4 RE receipt: animation/upload trigger + handler map (docs/RE only)
+  * Tooling: WSL objdump is x86-only (cannot -m m68k); no m68k objdump present.
+    Used WSL python3 capstone 5.0.7 (CS_ARCH_M68K big-endian) + byte-pattern
+    scans for jsr targets (.qwen/tmp/s193-disasm.py / -disasm2.py / -scan.py).
+    Disasm from a mid-routine address desyncs — anchor at known entries (the
+    ctx+$48 self-write targets) or byte-scan jsr opcodes.
+  * TRIGGER pinned: the copy calls $4970 at 26 sites (00821A..008BDE). $4970 =
+    gate (link active + type>=4) + ctx+$4C countdown, then jmp (ctx+$48) — the
+    pose-handler pointer. Pose handlers (~$D358/$D380, self-chaining via
+    move.l #imm,$48(a4)) call $4AF2 (park all), $4B14/$4B36 (unpark), and the
+    producers $49B6 (x164) / $49FC (x94) whose jsr sites sit at $D328..$FDxx
+    (per-pose tail, OUTSIDE the cut).
+  * FRAME TABLE: $4B8C = d0&=FFFF,*4; a0=(ctx+$4E); a1=(a0,d0); a0+=a1;
+    count=(a0)+; a1=$FF0000+ctx+$40; loop size=(a0)+->$196E(a1), unpark
+    $16EE(a1); then $4BC6 pattern producer. obj2 ctx+$4E = FF1A5C = P1's LIVE
+    frame-table ptr (stub) => obj2 reads P1's frame selection = symptom 2.
+  * UPLOAD DMA: $4B4C..$4B8A flushes the GLOBAL upload queue $FF045E (head
+    $FF045A, staging $FF3852) via $4F86/$4FD0 (VDP DMA). With obj2's
+    UNINITIALIZED art state the queued dest/size are garbage => DMA overwrites
+    plane B = symptom 3. Consistent with the s192 NODISPATCH-clean bisect.
+  * f4 IMPLEMENTATION PLAN (s194): obj2 own frame-table ptr + frame index at
+    ctx+$4E (private, not P1 live FF1A5C); own bank ctx+$3E (drop P1 mirror);
+    valid/private upload-queue dest for obj2. Acceptance: BG clean (route A/B
+    f7000), obj2 pose INDEP of P1 ([COOP2-POSE]), battery Win+Linux OFF EXACT,
+    then f5 USER PLAY GATE.
+  * No code change, no battery, playable NOT refreshed (docs/RE session,
+    s181/s183/s186 precedent). Docs: RAM_MAP s193, ROADMAP 3f s193.
+  * => Next: s194 f4 implementation per the plan; then f5.
+

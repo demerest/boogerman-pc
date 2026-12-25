@@ -835,7 +835,16 @@ restaged d0-d5 / e1-e4).
       the f4 remainder => a proper f4 fix (obj2 guest-native pose/size/upload
       production, or gating the P1 upload path in the copy until obj2 art
       state is initialized) is expected to clear symptom 3 too. Knob
-      GENESIS_COOP2_NODISPATCH shipped inert. NEXT = f4 remainder, then f5.**
+      GENESIS_COOP2_NODISPATCH shipped inert.**
+      **s193: f4 RE RECEIPT (docs/RE only, capstone m68k): trigger = copy's 26
+      `$4970` calls -> ctx+$48 pose-handler chain ($D358/... self-chaining,
+      producers $49B6/$49FC at $D328-$FDxx). `$4B8C` reads the frame table via
+      ctx+$4E (obj2 = P1's live FF1A5C => mirror) at index d0; `$4B4C-$4B8A`
+      flushes the GLOBAL upload queue ($FF045E/$FF045A/$FF3852) via $4F86/$4FD0
+      => garbage DMA into plane B with obj2 uninitialized art state. f4 PLAN
+      (s194): obj2 own frame-table ptr + frame index at ctx+$4E, own bank
+      ctx+$3E (drop P1 mirror), valid/private upload-queue dest; acceptance BG
+      clean + obj2 pose INDEP + battery + f5. NEXT = s194 f4 implementation.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.
