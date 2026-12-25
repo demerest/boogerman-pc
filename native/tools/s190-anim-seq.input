@@ -1,0 +1,74 @@
+# s190 f4 RE probe v3.1: pose SEQUENCE dumps (v1's settle was too short —
+# P1 was still in entry choreography: idle dump pre-render, "walk" never
+# walked). Fix: s189-length settle + grounded asserts (worldY=$E8) before
+# each action phase. Dumps: idle sway x3, walk-right cycle x4, walk-left
+# (facing family 0Dxx) x2, jump rise/fall x2, crouch x1. Slot arrays +
+# mirror groups parsed offline (.qwen/tmp/s190-dumpparse*.mjs).
+# v3.1: run with GENESIS_COOP2=1 + one extra dump (s190ram-coop.bin after
+# phase A) so the SAME run also captures obj2's ctx fields ($3E/$40/$42/
+# $44/$46/$8) + row-list state (is obj2 in $FF2212?). obj2 ctx address
+# comes from the engine's "[COOP2] obj2 ctx=" stderr log. s189 precedent:
+# coop ON ran 8300 frames stable; P1 sequences unaffected (obj2 is
+# input-independent, hit-gate 0).
+# RUN WITH THE HYBRID BAT ENV (s190 v3 missed it -> frame-267 watchdog):
+#   GENESIS_Z80_NO_BUS_HALT=1 GENESIS_WATCHDOG_INSN=400000000
+#   GENESIS_WATCHDOG_BUS=100000000 GENESIS_LOCKSTEP=boot
+#   GENESIS_Z80_FULL_SYNC=1 GENESIS_COOP2=1 GENESIS_RUN_DONE=1
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 500
+# P1 must be grounded on the rest row before the sequence phases
+ASSERT_RAM16 0xFF1A26 0x00E8
+# phase A: idle sway (3 dumps, 8f apart)
+DUMP_RAM captures-us/s190ram-a0.bin
+WAIT 8
+DUMP_RAM captures-us/s190ram-a1.bin
+WAIT 8
+DUMP_RAM captures-us/s190ram-a2.bin
+# coop ON extra: obj2 ctx + row-list state (parse with the engine-logged ctx)
+DUMP_RAM captures-us/s190ram-coop.bin
+# phase B: walk right (cycle frames 6f apart)
+ASSERT_RAM16 0xFF1A26 0x00E8
+HOLD RIGHT
+WAIT 30
+DUMP_RAM captures-us/s190ram-b0.bin
+WAIT 6
+DUMP_RAM captures-us/s190ram-b1.bin
+WAIT 6
+DUMP_RAM captures-us/s190ram-b2.bin
+WAIT 6
+DUMP_RAM captures-us/s190ram-b3.bin
+RELEASE RIGHT
+WAIT 40
+# phase C: walk LEFT (0Dxx family check)
+ASSERT_RAM16 0xFF1A26 0x00E8
+HOLD LEFT
+WAIT 30
+DUMP_RAM captures-us/s190ram-c0.bin
+WAIT 6
+DUMP_RAM captures-us/s190ram-c1.bin
+RELEASE LEFT
+WAIT 40
+# phase D: jump (rise then fall)
+ASSERT_RAM16 0xFF1A26 0x00E8
+PRESS B 4
+WAIT 12
+DUMP_RAM captures-us/s190ram-d0.bin
+WAIT 20
+DUMP_RAM captures-us/s190ram-d1.bin
+WAIT 60
+# phase E: crouch hold
+ASSERT_RAM16 0xFF1A26 0x00E8
+HOLD DOWN
+WAIT 20
+DUMP_RAM captures-us/s190ram-e0.bin
+RELEASE
+WAIT 10
+WAIT 2
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints.

@@ -1,0 +1,51 @@
+# s190 f4 battery probe: coop2 animation parity — row-list insertion +
+# pose-family trace. Env: GENESIS_COOP2=1 (+ bat boot env). Prefix = s189
+# stable. Phases:
+#   1 P2 walk RIGHT -> [COOP2-ROW] (once) + [COOP2-POSE] episodes (right
+#     family: pattern bit11/0x0800 clear) + [COOP2-XMOVE] dir=+1 + INDEP1
+#   2 P2 walk LEFT  -> POSE (left family 0x0800 set) + XMOVE dir=-1
+#   3 P2 crouch     -> POSE crouch set + [COOP2-CROUCH]
+#   4 P2 jump       -> POSE jump set + [COOP2-APEX]
+#   5 P1 walks      -> [COOP2-INDEP2]; obj2 POSE quiet while frozen
+# POSE cap 256, other markers 64. Anchors filled from the first measured
+# run (s189 flow: two identical Win runs).
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 500
+PLAYER 2
+# phase 1: P2 walk RIGHT
+HOLD RIGHT
+WAIT 120
+RELEASE RIGHT
+WAIT 60
+# phase 2: P2 walk LEFT
+HOLD LEFT
+WAIT 120
+RELEASE LEFT
+WAIT 60
+# phase 3: P2 crouch (s189 signature: press edge + hold window)
+PRESS DOWN 6
+WAIT 40
+RELEASE DOWN
+WAIT 60
+# phase 4: P2 jump (RIGHT hold + B edge; apex = vel sign flip)
+HOLD RIGHT
+WAIT 20
+PRESS B 6
+WAIT 200
+RELEASE RIGHT
+WAIT 100
+# phase 5: P1 walks, P2 idle -> INDEP2; obj2 frozen, POSE quiet
+PLAYER 1
+HOLD RIGHT
+WAIT 120
+RELEASE RIGHT
+WAIT 100
+WAIT 2
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints.

@@ -556,6 +556,36 @@ capture-to 7000); `[COOP2-POSE]` = obj2 visible-tile pattern trace:
   index-parity size-mirror limit (obj2 sway set != P1 set) — f4 remainder.
 - Win/Linux battery mirrors: 6 checks each; OFF-hash contract unchanged.
 
+## F-014 diagnosis + P2 device arm (s191)
+
+User play-test of the s190 build (2026-12-25): P2 unresponsive, P1 anim
+mirrors to obj2, ~4px junk across the background. Exact-session headless
+repro of the preserved feedback replay (`playable/.../logs/Boogerman-feedback.replay`,
+BUILD c5cc1dfd) on the saved playable exe:
+- With `GENESIS_COOP2=1` + the user's live settings.ini: **all 7874 recorded
+  executions matched**. With coop2 OFF: diverges at execution 2219 (the
+  attract-phase install). => the user's session had coop2 ON, legacy OFF.
+- Recorded pad masks: `pad1 nonzero=0` over all 7874 frames (human_mask=1).
+  P2 keys never reached FF0504. Root cause: the s161 master gate
+  (app_config.c) forces `g_input_map.p[1].device=NONE` when `[coop] mode=0`,
+  which is exactly the mode coop2 requires (legacy OFF). Structural deadlock.
+- Fix: `boogerman_coop2_install` arms `g_input_map.p[1].device =
+  KEYBOARD|GAMEPAD` when NONE (host-side; the input sampler reads device live
+  each frame; no settings.ini / launcher-UI write). Battery invariant
+  `coop2-loco-p2dev-armed`: install log contains `p2dev=3` (Win + Linux).
+- Junk background (symptom 3) is coop2-EXECUTION-caused, not the cave ROM
+  overwrite: route A/B at f7000 — coop2 OFF clean forest; coop2 ON plane-B
+  nametable replaced by a repeating junk-tile grid; coop2 ON +
+  `GENESIS_COOP2_NOPATCH=1` (cave written, $000776 unpatched, obj2 never
+  spawns/runs) = clean forest identical to OFF. Bisect knobs
+  `GENESIS_COOP2_NOPATCH` / `GENESIS_COOP2_NOPOKE` (inert default) shipped for
+  the f4/f6 follow-up. Mechanism (spawn/dispatch vs descriptor overlap) open.
+- Mirror perception (symptom 2): the f4 host pokes copy P1's LIVE bank
+  (ctx+$3E) + size words (@$196E) into obj2 every frame, and the stub shares
+  P1's frame-table pointer (FF1A5C) — obj2's footprint/bank track P1's
+  actions. Proper fix = f4 remainder (guest-native pose/size production).
+- OFF-hash contract unchanged (install/knobs inert without GENESIS_COOP2).
+
 ## HD redraw (s145, Windows OpenGL only)
 
 `[video] internal_scale = 2` (or 4/8), `GENESIS_HD_VERIFY_AT=10000`:

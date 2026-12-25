@@ -1,0 +1,41 @@
+# s190 f4 RE probe: DUMP_RAM of the work RAM during P1 idle/walk/jump/crouch.
+# Goal: resolve the sprite-builder data structures at runtime —
+#   row list @$FF2212 (word row pointers, $FFFF sentinel),
+#   row struct fields (62,A4)=anim accumulator / (64,A4)=tile-table base
+#     word (A0 = $FF0000 + base) / (66,A4)=tile count,
+#   descriptor arrays @ A0+{16EE flag, 178E worldX, 182E worldY, 18CE
+#     pattern, 196F size} (s187d3 writer decode, decimal ea),
+#   SAT mirror cross-check (pattern words $FF151A..$FF1552, s187tap).
+# The follow-up tap run (s190-anim-tap.input) uses the addresses this dump
+# yields. Prefix = s187 gameplay entry (proven). Coop OFF (default).
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+# phase: idle/stand
+WAIT 60
+DUMP_RAM captures-us/s190ram-idle.bin
+# phase: walk right
+HOLD RIGHT
+WAIT 40
+DUMP_RAM captures-us/s190ram-walk.bin
+RELEASE RIGHT
+WAIT 20
+# phase: jump
+PRESS B 4
+WAIT 30
+DUMP_RAM captures-us/s190ram-jump.bin
+WAIT 60
+# phase: crouch
+HOLD DOWN
+WAIT 30
+DUMP_RAM captures-us/s190ram-crouch.bin
+RELEASE
+WAIT 10
+WAIT 2
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints.

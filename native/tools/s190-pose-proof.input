@@ -1,0 +1,34 @@
+# s190 f4 pixel proof: headless screenshots, P2-independent whole poses.
+# Single coop ON run (GENESIS_COOP2=1 + bat env); diffs offline
+# (.qwen/tmp/s190-pngdiff.py):
+#   a-walk: P2 walking right  -> obj2 region shows a whole multi-tile pose
+#   b-idle: P2 stopped/settled-> obj2 region = idle pose at the walked-to x
+#   c-p1walk: P1 walks, P2 idle -> P1 region differs from b, obj2 region
+#     IDENTICAL to b (P1 does not drive obj2 = the F-012 gate, pixel level)
+# diff(a,b): obj2 region differs (pose+position), P1 region identical
+#   (P1 idle in both) => P2 drives obj2; blob spans the full sprite.
+# diff(b,c): P1 region differs, obj2 region identical => P1-independence.
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 500
+PLAYER 2
+HOLD RIGHT
+WAIT 90
+SCREENSHOT captures-us/proof-a-walk.png
+RELEASE RIGHT
+WAIT 120
+SCREENSHOT captures-us/proof-b-idle.png
+PLAYER 1
+HOLD RIGHT
+WAIT 90
+SCREENSHOT captures-us/proof-c-p1walk.png
+RELEASE RIGHT
+WAIT 100
+WAIT 2
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints.

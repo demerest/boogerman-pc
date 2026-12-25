@@ -815,8 +815,20 @@ restaged d0-d5 / e1-e4).
       hit gate 0 (f6); f5 USER PLAY GATE re-test of the f4 build.
       **F-014 (2026-12-25 play-test, s190 build): P2 unresponsive in play,
       P1 animation mirrors to obj2, ~4px junk sprites across the level
-      background — recorded, diagnosis deferred on user instruction; f5
-      gate blocked on it.**
+      background. DIAGNOSED s191 (exact-session replay repro 7874/7874 on the
+      saved exe): (1) P2 dead = the s161 gate forces p[1].device NONE at
+      [coop] mode=0 (the mode coop2 requires); recorded pad1=0 all frames;
+      FIXED s191 (coop2 install arms P2 device; battery p2dev=3 invariant).
+      (2) mirror = f4 host pokes copy P1 live bank+size into obj2 + shared
+      frame-table ptr; fix = f4 remainder. (3) junk BG = plane-B nametable
+      grid, PROVEN coop2-execution-caused (OFF clean / ON grid / ON+NOPATCH
+      clean), mechanism open (f4/f6). Bisect knobs GENESIS_COOP2_NOPATCH /
+      _NOPOKE shipped inert. Recorder sidecar drops [cheats]/[coop]/[input] —
+      reproduce with the live settings.ini. f5 gate STILL blocked (2/3 open).**
+      **s191: F-014 diagnosis + P2-device fix (code + battery invariant);
+      symptoms 2/3 root-caused, carried to f4 remainder / f6. NEXT = f4
+      remainder (guest-native pose/size production) + the BG-corruption
+      mechanism (spawn/dispatch vs descriptor overlap), then f5 play gate.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

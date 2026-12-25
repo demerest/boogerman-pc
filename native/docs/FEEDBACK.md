@@ -65,8 +65,28 @@ Keep ROMs out of report zips.
   all over the background" is new and larger than the known f4 size-mirror
   garble (stray tiles confined to obj2's sprite bbox); candidates: stale/
   un-parked SAT entries or legacy-companion tiles.
-- **Status:** new. f5 user play-gate re-test is BLOCKED on this; f4 size-
-  parity remainder (ROADMAP Next Work) stays carried.
+- **Status:** diagnosed s191; symptom 1 FIXED (P2 device arm), symptoms 2/3
+  root-caused but unfixed (f4/f6 scale). f5 user play-gate re-test still
+  BLOCKED (BG corruption + mirror remain); f4 size-parity remainder carried.
+  **s191 diagnosis (exact-session headless repro, 7874/7874 executions matched
+  on the saved playable exe with GENESIS_COOP2=1 + the user's live
+  settings.ini; coop2 OFF diverges at exec 2219):**
+  (1) P2 unresponsive = the s161 master gate forces `p[1].device=NONE` when
+  `[coop] mode=0`, the exact mode coop2 requires; recorded pad1=0 for all
+  7874 frames. FIXED: coop2 install arms the P2 device (host-side, live-read
+  sampler); battery invariant `coop2-loco-p2dev-armed` (p2dev=3) Win+Linux.
+  (2) P1-anim-mirrors = the f4 host pokes copy P1's LIVE bank (ctx+$3E) + size
+  words (@$196E) into obj2 each frame and the stub shares P1's frame-table
+  pointer (FF1A5C) => obj2 footprint/bank track P1's actions. Proper fix = f4
+  remainder (guest-native pose/size production), not the host mirror.
+  (3) ~4px junk across background = plane-B nametable replaced by a repeating
+  junk-tile grid, PROVEN coop2-execution-caused (route A/B f7000: OFF clean,
+  ON grid, ON+NOPATCH clean). Not the cave ROM overwrite. Mechanism
+  (spawn/dispatch vs descriptor overlap) open; bisect knobs
+  GENESIS_COOP2_NOPATCH / GENESIS_COOP2_NOPOKE shipped (inert default).
+  Recorder-fidelity gap found: the synthesized .config.ini sidecar DROPS
+  [cheats]/[coop]/[input]; a cheats-ON session only reproduces with the live
+  settings.ini restored (the lives pin writes FF022E from boot, no mode gate).
 
 ### F-012 — Companion animation must be independent of P1 input ("by design" withdrawn)
 - **Reported:** 2026-12-20 (post-s174), playable build, US, PC. User:

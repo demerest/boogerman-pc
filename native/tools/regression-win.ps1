@@ -695,6 +695,11 @@ Check 'coop2-loco-indep1' (($p1xs.Count -eq 1) -and ($i1 -eq 3))
 Check 'coop2-loco-indep2' ([bool](Select-String -Path "$cap\s189lo.log" -Pattern '\[COOP2-INDEP2\]'))
 Check 'coop2-loco-nohalt' (-not [bool](Select-String -Path "$cap\s189lo.log" -Pattern 'HALT st='))
 Check 'coop2-loco-done' ([bool](Select-String -Path "$cap\s189lo.log" -Pattern 'RUN_DONE frames='))
+# s191 F-014 symptom 1: coop2 requires legacy [coop] mode=0, but the s161 master
+# gate forces the P2 device NONE in that mode => P2 keys never reached FF0504
+# (user replay pad1=0 for all frames). coop2 install now arms the P2 device
+# (host-side, live-read sampler). Guard the arm so the gate cannot regress.
+Check 'coop2-loco-p2dev-armed' ([bool](Select-String -Path "$cap\s189lo.log" -Pattern 'p2dev=3'))
 ClearGenesisEnv
 
 # --- s190 f4: coop2 animation parity — bank-accumulator poke flips obj2 -----

@@ -18,6 +18,7 @@
 #include "genesis_runtime.h"
 #include "genesis_machine.h"
 #include "app_config.h"
+#include "input_map.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -150,14 +151,28 @@ void boogerman_coop2_install(void) {
     static const uint8_t patch[8] = {
         0x4E, 0xB9, 0x00, 0x03, 0x40, 0x00, 0x4E, 0x71
     };
-    for (int i = 0; i < 8; i++) g_rom[COOP2_PATCH_PC + i] = patch[i];
+    /* s191 F-014 bisect knob (inert default): write the cave copy/stub but leave
+     * $000776 unpatched, so obj2 never spawns/runs. Isolates "cave ROM overwrite
+     * corrupts a BG DMA source" from "running obj2 corrupts BG". */
+    if (!getenv("GENESIS_COOP2_NOPATCH"))
+        for (int i = 0; i < 8; i++) g_rom[COOP2_PATCH_PC + i] = patch[i];
 
     s_installed = 1;
+    /* s191 F-014 symptom 1: the s161 legacy master gate forces the P2 device
+     * NONE whenever [coop] mode=0 — which is exactly the mode coop2 requires
+     * (legacy OFF). Result: P2 keys never reached FF0504 (the user's replay
+     * shows pad1=0 for all 7874 frames) and obj2 stood unresponsive. The input
+     * sampler reads g_input_map.p[].device live each frame, so arm P2 here at
+     * install (host-side only; no settings.ini / launcher-UI write). Keyboard
+     * always works; gamepad pads are opened at init for logical_players=2. */
+    if (g_input_map.p[1].device == INPUT_DEV_NONE)
+        g_input_map.p[1].device = INPUT_DEV_KEYBOARD | INPUT_DEV_GAMEPAD;
     fprintf(stderr,
             "[COOP2] copy %06X..%06X -> %06X (%u bytes, %u sites, %d residual), "
-            "stub @ %06X, spawn X=%04X Y=%04X, patch @ %06X\n",
+            "stub @ %06X, spawn X=%04X Y=%04X, patch @ %06X, p2dev=%d\n",
             COOP2_CUT_SRC, COOP2_CUT_END, COOP2_COPY_ORG, copy_size,
-            (unsigned)COOP2_SITE_COUNT, res, COOP2_STUB_ORG, sx, sy, COOP2_PATCH_PC);
+            (unsigned)COOP2_SITE_COUNT, res, COOP2_STUB_ORG, sx, sy,
+            COOP2_PATCH_PC, g_input_map.p[1].device);
 }
 
 void boogerman_coop2_frame(void) {
@@ -318,14 +333,18 @@ void boogerman_coop2_frame(void) {
      * (character-art bank), the copy's ctx starts 0 => obj2's patterns land
      * in the 04xx background family (OBJ-TL tap: FF18EC=0400 @ writer
      * $004BE4). Follow P1's live word so level changes track. */
-    glue_poke16(ctx + 0x3E, glue_peek16(COOP2_ARENA + 0x3E));
+    /* s191 F-014 bisect knob (inert default): skip the P1->obj2 bank+size
+     * mirror to isolate its contribution to the mirror-perception / garble. */
+    const int no_poke = getenv("GENESIS_COOP2_NOPOKE") != NULL;
+    if (!no_poke)
+        glue_poke16(ctx + 0x3E, glue_peek16(COOP2_ARENA + 0x3E));
     if (base != 0xFFFF && cnt >= 1 && cnt <= 80 &&
         base + (uint16_t)(cnt * 2) <= 0x00A0) {
         /* Size parity (stopgap): the tail jsr sites that feed $49FC the
          * per-pose size list all sit outside the cut, so the copy's $196E
          * words stay stale (tile writer $00495C reads byte $196F per tile);
          * mirror P1's live words until guest-native size production lands. */
-        {
+        if (!no_poke) {
             uint32_t pa = 0xFF0000u + glue_peek16(COOP2_ARENA + 0x40) + 0x196Eu;
             uint32_t oa = 0xFF0000u + base + 0x196Eu;
             int sn = cnt < 9 ? cnt : 9;

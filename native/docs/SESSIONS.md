@@ -6339,3 +6339,54 @@ insertion code is a no-op safety net).
   as the cheap stopgap, else duplicate the tail's pose->(pattern,size,wx,wy)
   production into the cave copy) + f5 USER PLAY GATE re-test.
 
+## s191 — F-014 diagnosis (exact-session replay repro) + P2 device-gate fix
+  * Research-first per the s178 rule: reproduced the user's 2026-12-25
+    play-test EXACTLY headless. The preserved feedback replay
+    (playable/boogerman-engine-win64/logs/Boogerman-feedback.replay, BUILD
+    c5cc1dfd) replays ONLY on the saved playable exe (the fingerprint hashes
+    the WHOLE exe; a rebuild can never match). With GENESIS_COOP2=1 + the
+    user's LIVE settings.ini: **all 7874 recorded executions matched**; with
+    coop2 OFF: FIRST DIVERGENCE exec 2219 (the attract-phase install). => the
+    session ran coop2 ON, legacy OFF, cheats lives=1, rewind on.
+  * Symptom 1 (P2 unresponsive) ROOT CAUSE PROVEN: recorded pad1 nonzero=0 /
+    human_mask=1 over all 7874 frames — P2 keys never reached FF0504. The s161
+    master gate (app_config.c) forces g_input_map.p[1].device=NONE whenever
+    [coop] mode=0, the exact mode coop2 active() requires (legacy OFF).
+    Structural deadlock. FIX: boogerman_coop2_install arms
+    p[1].device=KEYBOARD|GAMEPAD when NONE (host-side; input_current_mask reads
+    device live each frame; gamepad pads opened at init for logical_players=2;
+    no settings.ini / launcher-UI write). Smoke: install logs p2dev=3 and the
+    s189 loco markers (XMOVE/INDEP1/INDEP2/CROUCH/APEX/SETTLE) all intact.
+  * Symptom 3 (~4px junk across background) PROVEN coop2-EXECUTION-caused, not
+    the cave ROM overwrite: replay-best route A/B at f7000 — coop2 OFF clean
+    forest; coop2 ON plane-B nametable (VDP reg04=07 => VRAM $1C00) replaced by
+    a repeating junk-tile grid; coop2 ON + GENESIS_COOP2_NOPATCH=1 (cave
+    copy/stub written, $000776 unpatched, obj2 never spawns/runs) = clean,
+    identical to OFF. Sub-mechanism (create $002CDA / dispatched copy vs
+    descriptor overlap) OPEN — f4/f6 scale. Bisect knobs shipped inert-default:
+    GENESIS_COOP2_NOPATCH, GENESIS_COOP2_NOPOKE.
+  * Symptom 2 (P1 anim mirrors to obj2) root-caused by code read: the f4 host
+    pokes copy P1's LIVE bank (ctx+$3E) + size words (@$196E) into obj2 every
+    frame and the stub shares P1's frame-table pointer (FF1A5C) => obj2
+    footprint/bank track P1 actions. Proper fix = f4 remainder (guest-native
+    pose/size production), NOT the host mirror. UNFIXED this session.
+  * Recorder-fidelity gap found: the synthesized .config.ini sidecar DROPS
+    [cheats]/[coop]/[input]; the lives pin writes FF022E from boot with no mode
+    gate, so a cheats-ON session only reproduces with the live settings.ini
+    restored (first repro attempt diverged at exec 0 for this reason).
+  * Battery: new invariant coop2-loco-p2dev-armed (install log p2dev=3) in
+    regression-win.ps1 + regression-linux.sh. RESULTS 2026-12-25: Win TOTAL
+    120, 116 PASS, FAIL = only the 4 pre-existing hybrid-drift checks (Next
+    Work 8 baseline); Linux 106/106 ALL PASS; OFF f13000 hash
+    85BE2764...3227978C EXACT both. Logs: captures-us/battery-win-s191.log,
+    /tmp/battery-linux-s191.log.
+  * Pitfalls: --capture-* cannot combine with --benchmark; capture alone did
+    NOT force turbo here (paced ~60fps) — use --benchmark N to bound+uncap;
+    DUMP_RAM/DUMP_VRAM land in the EXE dir not cwd; paced unbounded runs eat
+    tool timeouts.
+  * Docs: FEEDBACK F-014 diagnosed; ROADMAP 3f F-014 line + s191; RAM_MAP s191;
+    ANCHORS s191 block. Playable refreshed (make-playable.ps1).
+  * => Next: f4 remainder (guest-native pose/size production) + the BG-
+    corruption mechanism (spawn/dispatch vs descriptor overlap), then the f5
+    USER PLAY GATE (still blocked: symptoms 2/3 open).
+

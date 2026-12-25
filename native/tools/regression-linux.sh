@@ -411,6 +411,9 @@ grep -q '\[COOP2-INDEP2\]' "$CAP/s189loco.log"; check coop2-loco-indep2 $?
 if grep -q 'HALT st=' "$CAP/s189loco.log"; then nh=1; else nh=0; fi
 check coop2-loco-nohalt $nh
 grep -q 'RUN_DONE frames=' "$CAP/s189loco.log"; check coop2-loco-done $?
+# s191 F-014 symptom 1: coop2 install arms the P2 device (legacy mode=0 forces
+# it NONE via the s161 gate); guard the arm so P2 input cannot regress to dead.
+grep -q 'p2dev=3' "$CAP/s189loco.log"; check coop2-loco-p2dev-armed $?
 
 # --- s190 f4: coop2 animation parity — bank-accumulator poke flips obj2 -----
 # Mirrors the Win section (same probe, same anchors): the pattern producers

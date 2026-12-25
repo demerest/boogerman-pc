@@ -2679,3 +2679,40 @@ builder filled its SAT slots. Two descriptor words missing on the copy:
   GENESIS_RUN_DONE=1 AND --capture-out (max_frames only binds with it,
   main.c:2894). Parser: .qwen/tmp/s190-seqparse.mjs (SAT window 21-45,
   4-word entries). Anchors: tests/ANCHORS.md "f4 (s190)" block.
+
+## s191 (2026-12-25) — F-014 diagnosis: P2 device gate + BG-corruption bisect (US)
+
+Exact-session headless repro of the preserved F-014 feedback replay
+(`playable/boogerman-engine-win64/logs/Boogerman-feedback.replay`, BUILD
+c5cc1dfd = the s190 playable exe; the fingerprint hashes the WHOLE exe, so a
+rebuild can NEVER replay it — use the saved exe). Repro = exe + ROM +
+`--no-launcher --replay-diagnostic <copy> --benchmark N` with SDL dummy env,
+`GENESIS_USER_DIR=<workdir>`, `GENESIS_REPLAY_RECORD=0`, and the workdir
+`settings.ini` = the user's LIVE ini (the recorder's synthesized
+`.config.ini` sidecar DROPS [cheats]/[coop]/[input]; the lives pin writes
+FF022E from boot with no mode gate, so a cheats-ON session only reproduces
+with the live ini). `--capture-*` cannot combine with `--benchmark`; capture
+alone did NOT force turbo here (paced ~60fps) — use `--benchmark N` for
+uncapped+bounded.
+- coop2 ON + live ini: **7874/7874 executions matched**. coop2 OFF: FIRST
+  DIVERGENCE exec 2219 (cpu/scheduler) = the attract-phase coop2 install.
+  => user session = coop2 ON, legacy OFF, cheats lives=1, rewind on.
+- Recorded pads: pad1 nonzero=0 / human_mask=1 over all 7874 frames => P2
+  keys never reached FF0504. Root cause = app_config.c s161 master gate:
+  `[coop] mode=0` forces `g_input_map.p[1].device=INPUT_DEV_NONE`, and coop2
+  active() requires mode!=1. input_current_mask() reads device LIVE each
+  frame, so arming it at coop2 install fixes P2 (keyboard always; gamepad
+  pads opened at init for logical_players=2). Fix in boogerman_coop2_install.
+- BG junk (symptom 3) route A/B at f7000 (replay-best): coop2 OFF = clean
+  forest; coop2 ON = plane-B nametable (VDP reg04=07 => VRAM $1C00) replaced
+  by a repeating junk-tile grid; coop2 ON + GENESIS_COOP2_NOPATCH=1 (cave
+  copy/stub written, $000776 left unpatched => obj2 never spawns/runs) =
+  clean, identical to OFF. => the cave ROM overwrite is INNOCENT; running
+  obj2 (spawn/create $002CDA or the dispatched copy) corrupts plane B.
+  Sub-mechanism open (f4/f6). DUMP_RAM/DUMP_VRAM land in the EXE dir, not cwd.
+- Mirror (symptom 2): f4 host pokes copy P1 live ctx+$3E (bank) + @$196E size
+  words into obj2 each frame; stub shares P1 frame-table ptr FF1A5C => obj2
+  footprint/bank track P1 actions. Fix = f4 remainder (guest-native pose/size).
+- Bisect knobs shipped inert-default: GENESIS_COOP2_NOPATCH (skip $000776
+  patch), GENESIS_COOP2_NOPOKE (skip bank+size mirror). Battery invariant
+  coop2-loco-p2dev-armed (install log `p2dev=3`), Win+Linux. Anchors s191 block.
