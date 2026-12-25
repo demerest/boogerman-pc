@@ -47,6 +47,27 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-014 — Play-test of the s190 guest-native build: P2 unresponsive, P1 animation mirrors to obj2, junk sprites across the background
+- **Reported:** 2026-12-25, playable win64 build refreshed at s190, US, PC.
+  User words: "P2 does not react to controlls. P1 animation mirrors to P2.
+  There are junk sprite (~4 pixels) all over the level background." Recorded
+  on instruction: **no diagnosis/work started this turn**; this entry only.
+- **Missing info (needs-info):** which launch path (play-coop2.bat with
+  GENESIS_COOP2=1 vs plain exe), whether the launcher CO-OP row / settings.ini
+  `[coop]` was flipped OFF (legacy companion drives the SAME obj2 ctx FF1B6E
+  and the both-routes combo is untested), and the feedback replay zip.
+- **Context, unverified:** (1) "mirrors to P2" matches the open legacy-
+  companion family F-010/F-011/F-012 — expected behavior IF the legacy route
+  was still on; the bat sets the env only and does not touch the ini.
+  (2) P2 input DID move obj2 in headless probes at s190 (proof2: P2 window
+  walk moved obj2 wx 0x98->0xF3), so play-mode P2-key -> FF050E wiring is the
+  suspect for symptom 1, not the guest-native pad read (f3). (3) "~4 px junk
+  all over the background" is new and larger than the known f4 size-mirror
+  garble (stray tiles confined to obj2's sprite bbox); candidates: stale/
+  un-parked SAT entries or legacy-companion tiles.
+- **Status:** new. f5 user play-gate re-test is BLOCKED on this; f4 size-
+  parity remainder (ROADMAP Next Work) stays carried.
+
 ### F-012 — Companion animation must be independent of P1 input ("by design" withdrawn)
 - **Reported:** 2026-12-20 (post-s174), playable build, US, PC. User:
   "Companion still repeats animations from main character on P1 buttons

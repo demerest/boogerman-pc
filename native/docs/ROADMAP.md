@@ -813,6 +813,10 @@ restaged d0-d5 / e1-e4).
       stopgap: pattern-keyed size mirror; proper fix: duplicate the tail's
       pose->(pattern,size,wx,wy) production into the cave copy. Carried:
       hit gate 0 (f6); f5 USER PLAY GATE re-test of the f4 build.
+      **F-014 (2026-12-25 play-test, s190 build): P2 unresponsive in play,
+      P1 animation mirrors to obj2, ~4px junk sprites across the level
+      background — recorded, diagnosis deferred on user instruction; f5
+      gate blocked on it.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.
