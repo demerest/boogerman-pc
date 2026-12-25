@@ -6390,3 +6390,36 @@ insertion code is a no-op safety net).
     corruption mechanism (spawn/dispatch vs descriptor overlap), then the f5
     USER PLAY GATE (still blocked: symptoms 2/3 open).
 
+## s192 — F-014 symptom 3 localized to COPY EXECUTION (4-way bisect); P2 fix user-confirmed
+  * User re-test post-s191: "P2 controls are working. Other 2 still see not
+    fixed as you said." => symptom 1 USER-CONFIRMED (FEEDBACK F-014 updated);
+    symptoms 2/3 remain, f5 gate still blocked.
+  * Symptom 3 (BG junk) mechanism pinned by a 4-way route A/B at f7000
+    (replay-best, capture PNGs .qwen/tmp/s192-{nopoke,nodispatch}/):
+    coop2 OFF clean; ON grid; ON+NOPOKE (host bank/size mirror off, obj2 runs)
+    STILL grid => host pokes innocent; ON+NOPATCH (obj2 never spawns) clean
+    (s191); ON+NODISPATCH (NEW knob: obj2 DOES spawn — create $002CDA + row
+    entry + descriptor run + guest builder render all run — but copy entry
+    $030200 overwritten with RTS so no player logic/uploader executes) CLEAN.
+    => the corruption is caused by EXECUTING the copied player coroutine for
+    obj2: its art-upload tail runs with obj2's UNINITIALIZED art state (the
+    per-pose setup jsr sites sit outside the cut, s190) and DMAs garbage into
+    the plane-B VRAM region. NOT create/builder/descriptor-pool overlap.
+  * This is the SAME root cause as the f4 remainder / symptom 2 (obj2 borrows
+    P1 art instead of owning guest-native production). A proper f4 fix (obj2
+    own pose->pattern/size/wx/wy + upload, or gating the P1 upload path in the
+    copy until obj2 art state is initialized) is expected to clear symptom 3
+    and reduce symptom 2. No fix claimed this session (research-first).
+  * Knob GENESIS_COOP2_NODISPATCH shipped inert-default (RTS at copy entry).
+  * Battery (inert knob, no behavior change): Win TOTAL 120, 116 PASS, FAIL =
+    only the 4 pre-existing hybrid-drift; Linux 106/106 ALL PASS; OFF f13000
+    hash 85BE2764...3227978C EXACT both. Logs: captures-us/battery-win-s192.log,
+    /tmp/battery-linux-s192.log.
+  * Pitfall: a truncated replay-best + appended DUMP/EXIT probe stalls on a
+    mid-route WAIT_RAM op kept out of order by frame-line filtering — do not
+    build dump probes that way; use OBJ-TL or a purpose-built prefix.
+  * Docs: FEEDBACK F-014 (symptom 1 confirmed + symptom 3 s192); ROADMAP 3f
+    s192; RAM_MAP s192. Playable refreshed (make-playable.ps1).
+  * => Next: s193 f4 remainder — obj2 guest-native art production (or gate the
+    P1 upload path in the copy), expected to clear symptoms 2+3; then f5.
+

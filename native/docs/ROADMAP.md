@@ -826,9 +826,16 @@ restaged d0-d5 / e1-e4).
       _NOPOKE shipped inert. Recorder sidecar drops [cheats]/[coop]/[input] —
       reproduce with the live settings.ini. f5 gate STILL blocked (2/3 open).**
       **s191: F-014 diagnosis + P2-device fix (code + battery invariant);
-      symptoms 2/3 root-caused, carried to f4 remainder / f6. NEXT = f4
-      remainder (guest-native pose/size production) + the BG-corruption
-      mechanism (spawn/dispatch vs descriptor overlap), then f5 play gate.**
+      symptom 1 USER-CONFIRMED 2026-12-25 ("P2 controls are working").**
+      **s192: symptom 3 LOCALIZED to COPY EXECUTION (4-way bisect: OFF clean /
+      ON grid / NOPATCH clean / NOPOKE grid / NODISPATCH clean). obj2 spawn +
+      builder are innocent; running the copied player coroutine DMAs garbage
+      into plane B because its art-upload tail runs with obj2's UNINITIALIZED
+      art state (per-pose setup jsr sites outside the cut). SAME root cause as
+      the f4 remainder => a proper f4 fix (obj2 guest-native pose/size/upload
+      production, or gating the P1 upload path in the copy until obj2 art
+      state is initialized) is expected to clear symptom 3 too. Knob
+      GENESIS_COOP2_NODISPATCH shipped inert. NEXT = f4 remainder, then f5.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

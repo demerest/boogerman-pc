@@ -2716,3 +2716,29 @@ uncapped+bounded.
 - Bisect knobs shipped inert-default: GENESIS_COOP2_NOPATCH (skip $000776
   patch), GENESIS_COOP2_NOPOKE (skip bank+size mirror). Battery invariant
   coop2-loco-p2dev-armed (install log `p2dev=3`), Win+Linux. Anchors s191 block.
+
+## s192 (2026-12-25) — F-014 symptom 3 localized to COPY EXECUTION (4-way bisect)
+
+Route A/B at f7000 (replay-best, capture PNGs), all on the s191+ build:
+- coop2 OFF: clean forest.
+- coop2 ON: plane-B junk grid.
+- ON + GENESIS_COOP2_NOPOKE=1 (host bank/size mirror disabled, obj2 runs):
+  STILL grid => the host mirror pokes are INNOCENT for symptom 3.
+- ON + GENESIS_COOP2_NOPATCH=1 (obj2 never spawns/runs): clean (s191).
+- ON + GENESIS_COOP2_NODISPATCH=1 (NEW knob: obj2 DOES spawn — create $002CDA
+  runs, row entry + descriptor run allocated, guest builder renders the row —
+  but the copy entry $030200 is overwritten with RTS so NO player logic /
+  art-uploader executes): CLEAN, identical to OFF.
+=> symptom 3 is caused by EXECUTING the copied player coroutine for obj2, not
+by create/builder/descriptor-pool overlap and not by the host pokes. The copy
+[0080AE,00B300) includes the player's render/art-upload tail; for obj2 that
+tail runs with UNINITIALIZED art state (the per-pose setup jsr sites sit
+OUTSIDE the cut, s190), so its pattern DMA lands garbage in the plane-B VRAM
+region. This is the SAME root cause as the f4 remainder: obj2 needs its own
+guest-native pose->(pattern,size,wx,wy)+upload production (or the copy must not
+invoke the P1 upload path until obj2's art state is initialized). Fixing f4
+properly is expected to clear symptom 3 as well.
+- Knob GENESIS_COOP2_NODISPATCH shipped inert-default (RTS at copy entry).
+- Pitfall: a truncated replay-best + appended DUMP/EXIT script stalls on a
+  mid-route WAIT_RAM op kept out of order — do not build dump probes by
+  filtering frame lines; use OBJ-TL or a purpose-built prefix instead.

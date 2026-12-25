@@ -65,9 +65,11 @@ Keep ROMs out of report zips.
   all over the background" is new and larger than the known f4 size-mirror
   garble (stray tiles confined to obj2's sprite bbox); candidates: stale/
   un-parked SAT entries or legacy-companion tiles.
-- **Status:** diagnosed s191; symptom 1 FIXED (P2 device arm), symptoms 2/3
-  root-caused but unfixed (f4/f6 scale). f5 user play-gate re-test still
-  BLOCKED (BG corruption + mirror remain); f4 size-parity remainder carried.
+- **Status:** diagnosed s191; symptom 1 FIXED (P2 device arm) + **USER-
+  CONFIRMED 2026-12-25 (post-s191): "P2 controls are working."** Symptoms 2/3
+  root-caused but unfixed (user re-confirmed still present); f5 user play-gate
+  re-test still BLOCKED (BG corruption + mirror remain); f4 size-parity
+  remainder carried.
   **s191 diagnosis (exact-session headless repro, 7874/7874 executions matched
   on the saved playable exe with GENESIS_COOP2=1 + the user's live
   settings.ini; coop2 OFF diverges at exec 2219):**
@@ -81,9 +83,14 @@ Keep ROMs out of report zips.
   remainder (guest-native pose/size production), not the host mirror.
   (3) ~4px junk across background = plane-B nametable replaced by a repeating
   junk-tile grid, PROVEN coop2-execution-caused (route A/B f7000: OFF clean,
-  ON grid, ON+NOPATCH clean). Not the cave ROM overwrite. Mechanism
-  (spawn/dispatch vs descriptor overlap) open; bisect knobs
-  GENESIS_COOP2_NOPATCH / GENESIS_COOP2_NOPOKE shipped (inert default).
+  ON grid, ON+NOPATCH clean). Not the cave ROM overwrite. **s192 4-way bisect
+  localized it to COPY EXECUTION: ON+NOPOKE still grid (host mirror innocent);
+  ON+NODISPATCH (obj2 spawns + builder renders, but copy entry = RTS so no
+  player logic/uploader runs) = CLEAN.** => the copied player coroutine's
+  art-upload tail runs with obj2's UNINITIALIZED art state (per-pose setup
+  outside the cut) and DMAs garbage into plane B. Same root cause as the f4
+  remainder; a proper f4 fix should clear it. Bisect knobs
+  GENESIS_COOP2_NOPATCH / _NOPOKE / _NODISPATCH shipped (inert default).
   Recorder-fidelity gap found: the synthesized .config.ini sidecar DROPS
   [cheats]/[coop]/[input]; a cheats-ON session only reproduces with the live
   settings.ini restored (the lives pin writes FF022E from boot, no mode gate).

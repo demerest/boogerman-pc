@@ -134,6 +134,15 @@ void boogerman_coop2_install(void) {
     if (res)
         fprintf(stderr, "[COOP2] WARN %d residual source operands (generator miss?)\n", res);
 
+    /* s192 F-014 bisect knob (inert default): obj2 still spawns (create runs,
+     * row entry + descriptors allocated, builder renders it) but its coroutine
+     * entry is an RTS, so NO player logic/uploader executes. Separates
+     * "create/builder side-effect" from "copy execution" for the BG corruption. */
+    if (getenv("GENESIS_COOP2_NODISPATCH")) {
+        g_rom[COOP2_COPY_ORG]     = 0x4E;
+        g_rom[COOP2_COPY_ORG + 1] = 0x75;   /* RTS */
+    }
+
     /* 4. stub + spawn data words + patch $000776: JSR stub ; NOP (the stub
      * reproduces both displaced calls and RTSes to the NOP, falling through
      * to the original $00077E — legacy coop trampoline contract). */
