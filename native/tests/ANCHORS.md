@@ -534,6 +534,28 @@ identical runs, logs captures-us/s189p1/p2.log):
   `[COOP2-INDEP2] p1=0083->01D7 objx=0321` present.
 - Win/Linux battery mirrors: 12 checks each; OFF-hash contract unchanged.
 
+## Co-op guest-native object 2 f4 (s190 — animation parity, partial)
+
+Bank-accumulator poke: the pattern producers (`$49CC` P1-tail variant,
+`$4BD4` generic writer — OBJ-TL tap PC `$004BE4`) compute
+`stack + ctx+$3E | ctx+$46 + $FF05CE`; P1 carries 0x0131, the copy started
+0x0000 (04xx background family, tap FF18EC=0400). `boogerman_coop2_frame`
+pokes obj2's ctx+$3E from P1's live word (COOP2_ARENA+$3E) and mirrors P1's
+size words @$196E (byte @$196F read by tile writer `$00495C`; the 94 `$49FC`
+call sites sit outside the cut). Probe `tools/s190-anim-seq.input` (engine
+exe, `GENESIS_COOP2=1`, `--capture-out` REQUIRED for max_frames to bind,
+capture-to 7000); `[COOP2-POSE]` = obj2 visible-tile pattern trace:
+- `coop2-anim-spawned`: `[COOP2] obj2 ctx=` (ctx=$FF1B6E).
+- `coop2-anim-family`: a POSE line containing ` 0531` (character family;
+  the spawn-frame line before the poke is `0400 0410 0418` — expected).
+- `coop2-anim-progress`: >= 4 POSE lines (sway episodes).
+- `coop2-anim-no-left-family`: no POSE line with ` 0Dxx` (obj2 facing
+  right; P1's 0Dxx phases must NOT bleed into obj2).
+- Pixel proof (not in battery): `tools/s190-pose-proof2.input` shots
+  a-idle/c-p1walk show two whole sprites; shot b-walkstop garbles by the
+  index-parity size-mirror limit (obj2 sway set != P1 set) — f4 remainder.
+- Win/Linux battery mirrors: 6 checks each; OFF-hash contract unchanged.
+
 ## HD redraw (s145, Windows OpenGL only)
 
 `[video] internal_scale = 2` (or 4/8), `GENESIS_HD_VERIFY_AT=10000`:

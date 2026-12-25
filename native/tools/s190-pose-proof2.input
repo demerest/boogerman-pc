@@ -1,0 +1,37 @@
+# s190 f4 pixel proof v2: headless screenshots of obj2's whole pose.
+# v1 flaw: P2 walked 90f => obj2 left the P1-locked camera. v2: short
+# episodes (36f/24f) + settle so obj2 stays on-screen near P1.
+#   a-idle:    obj2 at spawn, idle sway (post-acc-poke 05xx family)
+#   b-walkstop: after P2 36f right + settle => obj2 idle at walked-to x
+#   c-p1walk:  after P1 36f right + settle, P2 idle => P1 moved, obj2 x fixed
+# Run with the engine exe (hybrid stalls headless) + SDL dummy env +
+# GENESIS_COOP2=1 GENESIS_RUN_DONE=1, cwd native/build/Release, and
+# --capture-out (without it max_frames never engages => infinite run).
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 500
+PLAYER 2
+WAIT 60
+DUMP_RAM captures-us/s190ram-f0.bin
+SCREENSHOT captures-us/proof2-a-idle.png
+HOLD RIGHT
+WAIT 36
+RELEASE RIGHT
+WAIT 60
+DUMP_RAM captures-us/s190ram-f1.bin
+SCREENSHOT captures-us/proof2-b-walkstop.png
+PLAYER 1
+HOLD RIGHT
+WAIT 36
+RELEASE RIGHT
+WAIT 60
+DUMP_RAM captures-us/s190ram-f2.bin
+SCREENSHOT captures-us/proof2-c-p1walk.png
+WAIT 2
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints.

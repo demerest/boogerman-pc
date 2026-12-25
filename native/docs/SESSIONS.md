@@ -6281,3 +6281,60 @@ producer, camera) and the s188 "full X/Y word layout = f3" note.
   object 2's OWN pose into free SAT slots from object 2's own animation
   state; pose-family trace + headless pixel proof + battery).
 
+## s190 — guest-native 2P f4: animation parity RE + bank-accumulator poke (impl + probe + partial proof)
+
+f4 start: RE of obj2's invisibility-as-character + the first host-side
+descriptor parity pokes. The builder sweep and tile writer were already
+proven to render obj2 into free SAT slots (s188); what was missing was the
+ART BANK: the pattern producers compute `stack + ctx+$3E | ctx+$46 +
+$FF05CE` ($49CC for the P1 tail, $4BD4 for the generic per-object writer
+the OBJ-TL tap caught at PC $004BE4 writing FF18EC every 2 frames). P1
+carries ctx+$3E = 0x0131 (character-art bank); the cave copy's ctx starts
+0 => obj2's patterns landed in the 04xx background family (measured
+FF18EC=0400). The row-list premise was wrong, not missing: create $002CDA
+already adds obj2's entry ($FF2212 list shows 1B6E from spawn; the f4
+insertion code is a no-op safety net).
+
+- **Impl (boogerman_coop2.c, f4 block)**: per-frame (gameplay-gated, at
+  the $000776 seam): poke obj2 ctx+$3E from P1's live word (COOP2_ARENA
+  +$3E, tracks level changes) + mirror P1's 9 size words @$196E into
+  obj2's (tile writer $00495C reads byte $196F per tile; the tail jsr
+  sites feeding $49FC — 94 call sites, all outside the cut — never run
+  for the copy, so obj2's sizes were stale init garbage). [COOP2-POSE]
+  trace (visible-tile pattern hash, episode on change) shipped with f4.
+- **Evidence (s190-anim-seq.input, engine exe, coop ON, capture-to 7000)**:
+  first POSE line at spawn = `0400 0410 0418` (pre-poke frame), next frame
+  `0531 0541 ...` — family flip proven in-run. Parser (s190-seqparse.mjs
+  v3.1, SAT window 21-45 full 4-word entries): obj2 tiles sit at SAT slots
+  34-40 with 05xx patterns + on-screen Y/X; obj2 stays 05xx while P1
+  switches to the 0Dxx left family (walkL/jumpDn/crouch phases) = P2-
+  independent poses at RAM level; size parity holds whenever obj2's tile
+  set equals P1's (idle-phase dumps: obj2 sizes {0F,0E,02,02,05,05} ==
+  P1's).
+- **Pixel proof v2 (tools/s190-pose-proof2.input, 36f/24f episodes +
+  settle; v1's 90f walk left obj2 off the P1-locked camera)**: shots a
+  (idle at spawn) and c (P1 walks, obj2 fixed) show TWO WHOLE Boogerman
+  sprites (zoom-verified: head/torso/arms/legs/shoes). Shot b garbles:
+  obj2's sway set {0549,0548,0551,0554} differs from P1's {0531,0541,
+  054D,0550,...} at that frame, and the index-parity size mirror then
+  gives each tile P1's footprint for a DIFFERENT pattern => missing legs
+  + detached foot tiles + one stray block. Diagnosis pinned by the f0/f1/
+  f2 RAM dumps added to the probe (proof-b O2 table + SAT slots).
+- **Pitfalls**: (1) `--capture-to` only binds max_frames when `--capture-out`
+  is also passed (main.c:2894) — the first probe run without it ran past
+  frame 25000 forever (harmless: all dumps had landed; the run was just
+  unbounded). (2) DUMP_RAM/SCREENSHOT paths are relative to the exe cwd
+  (native/build/Release). (3) hybrid exe still stalls headless on the
+  Interplay logo — probes run on BoogermanEngine.exe. (4) PS 5.1 console
+  mangles em-dashes in Get-Content output (вЂ“) — docs edits must anchor
+  on clean ASCII lines only.
+- **Carried**: size parity completion (pattern-keyed mirror or guest-native
+  tail production for obj2 — the sway-set-mismatch garble above); f5 user
+  play gate; hit gate 0 (f6).
+- Battery: Win regression with the f4 section = this session's second run
+  (first run pre-dated the section); Linux mirror section added, run after
+  commit. Anchors: tests/ANCHORS.md "f4 (s190)" block.
+- => Next: f4 remainder (size parity completion: pattern-keyed size mirror
+  as the cheap stopgap, else duplicate the tail's pose->(pattern,size,wx,wy)
+  production into the cave copy) + f5 USER PLAY GATE re-test.
+

@@ -2638,3 +2638,44 @@ walk/crouch/jump through the duplicated input path. Closes the s188
   after landing; to=$321), INDEP1 x3 (unique p1x=$80), INDEP2
   p1=$83->$1D7 objx=$321. Battery: Win/Linux 12 checks each (anchors in
   tests/ANCHORS.md "f3 (s189)" block).
+
+## s190 (2026-12-25) — f4 animation parity: art-bank accumulator + size words (US)
+
+Slice f4 RE: why obj2 rendered nothing-as-character even though the
+builder filled its SAT slots. Two descriptor words missing on the copy:
+
+- **Pattern producer formula** (two variants of one loop): P1 tail
+  variant $49B6/$49CC and the generic per-object writer $4BC6 (write
+  instr $4BE4 — the OBJ-TL tap PC, FF18EC=0400 every 2 frames):
+  `d2 = (a0)+ stack; d2 += ctx+$3E; d2 |= ctx+$46; d2 += $FF05CE; write
+  $18CE(a1)` (a1 = $FF0000 + ctx+$40). Both A4-relative and running for
+  obj2 — the INPUT was wrong, not the writer: ctx+$3E (bank accumulator)
+  P1 = 0x0131, copy = 0x0000 => 04xx background family instead of 05xx
+  character art. The $49B6 variant also preserves the old pattern's
+  $1800 bits; the $4BC6 variant does not (and has the left-facing $0800
+  OR branch at $4C30 driven by ctx+$8 bit11).
+- **Row-list premise corrected**: the $FF2212 word list (builder sweep
+  $4882) already carries obj2's entry from create ($002CDA via the $2F8E
+  flag-run allocator); the s188 f2 assumption "row entry missing" was
+  wrong — the f4 insertion code is a no-op safety net.
+- **Size words**: tile writer $00495C reads byte $196F per tile (SAT w1);
+  producer $49FC writes word $196E from a caller-pushed stack list. All
+  94 $49FC call sites (and the 164 $49B6 ones) sit in tail animation code
+  OUTSIDE the cut [0080AE,00B300) => the copy never gets per-pose sizes
+  (stale init garbage: [200F 0803 0800 1809 ...]). Host stopgap mirrors
+  P1's live words by index; exact only while obj2's tile set == P1's.
+- **Producer dispatch**: no static callers of $4BC6/$49B6/$49FC loops —
+  indirect (jump-table / ctx+$48 pointer, cf. the $499A `jmp (a1)`
+  dispatcher tail); tap-based attribution used instead.
+- **Measured (s190-anim-seq + proof2 f0/f1/f2 dumps, coop ON)**: obj2
+  ctx=FF1B6E base=0x1E cnt=9 acc 0x0000->0x0131 after poke; SAT slots
+  34-40 carry obj2's tiles (05xx post-poke, on-screen Y/X); P1 left-family
+  phases (0Dxx) leave obj2 at 05xx (P2-independent); proof-b garble set
+  {0549,0548,0551,0554} vs P1 {0531,0541,054D,0550,...} with scattered
+  wy words => index-parity size mirror limit (f4 remainder).
+- Probe tools/s190-anim-seq.input (v3.1) + tools/s190-pose-proof2.input
+  (36f/24f episodes; v1's 90f walk left obj2 off the P1-locked camera).
+  Run with the engine exe + SDL dummy env + GENESIS_COOP2=1 +
+  GENESIS_RUN_DONE=1 AND --capture-out (max_frames only binds with it,
+  main.c:2894). Parser: .qwen/tmp/s190-seqparse.mjs (SAT window 21-45,
+  4-word entries). Anchors: tests/ANCHORS.md "f4 (s190)" block.

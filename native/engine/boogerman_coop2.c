@@ -295,4 +295,87 @@ void boogerman_coop2_frame(void) {
         }
         s_p1last = p1x;
     }
+
+    /* s190 f4: row-list upkeep + pose-family trace. RE (s190 RAM dumps +
+     * $004882/$2F8E/$002CDA disasm): the guest builder sweep walks the word
+     * row list @$FF2212 (sentinel $FFFF, capacity 36 words to $FF225A); each
+     * row ctx carries base @$40 (A0 = $FF0000+base) + cnt @$42; descriptor
+     * arrays @ A0+{16EE flag (bit0=vis, bit1=park), 178E wx, 182E wy, 18CE
+     * pattern, 196F size}, stride 2/tile. create $002CDA already allocated
+     * obj2's slot via the $2F8E flag-run allocator (base=run start, cnt from
+     * type data) — the only missing piece was the row entry ($0030E2 builds
+     * the list at level load only; obj2 spawns later). The copy's producers
+     * ($49B6 pattern, $49FC size, $4A50 wx, $4A9E wy) are all A4-relative
+     * via ctx+$40, so they fill obj2's OWN table and the builder renders it
+     * into free SAT slots (mirror $FF146E+8e, entry>=21, budget 59 tiles).
+     * Runs at the $000776 seam => the poke lands before this frame's
+     * builder; the pose trace reads last frame's producer output.
+     * OFF contract: everything here is behind the active() gate. */
+    uint16_t base = glue_peek16(ctx + 0x40);
+    uint16_t cnt  = glue_peek16(ctx + 0x42);
+    /* s190 f4: bank-accumulator parity. The pattern producers ($49CC/$4BD6:
+     * stack + ctx+$3E | ctx+$46 + $FF05CE) read ctx+$3E; P1 carries 0x0131
+     * (character-art bank), the copy's ctx starts 0 => obj2's patterns land
+     * in the 04xx background family (OBJ-TL tap: FF18EC=0400 @ writer
+     * $004BE4). Follow P1's live word so level changes track. */
+    glue_poke16(ctx + 0x3E, glue_peek16(COOP2_ARENA + 0x3E));
+    if (base != 0xFFFF && cnt >= 1 && cnt <= 80 &&
+        base + (uint16_t)(cnt * 2) <= 0x00A0) {
+        /* Size parity (stopgap): the tail jsr sites that feed $49FC the
+         * per-pose size list all sit outside the cut, so the copy's $196E
+         * words stay stale (tile writer $00495C reads byte $196F per tile);
+         * mirror P1's live words until guest-native size production lands. */
+        {
+            uint32_t pa = 0xFF0000u + glue_peek16(COOP2_ARENA + 0x40) + 0x196Eu;
+            uint32_t oa = 0xFF0000u + base + 0x196Eu;
+            int sn = cnt < 9 ? cnt : 9;
+            for (int t = 0; t < sn; t++)
+                glue_poke16(oa + t * 2, glue_peek16(pa + t * 2));
+        }
+        uint16_t off = (uint16_t)(ctx - 0x00FF0000u);
+        uint32_t rp = 0x00FF2212u;
+        int found = 0, sent = -1;
+        for (int i = 0; i < 36; i++) {
+            uint16_t w = glue_peek16(rp);
+            if (w == 0xFFFF) { sent = i; break; }
+            if (w == off) found = 1;
+            rp += 2;
+        }
+        static int s_row_logged;
+        if (!found && sent >= 0) {
+            glue_poke16(rp, off);
+            if (!s_row_logged) {
+                s_row_logged = 1;
+                fprintf(stderr, "[COOP2-ROW] off=%04X slot=%d base=%04X cnt=%u\n",
+                        off, sent, base, (unsigned)cnt);
+            }
+        }
+        /* pose-family trace: visible-tile pattern set, episode on change.
+         * pats carry the facing family bits ($1800: 05xx right / 0Dxx left,
+         * s172) and the $49B6 mix (stack delta + ctx+$3E + ctx+$46 +
+         * global $FF05CE). Physics context rides along for state mapping. */
+        uint32_t A0 = 0xFF0000u + base;
+        uint16_t pats[12];
+        int n = 0, h = 0;
+        for (int t = 0; t < cnt && n < 12; t++) {
+            uint8_t fl = glue_peek8(A0 + 0x16EE + t * 2);
+            if ((fl & 1) && !(fl & 2)) {
+                uint16_t p = glue_peek16(A0 + 0x18CE + t * 2);
+                pats[n++] = p;
+                h = (h * 31 + (int)p) & 0x7FFFFFFF;
+            }
+        }
+        static int s_pose_n = -1, s_pose_h = -1, s_pose_emits;
+        if (n != s_pose_n || h != s_pose_h) {
+            s_pose_n = n; s_pose_h = h;
+            if (s_pose_emits < 256) {
+                s_pose_emits++;
+                fprintf(stderr, "[COOP2-POSE] n=%d", n);
+                for (int i = 0; i < n; i++) fprintf(stderr, " %04X", pats[i]);
+                fprintf(stderr, " wx=%04X wy=%04X vx=%04X vy=%04X res=%06X\n",
+                        wx, wy, glue_peek16(ctx + 0x36), (uint16_t)vy,
+                        glue_peek32(ctx + 4));
+            }
+        }
+    }
 }

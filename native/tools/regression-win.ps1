@@ -697,6 +697,31 @@ Check 'coop2-loco-nohalt' (-not [bool](Select-String -Path "$cap\s189lo.log" -Pa
 Check 'coop2-loco-done' ([bool](Select-String -Path "$cap\s189lo.log" -Pattern 'RUN_DONE frames='))
 ClearGenesisEnv
 
+# --- s190 f4: coop2 animation parity — bank-accumulator poke flips obj2 -----
+# The pattern producers ($49CC/$4BD6: stack + ctx+$3E | ctx+$46 + $FF05CE)
+# read ctx+$3E; P1 carries 0x0131 (character-art bank), the copy's ctx starts
+# 0 => obj2 rendered the 04xx background family (OBJ-TL tap FF18EC=0400 @
+# writer $004BE4). boogerman_coop2_frame pokes obj2's ctx+$3E from P1's live
+# word each frame + mirrors P1's size words @$196E (the tail jsr sites feeding
+# $49FC sit outside the cut => stale sizes). Probe s190-anim-seq.input:
+# [COOP2-POSE] = visible-tile pattern trace of obj2. Anchors: 0531 present
+# (character family), >=4 poses (sway progress), no 0Dxx (obj2 facing right,
+# P2 idle). Known stopgap limit: size mirror is index-parity, so a sway phase
+# whose tile set differs from P1's garbles (s190 SESSIONS; f5 candidate fix).
+echo '== s190 f4: coop2 animation parity: pose-family trace =='
+$env:GENESIS_COOP2 = '1'
+$env:GENESIS_RUN_DONE = '1'
+& $E $U --input-script "$nat\tools\s190-anim-seq.input" --capture-out "$cap\s190anim" --capture-to 7000 --capture-every 7000 > "$cap\s190anim.log" 2>&1
+Show "$cap\s190anim.log" 'COOP2-POSE' 3
+Check 'coop2-anim-spawned' ([bool](Select-String -Path "$cap\s190anim.log" -Pattern '\[COOP2\] obj2 ctx='))
+Check 'coop2-anim-family' ([bool](Select-String -Path "$cap\s190anim.log" -Pattern '\[COOP2-POSE\].* 0531'))
+$pz = @(Select-String -Path "$cap\s190anim.log" -Pattern '\[COOP2-POSE\]')
+Check 'coop2-anim-progress' ($pz.Count -ge 4)
+Check 'coop2-anim-no-left-family' (-not [bool](Select-String -Path "$cap\s190anim.log" -Pattern '\[COOP2-POSE\].* 0D'))
+Check 'coop2-anim-nohalt' (-not [bool](Select-String -Path "$cap\s190anim.log" -Pattern 'HALT st='))
+Check 'coop2-anim-done' ([bool](Select-String -Path "$cap\s190anim.log" -Pattern 'RUN_DONE frames='))
+ClearGenesisEnv
+
 echo '== engine co-op ON + P2-only route: P2 edges land in the guest joy block =='
 # taps FF0504 (held) / FF050A (prev) / FF050E (rising-edge change). coop-p2.input
 # presses RIGHT@400, B@2200, C@2400, DOWN@2600, UP@2800 on P2 only.

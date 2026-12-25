@@ -412,6 +412,28 @@ if grep -q 'HALT st=' "$CAP/s189loco.log"; then nh=1; else nh=0; fi
 check coop2-loco-nohalt $nh
 grep -q 'RUN_DONE frames=' "$CAP/s189loco.log"; check coop2-loco-done $?
 
+# --- s190 f4: coop2 animation parity — bank-accumulator poke flips obj2 -----
+# Mirrors the Win section (same probe, same anchors): the pattern producers
+# read ctx+$3E (P1=0x0131, copy started 0 => 04xx background family, OBJ-TL
+# tap FF18EC=0400 @ $004BE4); boogerman_coop2_frame pokes it from P1's live
+# word + mirrors P1's size words @$196E (tail $49FC call sites outside the
+# cut). [COOP2-POSE] anchors: 0531 present, >=4 poses, no 0Dxx.
+echo '== s190 f4: coop2 animation parity: pose-family trace =='
+rm -f "$INI"
+GENESIS_COOP2=1 GENESIS_RUN_DONE=1 \
+  "$E" "$U" --input-script "$R/native/tools/s190-anim-seq.input" --capture-out "$CAP/s190anim" --capture-to 7000 --capture-every 7000 > "$CAP/s190anim.log" 2>&1
+grep -E 'COOP2-POSE' "$CAP/s190anim.log" | head -3
+grep -q '\[COOP2\] obj2 ctx=' "$CAP/s190anim.log"; check coop2-anim-spawned $?
+grep -q '\[COOP2-POSE\].* 0531' "$CAP/s190anim.log"; check coop2-anim-family $?
+PZ=$(grep -c '\[COOP2-POSE\]' "$CAP/s190anim.log")
+echo "pose-traces=$PZ (expect >=4)"
+[ "$PZ" -ge 4 ]; check coop2-anim-progress $?
+if grep -q '\[COOP2-POSE\].* 0D' "$CAP/s190anim.log"; then nh=1; else nh=0; fi
+check coop2-anim-no-left-family $nh
+if grep -q 'HALT st=' "$CAP/s190anim.log"; then nh=1; else nh=0; fi
+check coop2-anim-nohalt $nh
+grep -q 'RUN_DONE frames=' "$CAP/s190anim.log"; check coop2-anim-done $?
+
 echo '== co-op ON + P2-only route: P2 edges land in the guest joy block =='
 printf '[coop]\nmode = 1\n' > "$INI"
 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E \

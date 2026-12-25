@@ -207,6 +207,14 @@ constants in ../tests/ANCHORS.md.
   INDEP both ways); battery GREEN: Win 113 checks 109 PASS + only the 4
   pre-existing drift FAILs, Linux 99/99, OFF hash EXACT both; coop2-loco
   11/11 both. NEXT = f4.**
+  **s190: guest-native 2P f4 PARTIAL — RE pinned the art-bank defect (pattern
+  producers add ctx+$3E; P1=0x0131, copy=0 => 04xx family, OBJ-TL tap
+  FF18EC=0400 @ $004BE4); host pokes acc from P1 + mirrors P1's size words
+  @$196E; [COOP2-POSE] trace flips 0400 -> 0531 in-run; obj2 stays 05xx
+  through P1's 0Dxx phases (P2-independent at RAM level); pixel proof v2:
+  whole sprites in idle + P1-walk shots, sway-set-mismatch garble in the
+  walk-stop shot (index-parity size mirror limit) => size parity carried.
+  NEXT = f4 remainder.**
   Next after the gate: d4(6) transition lifecycle, then d5 (ship).
   F-001 WS end-of-map fix deferred until M7 complete
   (Next Work item 6). Hybrid codegen drift found s152 is PRE-EXISTING
@@ -798,13 +806,13 @@ restaged d0-d5 / e1-e4).
       sensitivity (OFF must stay byte-identical), level-commit arena wipe
       (s163 120-frame rule), SAT slot budget (P1 uploader 21-28; clone
       pool 76-79 precedent), interp-only hook (engine patches g_rom).
-      NEXT = f4 (animation parity: the duplicated render builder writes
-      object 2's OWN pose into free SAT slots from object 2's own
-      animation state; pose-family trace + headless pixel proof +
-      battery). Carried: cluster upper-bound census (f4 scope), hit
-      gate 0 (f6), obj2 invisible until f4. s189 closed the f3 census
-      items: pad-combo quirk (fixed), FF0266 producer (external),
-      camera (no action).
+      f4 remainder: size parity completion. s190 shipped the bank-
+      accumulator poke (ctx+$3E from P1 => 05xx family in-run) + index-
+      parity size mirror + [COOP2-POSE] trace; the mirror garbles when
+      obj2's sway tile set differs from P1's (proof2 shot b). Cheap
+      stopgap: pattern-keyed size mirror; proper fix: duplicate the tail's
+      pose->(pattern,size,wx,wy) production into the cave copy. Carried:
+      hit gate 0 (f6); f5 USER PLAY GATE re-test of the f4 build.
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.
