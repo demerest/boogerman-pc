@@ -198,6 +198,39 @@ void boogerman_coop2_install(void) {
         fprintf(stderr, "[COOP2-CLEARHOOK] clear-return hook @03FBB4, patch @002EA2\n");
     }
 
+    /* s201 F-014 durable fix (inert default): at the upload enqueue $004C80,
+     * for obj2 with bank +3E==0 (zeroed by the generic ctx-clear) invoke the
+     * GUEST's own object-generic bank allocator $3208 (a4=ctx) => allocates the
+     * next free slot (private bank) + sets +4E/+3E/+52; then d3=+52. P1
+     * passthrough. Stub = tools/s201-enqalloc.asm @ $034140 (coop2 stub gap).
+     * Runs after the clear, before the DMA => durable private dest. */
+    if (getenv("GENESIS_COOP2_ENQALLOC")) {
+        static const uint8_t enqalloc[] = {
+            0x2F, 0x00,                         /* move.l d0,-(a7)           */
+            0x20, 0x2C, 0x00, 0x48,             /* move.l (48,a4),d0         */
+            0x0C, 0x80, 0x00, 0x03, 0x02, 0x00, /* cmpi.l #030200,d0         */
+            0x6D, 0x22,                         /* blt.s p1                  */
+            0x0C, 0x80, 0x00, 0x03, 0x34, 0x52, /* cmpi.l #033452,d0         */
+            0x6C, 0x1A,                         /* bge.s p1                  */
+            0x4A, 0x6C, 0x00, 0x3E,             /* tst.w (3E,a4)             */
+            0x66, 0x0E,                         /* bne.s havebank            */
+            0x48, 0xE7, 0xFF, 0xF0,             /* movem.l d0-d7/a0-a3,-(a7) */
+            0x4E, 0xB9, 0x00, 0x00, 0x32, 0x08, /* jsr $3208 (guest alloc)   */
+            0x4C, 0xDF, 0x0F, 0xFF,             /* movem.l (a7)+,d0-d7/a0-a3 */
+            0x36, 0x2C, 0x00, 0x52,             /* havebank: move.w (52,a4),d3*/
+            0x60, 0x04,                         /* bra.s out                 */
+            0x36, 0x2C, 0x00, 0x52,             /* p1: move.w (52,a4),d3     */
+            0x20, 0x08,                         /* out: move.l a0,d0         */
+            0x58, 0x8F,                         /* addq.l #4,a7              */
+            0x4E, 0x75                          /* rts                       */
+        };
+        for (unsigned i = 0; i < sizeof(enqalloc); i++)
+            g_rom[0x034140 + i] = enqalloc[i];
+        static const uint8_t ea_patch[6] = { 0x4E, 0xB9, 0x00, 0x03, 0x41, 0x40 };
+        for (int i = 0; i < 6; i++) g_rom[0x004C80 + i] = ea_patch[i];
+        fprintf(stderr, "[COOP2-ENQALLOC] enqueue-alloc stub @034140, patch @004C80\n");
+    }
+
     /* 4. stub + spawn data words + patch $000776: JSR stub ; NOP (the stub
      * reproduces both displaced calls and RTSes to the NOP, falling through
      * to the original $00077E — legacy coop trampoline contract). */

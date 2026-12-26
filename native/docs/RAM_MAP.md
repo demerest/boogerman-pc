@@ -2926,3 +2926,23 @@ guest $4B8C fills its own sizes/patterns from its own frame index.
 - Acceptance (s201): BG-clean whole route + P1 progresses + no HALT + obj2 pose
   INDEP + obj2 renders from private bank; then battery + f5.
 - No code change this session (RE receipt). Knobs all inert-default.
+
+## s201 (2026-12-26) — enqueue-alloc (guest $3208 for obj2): no HALT, obj2 renders, but FREEZE + top junk band
+
+- Implemented tools/s201-enqalloc.asm @ $034140 (coop2 stub gap), knob
+  GENESIS_COOP2_ENQALLOC (inert default); patch $004C80 -> JSR stub. For obj2
+  (+48 in cave) with +3E==0: MOVEM-save, JSR $3208 (guest allocator), MOVEM-
+  restore, d3=+52; P1 passthrough; displaced move.l a0,d0; addq#4,a7; rts.
+- A/B replay-best f6400/8600/10800/13000 (.qwen/tmp/s201-enqalloc/): NO HALT;
+  TWO Boogermans render (P1 on platform, obj2 at spawn); forest mostly clean.
+  BUT (i) a JUNK BAND across the top rows persists, and (ii) f8600==f13000
+  identical, score 0 => game FROZE (P1 not progressing). NOT acceptable.
+- Causes: allocator $32CE sets +3E=slot+$131 => obj2 slot1 bank $132 is only 1
+  tile from P1 $131 (NOT a separated private region; type-indexed variant $3244
+  uses *$58 spacing) => obj2 art overlaps P1/BG top rows (junk band). And $3208's
+  jsr $13AC / slot-table mark has side effects on shared state that freeze P1.
+- => guest-allocator invocation is NOT safe as-is. Kept inert. ALL guest-side
+  attempts (s198 enq-const, s199 clear-hook, s201 enq-alloc) failed verification.
+  DECISION POINT: durable cosmetic fix needs deeper RE (VRAM layout + allocator
+  side effects + correct per-player bank spacing), OR ship coop2 with known
+  cosmetic limits behind the flag, OR defer co-op cosmetics. See SESSIONS s201.

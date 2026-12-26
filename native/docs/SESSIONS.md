@@ -6615,3 +6615,26 @@ insertion code is a no-op safety net).
   * => Next: s201 implement the guest-allocator invocation for obj2; verify;
     battery + f5.
 
+## s201 — enqueue-alloc (guest $3208 for obj2): no HALT + obj2 renders, but FREEZE + top junk band; kept inert
+  * tools/s201-enqalloc.asm @ $034140 (coop2 stub gap), knob
+    GENESIS_COOP2_ENQALLOC (inert default); patch $004C80 -> JSR stub. obj2
+    (+48 in cave) & +3E==0 => MOVEM-save, JSR $3208, MOVEM-restore, d3=+52; P1
+    passthrough; displaced move.l a0,d0; addq#4,a7; rts.
+  * A/B replay-best f6400/8600/10800/13000 (.qwen/tmp/s201-enqalloc/): NO HALT;
+    TWO Boogermans render; forest mostly clean. BUT junk band across top rows,
+    and f8600==f13000 identical score 0 => FROZE (P1 not progressing). NOT safe.
+  * Causes: $32CE +3E=slot+$131 => obj2 slot1 $132 only 1 tile from P1 $131 (not
+    separated; $3244 variant uses *$58 spacing) => obj2 art overlaps P1/BG top
+    rows; $3208 jsr $13AC / slot-table mark side-effects freeze P1.
+  * ALL guest-side attempts now failed verification (s198 enq-const crash, s199
+    clear-hook freeze, s201 enq-alloc freeze+junk). Kept inert. DECISION POINT
+    for user: (a) invest in deeper RE (VRAM layout + allocator side effects +
+    correct per-player bank spacing) for a durable cosmetic fix; (b) ship coop2
+    with known cosmetic limits behind the flag; (c) defer co-op cosmetics.
+  * Battery (knob inert): Win 120/116 + only 4 pre-existing hybrid-drift FAIL;
+    Linux 106/106 ALL PASS; OFF f13000 hash 85BE2764...3227978C EXACT both.
+    Logs: captures-us/battery-win-s201.log, /tmp/battery-linux-s201.log.
+    Playable refreshed. Docs: RAM_MAP s201, ROADMAP 3f s201.
+  * => Next: user decision (a/b/c); if (a) s202 = VRAM-layout + allocator
+    side-effect RE then correct private-bank assignment; then battery + f5.
+

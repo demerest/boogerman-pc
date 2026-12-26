@@ -893,9 +893,18 @@ restaged d0-d5 / e1-e4).
       +3E=d2+$131; +52=(+3E+$FF05CE)*32. P1 slot0=$131/$A620. CLEAN DURABLE FIX
       (s201): invoke guest $3208 for obj2 when obj2+3E==0 (post-spawn/clear) =>
       allocates NEXT free slot (slot1=$132/$A640) = PRIVATE bank, object-generic,
-      no discriminator guessing; replaces ALL host bank/size pokes + mirror.
-      Acceptance: BG-clean whole route + P1 progresses + no HALT + obj2 pose
-      INDEP + private-bank render; then battery + f5. NEXT = s201 implement.**
+      no discriminator guessing; replaces ALL host bank/size pokes + mirror.**
+      **s201: enqueue-alloc implemented (s201-enqalloc.asm @034140, knob
+      GENESIS_COOP2_ENQALLOC inert; patch $004C80; obj2 & +3E==0 -> JSR guest
+      $3208). NO HALT + TWO Boogermans render + forest mostly clean, BUT junk
+      band top rows + f8600==f13000 score 0 => FROZE. Causes: $32CE +3E=slot+
+      $131 => obj2 bank only 1 tile from P1 (not separated; $3244 uses *$58);
+      $3208 $13AC/slot-table side-effects freeze P1. Kept inert. ALL guest-side
+      attempts failed verification (s198/s199/s201). DECISION POINT (user):
+      (a) deeper RE (VRAM layout + allocator side effects + per-player bank
+      spacing) for durable fix; (b) ship coop2 with known cosmetic limits behind
+      flag; (c) defer co-op cosmetics. If (a): s202 RE then correct private-bank
+      assignment; then battery + f5.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.
