@@ -2839,3 +2839,24 @@ Runtime ctx dump at gameplay (s189-coop2-loco + DUMP_RAM, coop2 ON;
 - => durable fix (s197) must run the GUEST's own bank-assignment/init for obj2
   (the tail init outside the cut) at the correct point, or extend the copy to
   include it — not a host per-frame poke. Keep PRIVBANK knob inert (bisect aid).
+
+## s197 (2026-12-26) — durability blocker LOCATED: generic ctx-clear loop $002E9C
+
+OBJ-TL taps on obj2 +3E ($FF1BAC) / +52 ($FF1BC0) during coop2 ON (loco route):
+- pc=$002F4A writes $FFFF to both = the alloc/init sentinel (create).
+- pc=$002E9C writes $0000 to both, REPEATEDLY on state transitions (f2130,2182,
+  2412,2909,...). Disasm: $002E9C = `clr.w -(a4) ; dbra` — a GENERIC "clear a
+  word run" initializer over the object ctx (object-agnostic, a4=ctx). It zeroes
+  the art block (+3E/+52) at every spawn/state-reset. P1 then receives a real
+  bank from its tail init (outside cut); obj2's tail init never runs => stays 0.
+  THIS is why the s196 host per-frame poke is not durable (zeroed mid-frame).
+- pc=$014974 / $09C8DC write +3E (bank-accumulator advance by the art uploader).
+- => durable fix (s198) options: (a) intercept the upload enqueue dest for obj2
+  (guest patch at $4C80 `move.w $52(a4),d3` -> cave stub that substitutes a
+  private bank when the object is obj2, identified via a host-poked obj2-ctx
+  global or ctx+$48-in-cave test); or (b) run an obj2 bank-assignment immediately
+  AFTER the generic clear (hook $002EA2 rts path for obj2) so +3E/+52 are private
+  before the handler uploads. Both keep P1 untouched. Prove BG-clean across the
+  WHOLE route (f6400 AND f7000 AND f13000) + pose INDEP before claiming; then f5.
+- No code change this session (RE receipt). Knobs NOPATCH/NOPOKE/NODISPATCH/
+  INIT_ART/PRIVBANK all inert-default.

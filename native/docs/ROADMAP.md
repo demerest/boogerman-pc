@@ -864,9 +864,15 @@ restaged d0-d5 / e1-e4).
       f6400 BG CLEAN (mechanism CONFIRMED: one base drives pattern indices +
       upload dest; P1 $131+$400=$531 -> $A620) BUT f7000 BG CORRUPT again =>
       NOT durable (guest re-inits obj2 art/bank later; host per-frame poke at
-      $000776 mis-timed/insufficient). Durable fix (s197) = run the GUEST's own
-      bank-assignment tail for obj2 (outside cut) or extend the copy; not a
-      host poke. Knob kept inert. NEXT = s197 guest-native bank init.**
+      $000776 mis-timed/insufficient). Knob kept inert.**
+      **s197: durability blocker LOCATED (OBJ-TL): generic object-ctx clear loop
+      $002E9C (`clr.w -(a4);dbra`) zeroes +3E/+52 at every spawn/state-reset;
+      P1 then gets a real bank from its tail init (outside cut), obj2 never =>
+      stays 0 => host poke not durable. Durable fix (s198): (a) guest patch at
+      enqueue $4C80 -> cave stub substituting private bank for obj2, or (b) hook
+      clear rts $002EA2 to assign obj2 bank right after the clear. Keep P1
+      untouched; prove BG-clean whole route + pose INDEP; then battery + f5.
+      NEXT = s198 durable obj2 bank assignment.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

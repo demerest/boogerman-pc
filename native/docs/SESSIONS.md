@@ -6525,3 +6525,23 @@ insertion code is a no-op safety net).
   * => Next: s197 guest-native bank init for obj2 (durable), prove BG-clean +
     pose INDEP across the route, then battery + f5.
 
+## s197 — durability blocker LOCATED: generic ctx-clear loop $002E9C (RE receipt)
+  * OBJ-TL taps obj2 +3E ($FF1BAC) / +52 ($FF1BC0), coop2 ON loco route:
+    pc=$002F4A writes $FFFF (alloc sentinel); pc=$002E9C writes $0000 to both
+    REPEATEDLY on state transitions; pc=$014974/$09C8DC advance +3E (uploader).
+  * Disasm $002E9C = `clr.w -(a4); dbra` — GENERIC object-ctx word-run clear at
+    spawn/state-reset. Zeroes the art block for ANY object; P1 then gets a real
+    bank from its tail init (outside cut), obj2's never runs => stays 0. This is
+    exactly why the s196 host per-frame poke is not durable (zeroed mid-frame).
+  * Durable fix (s198) options: (a) guest patch at the enqueue $4C80
+    `move.w $52(a4),d3` -> cave stub substituting a private bank when the object
+    is obj2 (host-poked obj2-ctx global or ctx+$48-in-cave test); or (b) hook the
+    clear's rts path ($002EA2) to run an obj2 bank-assignment right after the
+    clear, before the handler uploads. Both keep P1 untouched. Acceptance:
+    BG-clean across WHOLE route (f6400+f7000+f13000) + pose INDEP, then battery
+    + f5.
+  * No code change (RE receipt); no battery; playable NOT refreshed. All coop2
+    bisect knobs inert-default. Docs: RAM_MAP s197, ROADMAP 3f s197.
+  * => Next: s198 implement the durable obj2 bank assignment (option a or b),
+    prove BG-clean + pose INDEP, then battery + f5.
+
