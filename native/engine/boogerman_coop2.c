@@ -170,6 +170,34 @@ void boogerman_coop2_install(void) {
         fprintf(stderr, "[COOP2-ENQFIX] enqueue trampoline @03FBB4, patch @004C80\n");
     }
 
+    /* s199 F-014 durable fix option (b) (inert default): hook the generic
+     * ctx-clear RETURN at $002EA2 (MOVEM.L (A7)+,D0-D7/A0-A3 ; RTS = 6 bytes)
+     * -> cave stub (tools/s199-clearhook.asm, org $03FBB4). Reproduces the
+     * displaced MOVEM, then ONLY for obj2 (ctx+$48 in cave range) assigns a
+     * private bank (+3E) + upload dest (+52) right after the clear, before the
+     * handler uploads. Avoids the s198 enqueue trampoline (which crashed). */
+    if (getenv("GENESIS_COOP2_CLEARHOOK")) {
+        static const uint8_t clearhook[] = {
+            0x4C, 0xDF, 0x0F, 0xFF,             /* movem.l (a7)+,d0-d7/a0-a3 */
+            0x2F, 0x00,                         /* move.l d0,-(a7)           */
+            0x20, 0x2C, 0x00, 0x48,             /* move.l (0x48,a4),d0       */
+            0x0C, 0x80, 0x00, 0x03, 0x02, 0x00, /* cmpi.l #030200,d0         */
+            0x6D, 0x14,                         /* blt.s out                 */
+            0x0C, 0x80, 0x00, 0x03, 0x34, 0x52, /* cmpi.l #033452,d0         */
+            0x6C, 0x0C,                         /* bge.s out                 */
+            0x39, 0x7C, 0x01, 0xB1, 0x00, 0x3E, /* move.w #$1B1,(0x3E,a4)    */
+            0x39, 0x7C, 0xB6, 0x20, 0x00, 0x52, /* move.w #$B620,(0x52,a4)   */
+            0x20, 0x1F,                         /* out: move.l (a7)+,d0      */
+            0x58, 0x8F,                         /* addq.l #4,a7 (drop JSR ra)*/
+            0x4E, 0x75                          /* rts -> original caller    */
+        };
+        for (unsigned i = 0; i < sizeof(clearhook); i++)
+            g_rom[0x03FBB4 + i] = clearhook[i];
+        static const uint8_t ch_patch[6] = { 0x4E, 0xB9, 0x00, 0x03, 0xFB, 0xB4 };
+        for (int i = 0; i < 6; i++) g_rom[0x002EA2 + i] = ch_patch[i];
+        fprintf(stderr, "[COOP2-CLEARHOOK] clear-return hook @03FBB4, patch @002EA2\n");
+    }
+
     /* 4. stub + spawn data words + patch $000776: JSR stub ; NOP (the stub
      * reproduces both displaced calls and RTSes to the NOP, falling through
      * to the original $00077E — legacy coop trampoline contract). */

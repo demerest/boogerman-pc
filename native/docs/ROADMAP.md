@@ -879,8 +879,17 @@ restaged d0-d5 / e1-e4).
       mid-route; NOT enabled. Cause unproven (cave-slot ownership / trampoline
       bug / private-bank VRAM clobber). Durable fix STILL OPEN (s199): verify
       cave-slot ownership vs ALL engine caves, or option (b) hook $002EA2
-      clear-return, or extend copy with guest bank-assign tail. Acceptance:
-      BG-clean whole route + pose INDEP + NO HALT; then battery + f5.**
+      clear-return, or extend copy with guest bank-assign tail.**
+      **s199: option (b) clear-return hook (s199-clearhook.asm @03FBB4, knob
+      GENESIS_COOP2_CLEARHOOK inert; patch $002EA2 MOVEM+RTS -> JSR). v1 crashed
+      (displaced RTS returned to next ROM routine); fixed via ADDQ.L #4,A7 before
+      RTS (v2 no HALT). v2 FROZE P1: at clear RETURN a4=cleared BLOCK START not
+      ctx base, so the ctx+$48 discriminator misfires on P1 and writes the
+      private bank into P1 => frozen (f6400..f13000 identical, score 0). Kept
+      inert. Durable fix STILL OPEN (s200): reliable obj2 discriminator at the
+      clear (host-poked obj2-ctx global / hook clear ENTRY a4=block end,d6=count)
+      or extend copy with guest bank-assign tail. Acceptance: BG-clean whole
+      route + pose INDEP + no HALT + P1 progresses; then battery + f5.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

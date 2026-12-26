@@ -6569,3 +6569,27 @@ insertion code is a no-op safety net).
     enqueue patch); or extend copy with guest bank-assign tail. Acceptance:
     BG-clean whole route + pose INDEP + NO HALT, then battery + f5.
 
+## s199 — clear-return hook: return-addr bug fixed, but a4-not-ctx freezes P1; kept inert
+  * Option (b): tools/s199-clearhook.asm assembled via s163-asm68k.py at org
+    $03FBB4 (44B), knob GENESIS_COOP2_CLEARHOOK (inert default); patch $002EA2
+    (MOVEM.L (A7)+,D0-D7/A0-A3 ; RTS = 6B) -> JSR $03FBB4. Stub: displaced MOVEM,
+    save D0, discriminate ctx+$48 in cave range, obj2 => +3E=$1B1/+52=$B620,
+    restore D0, RTS.
+  * v1 CRASHED (HALT PC=$FF182E=RAM): displacing the RTS made stub RTS return to
+    $002EA8 (next ROM routine) not caller. Fixed with ADDQ.L #4,A7 (drop JSR ra)
+    before RTS. v2: NO HALT.
+  * v2 FROZE game: f6400/8600/10800/13000 identical spawn scene score 0
+    (.qwen/tmp/s199-clearhook2/). Cause: at clear RETURN a4 = cleared BLOCK START
+    (loop decrements a4), NOT ctx base => discriminator `(48,a4)` reads garbage,
+    can match cave range for P1 => writes private bank into P1 => P1 corrupted /
+    frozen. BG clean but unplayable. NOT safe; kept inert.
+  * Battery (knob inert): Win 120/116 + only 4 pre-existing hybrid-drift FAIL;
+    Linux 106/106 ALL PASS; OFF f13000 hash 85BE2764...3227978C EXACT both.
+    Logs: captures-us/battery-win-s199.log, /tmp/battery-linux-s199.log.
+    Playable refreshed. Docs: RAM_MAP s199, ROADMAP 3f s199.
+  * => Next: s200 durable fix with a RELIABLE obj2 discriminator at the clear
+    (a4=block start at return): compare cleared range vs host-poked obj2-ctx
+    global, or hook clear ENTRY (a4=block end,d6=count), or extend the copy with
+    the guest bank-assign tail. Acceptance: BG-clean whole route + pose INDEP +
+    no HALT + P1 progresses, then battery + f5.
+

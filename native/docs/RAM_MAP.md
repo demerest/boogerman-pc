@@ -2882,3 +2882,23 @@ OBJ-TL taps on obj2 +3E ($FF1BAC) / +52 ($FF1BC0) during coop2 ON (loco route):
   $002EA2 clear-return to assign obj2 bank (no enqueue patch); or extend the
   copy to include the guest bank-assignment tail. Acceptance unchanged:
   BG-clean whole route + pose INDEP + no HALT, then battery + f5.
+
+## s199 (2026-12-26) — clear-return hook: return-addr bug fixed, but a4-not-ctx freezes P1
+
+- Option (b) implemented: tools/s199-clearhook.asm (assembled via s163-asm68k.py
+  at org $03FBB4, 44B) behind knob GENESIS_COOP2_CLEARHOOK (inert default);
+  patch $002EA2 (MOVEM.L (A7)+,D0-D7/A0-A3 ; RTS = 6B) -> JSR $03FBB4.
+- v1 CRASHED (HALT PC=$FF182E = RAM): displacing the RTS made the stub's RTS
+  return to $002EA8 (next ROM routine) instead of the caller. FIX: stub ends
+  `ADDQ.L #4,A7` (discard JSR return addr) then RTS -> original caller. v2 no HALT.
+- v2 FROZE the game: f6400/f8600/f10800/f13000 all IDENTICAL spawn scene, score 0
+  (.qwen/tmp/s199-clearhook2/). Cause: at the clear's RETURN, a4 = the cleared
+  BLOCK START (the loop decrements a4), NOT the ctx base. The discriminator
+  `move.l (48,a4),d0` therefore reads garbage and can match the cave range for
+  P1/other objects, writing the private bank into P1 => P1 art/bank corrupted =>
+  frozen. Background clean but game unplayable. NOT safe; kept inert.
+- => durable fix STILL OPEN (s200). The clear-return hook needs a reliable
+  obj2 discriminator at return (a4 is block start): e.g. compare the cleared
+  block's address range against the known obj2 ctx (host-poked global), or hook
+  the clear's ENTRY (a4=block end, d6=count) instead, or abandon guest patches
+  and extend the copy with the guest bank-assignment tail. Acceptance unchanged.
