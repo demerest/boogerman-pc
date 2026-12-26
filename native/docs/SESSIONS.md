@@ -6545,3 +6545,27 @@ insertion code is a no-op safety net).
   * => Next: s198 implement the durable obj2 bank assignment (option a or b),
     prove BG-clean + pose INDEP, then battery + f5.
 
+## s198 — enqueue-trampoline attempt CRASHED; kept inert; durable fix still open
+  * Implemented option (a) behind knob GENESIS_COOP2_ENQFIX (inert default):
+    6-byte JSR trampoline at enqueue $004C80 (move.w $52(a4),d3 [4B] + move.l
+    a0,d0 [2B]) -> cave stub @ $03FBB4. Stub: obj2 iff ctx+$48 in
+    [030200,033452) => set +3E=$1B1, d3=$B620 (private); else P1 $52 passthrough;
+    displaced move.l a0,d0 then RTS.
+  * A/B replay-best f6400/8600/10800/13000 (.qwen/tmp/s198-enqfix/): f6400+f8600
+    BG CLEAN, but f10800+f13000 BLACK + `[FORCE_INTERP] handler HALT st=3
+    PC=$688268/$C13DC1/$C89D6C op=$0000` (garbage PCs) => guest CRASHED mid-route.
+    NOT safe; NOT enabled by default.
+  * Crash cause UNPROVEN: (i) $03FBB4 zero-run slot owned by another engine
+    feature at runtime; (ii) trampoline reg/disp bug; (iii) private-bank DMA
+    clobbering a live VRAM region later indirect-jumped. Kept inert so normal
+    play + battery unaffected.
+  * Battery (knob inert): Win TOTAL 120, 116 PASS, FAIL = only the 4 pre-existing
+    hybrid-drift; Linux 106/106 ALL PASS; OFF f13000 hash
+    85BE2764...3227978C EXACT both. Logs: captures-us/battery-win-s198.log,
+    /tmp/battery-linux-s198.log. Playable refreshed. Docs: RAM_MAP s198,
+    ROADMAP 3f s198.
+  * => Next: s199 durable fix, safer: verify cave-slot ownership vs ALL engine
+    caves; or option (b) hook $002EA2 clear-return to assign obj2 bank (no
+    enqueue patch); or extend copy with guest bank-assign tail. Acceptance:
+    BG-clean whole route + pose INDEP + NO HALT, then battery + f5.
+

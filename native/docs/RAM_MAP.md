@@ -2860,3 +2860,25 @@ OBJ-TL taps on obj2 +3E ($FF1BAC) / +52 ($FF1BC0) during coop2 ON (loco route):
   WHOLE route (f6400 AND f7000 AND f13000) + pose INDEP before claiming; then f5.
 - No code change this session (RE receipt). Knobs NOPATCH/NOPOKE/NODISPATCH/
   INIT_ART/PRIVBANK all inert-default.
+
+## s198 (2026-12-26) — enqueue-trampoline attempt CRASHED; kept inert; fix still open
+
+- Implemented option (a) behind knob GENESIS_COOP2_ENQFIX (inert default):
+  6-byte JSR trampoline at the enqueue $004C80 (move.w $52(a4),d3 [4B] +
+  move.l a0,d0 [2B]) -> cave stub @ $03FBB4 (zero-run slot). Stub discriminates
+  obj2 by ctx+$48 handler ptr in [030200,033452); for obj2 sets +3E=$1B1 and
+  d3=$B620 (private), for P1 passes $52 through; executes displaced move.l a0,d0
+  then RTS.
+- A/B (replay-best f6400/8600/10800/13000, .qwen/tmp/s198-enqfix/): f6400+f8600
+  background CLEAN (durable so far) BUT f10800+f13000 BLACK with
+  `[FORCE_INTERP] handler HALT st=3 ... PC=$688268/$C13DC1/$C89D6C op=$0000`
+  (garbage PCs) => the trampoline CRASHED the guest mid-route. NOT safe.
+- Crash cause UNPROVEN: candidate (i) $03FBB4 "free" slot actually owned by
+  another engine feature at runtime (collision), (ii) trampoline register/
+  displacement bug, (iii) private-bank DMA clobbering a live VRAM region that
+  later indirect-jumps. Kept INERT (default off) so normal play/battery safe.
+- => durable fix STILL OPEN (s199). Safer next attempts: verify cave-slot
+  ownership against ALL engine caves before use; or option (b) hook the
+  $002EA2 clear-return to assign obj2 bank (no enqueue patch); or extend the
+  copy to include the guest bank-assignment tail. Acceptance unchanged:
+  BG-clean whole route + pose INDEP + no HALT, then battery + f5.

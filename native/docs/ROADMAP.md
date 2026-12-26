@@ -871,8 +871,16 @@ restaged d0-d5 / e1-e4).
       stays 0 => host poke not durable. Durable fix (s198): (a) guest patch at
       enqueue $4C80 -> cave stub substituting private bank for obj2, or (b) hook
       clear rts $002EA2 to assign obj2 bank right after the clear. Keep P1
-      untouched; prove BG-clean whole route + pose INDEP; then battery + f5.
-      NEXT = s198 durable obj2 bank assignment.**
+      untouched; prove BG-clean whole route + pose INDEP; then battery + f5.**
+      **s198: option (a) enqueue-trampoline implemented behind inert knob
+      GENESIS_COOP2_ENQFIX (JSR @004C80 -> cave stub @03FBB4; obj2 iff ctx+$48 in
+      cave => +3E=$1B1/d3=$B620 private, P1 passthrough). A/B: f6400+f8600 BG
+      CLEAN but f10800+f13000 BLACK + FORCE_INTERP HALT garbage PCs => CRASHED
+      mid-route; NOT enabled. Cause unproven (cave-slot ownership / trampoline
+      bug / private-bank VRAM clobber). Durable fix STILL OPEN (s199): verify
+      cave-slot ownership vs ALL engine caves, or option (b) hook $002EA2
+      clear-return, or extend copy with guest bank-assign tail. Acceptance:
+      BG-clean whole route + pose INDEP + NO HALT; then battery + f5.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

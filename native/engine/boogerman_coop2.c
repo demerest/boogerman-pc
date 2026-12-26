@@ -143,6 +143,33 @@ void boogerman_coop2_install(void) {
         g_rom[COOP2_COPY_ORG + 1] = 0x75;   /* RTS */
     }
 
+    /* s198 F-014 durable fix (inert default): trampoline at the upload enqueue
+     * $004C80 (move.w $52(a4),d3 + move.l a0,d0 = 6 bytes) -> cave stub. For
+     * obj2 (ctx+$48 handler ptr inside the cave copy range) substitute a
+     * PRIVATE bank (+3E) + upload dest (d3); for P1 pass $52 through unchanged.
+     * Executes the displaced move.l a0,d0 then RTS. Stops the plane-B DMA
+     * durably (survives the $002E9C ctx-clear) without touching P1. */
+    if (getenv("GENESIS_COOP2_ENQFIX")) {
+        static const uint8_t enq_stub[] = {
+            0x22, 0x6C, 0x00, 0x48,             /* move.l $48(a4),a1        */
+            0xB3, 0xFC, 0x00, 0x03, 0x02, 0x00, /* cmpa.l #COOP2_COPY_ORG,a1*/
+            0x6D, 0x14,                         /* blt.s .p1                */
+            0xB3, 0xFC, 0x00, 0x03, 0x34, 0x52, /* cmpa.l #COOP2_COPY_END,a1*/
+            0x6C, 0x0C,                         /* bge.s .p1                */
+            0x39, 0x7C, 0x00, 0x3E, 0x01, 0xB1, /* move.w #$1B1,$3e(a4)     */
+            0x36, 0x3C, 0xB6, 0x20,             /* move.w #$B620,d3         */
+            0x60, 0x04,                         /* bra.s .out               */
+            0x36, 0x2C, 0x00, 0x52,             /* .p1 move.w $52(a4),d3    */
+            0x20, 0x08,                         /* .out move.l a0,d0        */
+            0x4E, 0x75                          /* rts                      */
+        };
+        for (unsigned i = 0; i < sizeof(enq_stub); i++)
+            g_rom[0x03FBB4 + i] = enq_stub[i];
+        static const uint8_t enq_patch[6] = { 0x4E, 0xB9, 0x00, 0x03, 0xFB, 0xB4 };
+        for (int i = 0; i < 6; i++) g_rom[0x004C80 + i] = enq_patch[i];
+        fprintf(stderr, "[COOP2-ENQFIX] enqueue trampoline @03FBB4, patch @004C80\n");
+    }
+
     /* 4. stub + spawn data words + patch $000776: JSR stub ; NOP (the stub
      * reproduces both displaced calls and RTSes to the NOP, falling through
      * to the original $00077E — legacy coop trampoline contract). */
