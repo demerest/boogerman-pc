@@ -2971,3 +2971,55 @@ User chose (a) deeper RE. Findings:
   $1B1/$B620 (free region) or call guest $3208 with recovered ctx. Acceptance:
   BG-clean whole route + P1 progresses + no HALT + obj2 pose INDEP; battery + f5.
 - ENQFIX knob kept inert (broken mechanism); constants restored for the record.
+
+## s203 (2026-12-27) — clear-return hook v3: BG CLEAN but game FREEZES; kept inert
+
+- tools/s203-clearhook.asm @ $03FBB4, knob GENESIS_COOP2_CLEARHOOK; patch $002EA2.
+  At clear return a4=block start; recover ctx via handler ptr at (a4+$0A)
+  [block=ctx+3E] or (a4+$48) [block=ctx]; on obj2 match assign +3E=$1B1 /
+  +52=$B620 (free region). Displaced MOVEM + ADDQ#4,A7 + RTS.
+- A/B replay-best f6400/8600/10800/13000 (.qwen/tmp/s203-clearhook/): NO HALT;
+  background CLEAN (no junk band) — the private-bank-at-clear-return DOES stop
+  the plane-B DMA durably. BUT f8600==f13000 identical, score 0, P1 idle at spawn
+  => game FREEZES (P1 not progressing). NOT playable; kept inert.
+- Freeze cause UNPROVEN (candidate: hook side-effect on P1's own post-clear bank
+  assignment $3208, or obj2 with valid bank interacting via shared state). The
+  BG mechanism is now fully solved (private bank at clear-return); the remaining
+  blocker is the freeze, a separate shared-state issue.
+- => DECISION REQUIRED (user absent): (b) ship coop2 with known cosmetic limits
+  behind flag (P2 controls work; BG/mirror cosmetics remain), (c) defer co-op
+  cosmetics, or (a-continue) root-cause the freeze (s204). Per user instruction
+  "proceed with s204 only if no decisions", STOPPED after s203; decision left to
+  user. All coop2 fix knobs inert-default; battery/playable unaffected.
+
+## s204 (2026-12-27) — user chose A: freeze = P1 MID-LEVEL STALL (worldX $01F5), not mode
+
+- OBJ-TL (CLEARHOOK on, replay-best): P1 worldX ($FF1A24) advances to $01F5 by
+  ~f1042 then STALLS (constant thereafter); P1 bank assigned normally ($131 @
+  f78 pc=$32D2). Mode word $FF0244 tap only caught word writes (gameplay mode is
+  a byte write at $FF0245, not tapped) => earlier "mode never 10" reading was a
+  tap artifact, NOT the cause.
+- => freeze is a MID-LEVEL STALL of P1 once obj2 has a valid private bank and its
+  uploads become active. Leading hypothesis: obj2's now-active pattern uploads
+  saturate/disturb the SHARED upload queue ($FF045E/$FF3852) or shared art state,
+  starving P1's uploads/animation => P1 stalls. BG stays clean (private dest).
+- Root-cause still open (needs upload-queue OBJ-TL / per-object upload accounting).
+  BG mechanism solved; freeze is the last blocker. Knobs inert; no code change.
+- => Next (s205, if user continues A): OBJ-TL the upload queue head/tail
+  ($FF045A/$FF045E) + P1 vs obj2 enqueue PCs to confirm queue starvation; then
+  gate obj2 uploads (e.g. only enqueue when obj2 pose changes) or give obj2 a
+  private queue. Acceptance unchanged; then battery + f5.
+
+## s205 (2026-12-27) — freeze ROOT-CAUSE CONFIRMED: shared upload-queue saturation
+
+- OBJ-TL (CLEARHOOK on, replay-best) on queue head $FF045A / tail $FF045E:
+  head pinned at $00FF (FULL) from f78 onward (pc=$004B84 writes $FF every ~2
+  frames); tail cycles $0000/$01D0 (pc=$004CF0/$004B58). => obj2's now-active
+  pattern uploads SATURATE the shared upload queue; P1's uploads starve => P1
+  animation/progress stalls mid-level (worldX $01F5). FREEZE ROOT-CAUSE CONFIRMED.
+- Fix direction (s206): stop obj2 from flooding the shared queue — gate obj2
+  enqueue to pose-change only, or give obj2 a PRIVATE queue (patch enqueue
+  $4C80 + flush $4B4C globals for obj2). The $4C80 mid-block patch was stale-cache
+  unreliable (s202); patching at BOOT (before those blocks decode) may avoid
+  staleness — test that. Acceptance unchanged; then battery + f5.
+- No code change (RE). Knobs inert.

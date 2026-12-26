@@ -908,10 +908,26 @@ restaged d0-d5 / e1-e4).
       $034140, CMPI.L, NOP +3E, PURE passthrough) ALL still crashed => the
       JSR-at-$004C80 patch mechanism is unreliable in FORCE_INTERP (stale
       pre-decoded block cache), not the stub. $002EA2 clear-return patch is
-      mechanically fine => viable hook. s203: clear-return hook @002EA2 +
-      reliable obj2 discriminator (host-poked ctx global / recover ctx from
-      block start) + private bank $1B1/$B620; acceptance BG-clean whole route +
-      P1 progresses + no HALT + pose INDEP; then battery + f5.**
+      mechanically fine => viable hook.**
+      **s203: clear-return hook v3 (s203-clearhook.asm @03FBB4, knob CLEARHOOK
+      inert; patch $002EA2; recover ctx from block start via (a4+$0A)/(a4+$48);
+      obj2 => private bank $1B1/$B620). NO HALT + BG CLEAN (plane-B DMA stopped
+      durably => BG mechanism SOLVED) BUT game FREEZES (f8600==f13000 score 0,
+      P1 idle). Kept inert. Freeze = separate shared-state issue, unproven.
+      DECISION REQUIRED: (b) ship-with-limits; (c) defer; (a-continue) root-cause
+      freeze. USER CHOSE A.**
+      **s204 (A): freeze localized = P1 MID-LEVEL STALL (worldX $FF1A24 -> $01F5
+      ~f1042 then constant; P1 bank assigned normally). Earlier "mode never 10"
+      was a tap artifact (mode = byte write $FF0245). Hypothesis: obj2's active
+      uploads saturate/disturb the SHARED upload queue $FF045E/$FF3852 => P1
+      starved => stall; BG clean.**
+      **s205: freeze ROOT-CAUSE CONFIRMED — shared upload-queue head $FF045A
+      pinned $FF (FULL) from f78 with CLEARHOOK on; obj2's active uploads
+      saturate the queue, P1 starves => mid-level stall. s206: gate obj2 enqueue
+      to pose-change only OR private queue (patch enqueue $4C80 + flush $4B4C
+      globals for obj2; try BOOT-time patch to avoid the s202 stale-cache
+      issue). Acceptance: BG-clean + P1 progresses + no HALT + pose INDEP;
+      battery + f5.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

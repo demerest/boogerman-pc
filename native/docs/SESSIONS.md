@@ -6665,3 +6665,54 @@ insertion code is a no-op safety net).
   * => Next: s203 clear-return hook with reliable discriminator; verify; battery
     + f5.
 
+## s203 — clear-return hook v3: BG CLEAN but game FREEZES; kept inert; decision left to user
+  * tools/s203-clearhook.asm @ $03FBB4, knob GENESIS_COOP2_CLEARHOOK; patch
+    $002EA2. At clear return a4=block start; recover ctx via handler ptr at
+    (a4+$0A) [block=ctx+3E] or (a4+$48) [block=ctx]; obj2 match => +3E=$1B1 /
+    +52=$B620 (free region). Displaced MOVEM + ADDQ#4,A7 + RTS.
+  * A/B replay-best f6400/8600/10800/13000 (.qwen/tmp/s203-clearhook/): NO HALT;
+    background CLEAN (no junk band) => private-bank-at-clear-return stops the
+    plane-B DMA durably (BG mechanism SOLVED). BUT f8600==f13000 identical score
+    0, P1 idle at spawn => FREEZES. NOT playable; kept inert.
+  * Freeze cause UNPROVEN (candidate: hook side-effect on P1's post-clear $3208
+    bank assignment, or obj2-with-valid-bank shared-state interaction). Remaining
+    blocker = freeze (separate shared-state issue), not the BG.
+  * User absent for s203/s204; instructed "proceed s204 only if no decisions".
+    A decision IS required (b ship-with-limits / c defer / a-continue root-cause
+    freeze) => STOPPED after s203; decision left to user. All fix knobs inert.
+  * Battery (knobs inert): Win 120/116 + only 4 pre-existing hybrid-drift FAIL;
+    Linux 106/106 ALL PASS; OFF f13000 hash 85BE2764...3227978C EXACT both.
+    Logs: captures-us/battery-win-s203.log, /tmp/battery-linux-s203.log.
+    Playable refreshed. Docs: RAM_MAP s203, ROADMAP 3f s203.
+  * => Next: user decision (b/c/a-continue). If a-continue: s204 root-cause the
+    freeze (OBJ-TL P1 bank/worldX with CLEARHOOK on vs off); then battery + f5.
+
+## s204 — user chose A: freeze localized to P1 MID-LEVEL STALL (worldX $01F5)
+  * OBJ-TL (CLEARHOOK on, replay-best): P1 worldX $FF1A24 advances to $01F5 by
+    ~f1042 then STALLS; P1 bank assigned normally ($131 @f78 pc=$32D2). Mode
+    word $FF0244 tap only caught word writes (gameplay mode = byte write at
+    $FF0245, untapped) => earlier "mode never 10" was a tap artifact, not cause.
+  * => freeze = P1 mid-level stall once obj2 has a valid private bank and its
+    uploads become active. Leading hypothesis: obj2's active pattern uploads
+    saturate/disturb the SHARED upload queue ($FF045E/$FF3852)/shared art state,
+    starving P1 => stall. BG stays clean (private dest). Root-cause still open.
+  * No code change (RE); knobs inert. Docs: RAM_MAP s204, ROADMAP 3f s204.
+    (s203 battery still running at write time; commit s203 code + s204 docs on
+    its completion.)
+  * => Next (s205 if A continues): OBJ-TL upload queue head/tail $FF045A/$FF045E
+    + P1/obj2 enqueue PCs to confirm queue starvation; gate obj2 uploads (only
+    on pose change) or private queue; acceptance unchanged; battery + f5.
+
+## s205 — freeze ROOT-CAUSE CONFIRMED: shared upload-queue saturation by obj2
+  * OBJ-TL (CLEARHOOK on, replay-best) queue head $FF045A / tail $FF045E: head
+    pinned $00FF (FULL) from f78 (pc=$004B84 writes $FF every ~2f); tail cycles
+    $0000/$01D0. => obj2's active uploads SATURATE the shared queue; P1 starves
+    => mid-level stall (worldX $01F5). FREEZE ROOT-CAUSE CONFIRMED.
+  * Fix direction (s206): gate obj2 enqueue to pose-change only, or private
+    queue (patch enqueue $4C80 + flush $4B4C globals for obj2). $4C80 mid-block
+    patch stale-cache unreliable (s202); patching at BOOT (before decode) may
+    avoid staleness — test. Acceptance unchanged; battery + f5.
+  * No code change (RE); knobs inert. Docs: RAM_MAP s205, ROADMAP 3f s205.
+  * => Next: s206 implement obj2 upload gating / private queue (boot-time patch);
+    verify whole route; battery + f5.
+
