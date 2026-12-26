@@ -850,9 +850,15 @@ restaged d0-d5 / e1-e4).
       claim CORRECTED — mirror is from host bank/size mirror + frame index).
       obj2 ctx+$48 handler = cave $32694 (copied chain) vs P1 $A4EA. obj2
       UNINITIALIZED +0x52=0 (P1 $A620) / +0x54=0 => candidate upload-dest
-      source, unproven. No speculative fix (research-first). f4 plan: one-time
-      init obj2 art-state at spawn + own frame index + drop per-frame mirror;
-      PROVE upload dest valid + BG-clean before claiming. NEXT = s195 impl.**
+      source, unproven. No speculative fix (research-first).**
+      **s195: upload DEST SOURCE PROVEN = ctx+$52 (enqueue $4C80 `move.w
+      $52(a4),d3` -> queue $FF045A/$FF3852 -> $4F86/$4FD0 DMA). obj2 +52=0 =>
+      DMA to VRAM $0 = plane B = symptom 3. One-time INIT_ART knob (copy P1
+      +52/+54) REFUTED as a fix: grid pattern changed but still corrupt (dest
+      re-zeroed / more state uninitialized); copying P1's $A620 would clobber
+      P1's art bank anyway. Correct fix = PRIVATE obj2 VRAM bank at +52 with
+      matching pattern indices + own frame index = full f4 production (s196).
+      Knob GENESIS_COOP2_INIT_ART shipped inert. NEXT = s196 f4 full.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.
@@ -894,6 +900,15 @@ restaged d0-d5 / e1-e4).
    re-run the canonical battery at idle to confirm; candidate hardening:
    battery parity hashes on the dummy headless path and/or deterministic
    raster-job scheduling. Evidence: SESSIONS s159 receipt.
+10. DEFERRED battery maintenance (assessed s195-prep 2026-12-26; battery is
+    CURRENT, no dead checks; user OK keeping as-is). Two optional trims, NOT
+    done yet: (a) retire the legacy-companion suite (s161-s180, 8 runs/platform,
+    ~15-18 min/platform) ONLY AFTER guest-native coop2 clears the f5 user play
+    gate and legacy [coop] mode=1 is retired — it is still a shipped, passing
+    mode today, so trimming now would drop live coverage; (b) reclassify the 4
+    always-FAIL hybrid-census drift checks (item 8) as EXPECTED-DRIFT so a green
+    battery means "no NEW regression" (a policy/classification change, NOT an
+    anchor retune — item 8 anchors stay untouched). Revisit after f5.
 
 ## Toolchain notes (this machine)
 

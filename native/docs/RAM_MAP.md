@@ -2798,3 +2798,26 @@ Runtime ctx dump at gameplay (s189-coop2-loco + DUMP_RAM, coop2 ON;
   and drop the per-frame bank/size mirror; verify the upload-queue dest for
   obj2 is valid (OBJ-TL on $FF045E/$FF3852 + route A/B BG-clean) BEFORE claiming.
   No code change this session (research-first; avoid another unverified fix).
+
+## s195 (2026-12-26) — upload DEST SOURCE PROVEN = ctx+$52; one-time init REFUTED
+
+- Enqueue disasm ($4C7E-$4CFC, capstone): `d1=(a0)+` (size), **`d3=(ctx+$52)` =
+  the VRAM upload DEST base**, `a0`=ROM pattern src; queue entry = (count, src,
+  d3) written to head $FF045A (buffer $FF045E..$FF04DE, staging $FF3852); split
+  into two entries if src crosses a $FF0000 boundary. Flush $4B4C -> $4F86/$4FD0
+  DMAs src->dest. => obj2 ctx+$52=0 at spawn DMAs pattern data to VRAM $0 =
+  plane-B pattern region = symptom 3. DEST SOURCE PROVEN.
+- EXPERIMENT (knob GENESIS_COOP2_INIT_ART, inert default): one-time copy of
+  P1's +0x52/+0x54 into obj2 at first detection ([COOP2-INITART] +52=A620).
+  Route A/B f7000: background STILL corrupt but the grid PATTERN CHANGED
+  (brown-hooks -> red/green stripes) => +52 is indeed the dest (moving it moved
+  the corruption), but one-time init is INSUFFICIENT (dest re-zeroed by guest
+  init after spawn, and/or more art state uninitialized). REFUTED as a fix.
+- Copying P1's dest ($A620) is also WRONG in principle: it would overwrite
+  P1's VRAM art bank. The correct fix = assign obj2 a PRIVATE VRAM art bank at
+  +0x52 (persistently, at the right init point) with pattern indices that match
+  that bank = the full f4 guest-native art production. NOT a host stopgap.
+- Knob GENESIS_COOP2_INIT_ART shipped inert-default (bisect aid). Battery re-run
+  for the inert knob (no behavior change): see SESSIONS s195.
+- => Next (s196): f4 full — private obj2 VRAM bank + matching pattern indices +
+  own frame index; prove BG-clean + pose INDEP before claiming; then f5.

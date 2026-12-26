@@ -6475,3 +6475,29 @@ insertion code is a no-op safety net).
   * => Next: s195 f4 implementation (init obj2 art-state, prove BG-clean +
     pose INDEP), then battery + f5.
 
+## s195 — upload DEST SOURCE PROVEN (ctx+$52); one-time init REFUTED; battery trims documented
+  * Enqueue disasm ($4C7E-$4CFC, capstone): d1=(a0)+ size; **d3=(ctx+$52) = the
+    VRAM upload DEST base**; a0=ROM pattern src; queue entry (count,src,d3) to
+    head $FF045A (buffer $FF045E..$FF04DE, staging $FF3852), split on $FF0000
+    boundary; flush $4B4C -> $4F86/$4FD0 DMA src->dest. obj2 ctx+$52=0 at spawn
+    => DMA to VRAM $0 = plane-B pattern region = symptom 3. DEST SOURCE PROVEN.
+  * EXPERIMENT knob GENESIS_COOP2_INIT_ART (inert default): one-time copy of
+    P1 +0x52/+0x54 into obj2 at first detection ([COOP2-INITART] +52=A620).
+    Route A/B f7000 (.qwen/tmp/s195-initart/): background STILL corrupt but grid
+    PATTERN CHANGED (brown-hooks -> red/green stripes) => +52 is the dest (moving
+    it moved the corruption) but one-time init INSUFFICIENT (guest re-zeros it
+    after spawn / more art state uninitialized). REFUTED as a fix. Copying P1's
+    $A620 would also clobber P1's art bank. Correct fix = PRIVATE obj2 VRAM bank
+    at +52 with matching pattern indices + own frame index = full f4 (s196).
+  * Battery (inert knob): Win TOTAL 120, 116 PASS, FAIL = only the 4 pre-existing
+    hybrid-drift; Linux 106/106 ALL PASS; OFF f13000 hash
+    85BE2764...3227978C EXACT both. Logs: captures-us/battery-win-s195.log,
+    /tmp/battery-linux-s195.log.
+  * Documented ROADMAP Next Work item 10 (deferred battery maintenance, user OK
+    keeping as-is): (a) retire legacy-companion suite (s161-s180, 8 runs/plat)
+    only after coop2 f5 play gate + legacy mode=1 retired; (b) reclassify the 4
+    hybrid-drift census checks as EXPECTED-DRIFT (classification, not retune).
+  * Docs: RAM_MAP s195, ROADMAP 3f s195 + item 10. Playable refreshed.
+  * => Next: s196 f4 full (private obj2 VRAM bank + matching pattern indices +
+    own frame index; prove BG-clean + pose INDEP), then battery + f5.
+

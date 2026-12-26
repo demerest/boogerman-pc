@@ -224,6 +224,19 @@ void boogerman_coop2_frame(void) {
         fprintf(stderr, "[COOP2] obj2 ctx=%06X resume=%06X\n", ctx, glue_peek32(ctx + 4));
     }
 
+    /* s195 F-014 symptom 3 experiment (inert default): obj2's art-state words
+     * +0x52/+0x54 are 0 at spawn (P1 holds $A620/2) — candidate uninitialized
+     * upload-dest source. One-time copy of P1's values at first detection;
+     * A/B the background (route f7000) to prove/refute before promoting. */
+    static int s_art_inited;
+    if (!s_art_inited && getenv("GENESIS_COOP2_INIT_ART")) {
+        s_art_inited = 1;
+        glue_poke16(ctx + 0x52, glue_peek16(COOP2_ARENA + 0x52));
+        glue_poke16(ctx + 0x54, glue_peek16(COOP2_ARENA + 0x54));
+        fprintf(stderr, "[COOP2-INITART] +52=%04X +54=%04X\n",
+                glue_peek16(ctx + 0x52), glue_peek16(ctx + 0x54));
+    }
+
     /* f2 physics markers (s188, RE-corrected): settle = impulse==0 for 8
      * frames (idle signature: imp=0, vel=gravity residue $9, wy on the rest
      * row); stair = settle above the platform surface; apex = VELOCITY sign
