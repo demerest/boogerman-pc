@@ -901,10 +901,17 @@ restaged d0-d5 / e1-e4).
       $131 => obj2 bank only 1 tile from P1 (not separated; $3244 uses *$58);
       $3208 $13AC/slot-table side-effects freeze P1. Kept inert. ALL guest-side
       attempts failed verification (s198/s199/s201). DECISION POINT (user):
-      (a) deeper RE (VRAM layout + allocator side effects + per-player bank
-      spacing) for durable fix; (b) ship coop2 with known cosmetic limits behind
-      flag; (c) defer co-op cosmetics. If (a): s202 RE then correct private-bank
-      assignment; then battery + f5.**
+      (a) deeper RE; (b) ship coop2 with known cosmetic limits behind flag;
+      (c) defer co-op cosmetics. USER CHOSE (a).**
+      **s202 (deeper RE): VRAM map => free private region $0B000-$0B800 (bank
+      $1B1/dest $B620). enq-const crash ROOT-CAUSED: isolations (safe slot
+      $034140, CMPI.L, NOP +3E, PURE passthrough) ALL still crashed => the
+      JSR-at-$004C80 patch mechanism is unreliable in FORCE_INTERP (stale
+      pre-decoded block cache), not the stub. $002EA2 clear-return patch is
+      mechanically fine => viable hook. s203: clear-return hook @002EA2 +
+      reliable obj2 discriminator (host-poked ctx global / recover ctx from
+      block start) + private bank $1B1/$B620; acceptance BG-clean whole route +
+      P1 progresses + no HALT + pose INDEP; then battery + f5.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

@@ -150,24 +150,32 @@ void boogerman_coop2_install(void) {
      * Executes the displaced move.l a0,d0 then RTS. Stops the plane-B DMA
      * durably (survives the $002E9C ctx-clear) without touching P1. */
     if (getenv("GENESIS_COOP2_ENQFIX")) {
+        /* s202: CMPI.L on D0 (CMPA.L #imm,An unimplemented in FORCE_INTERP =>
+         * s198 crash). tools/s202-enqconst.asm @ $034140. */
         static const uint8_t enq_stub[] = {
-            0x22, 0x6C, 0x00, 0x48,             /* move.l $48(a4),a1        */
-            0xB3, 0xFC, 0x00, 0x03, 0x02, 0x00, /* cmpa.l #COOP2_COPY_ORG,a1*/
-            0x6D, 0x14,                         /* blt.s .p1                */
-            0xB3, 0xFC, 0x00, 0x03, 0x34, 0x52, /* cmpa.l #COOP2_COPY_END,a1*/
-            0x6C, 0x0C,                         /* bge.s .p1                */
-            0x39, 0x7C, 0x00, 0x3E, 0x01, 0xB1, /* move.w #$1B1,$3e(a4)     */
-            0x36, 0x3C, 0xB6, 0x20,             /* move.w #$B620,d3         */
-            0x60, 0x04,                         /* bra.s .out               */
-            0x36, 0x2C, 0x00, 0x52,             /* .p1 move.w $52(a4),d3    */
-            0x20, 0x08,                         /* .out move.l a0,d0        */
-            0x4E, 0x75                          /* rts                      */
+            0x2F, 0x00,                         /* move.l d0,-(a7)           */
+            0x20, 0x2C, 0x00, 0x48,             /* move.l (48,a4),d0         */
+            0x0C, 0x80, 0x00, 0x03, 0x02, 0x00, /* cmpi.l #030200,d0         */
+            0x6D, 0x14,                         /* blt.s p1                  */
+            0x0C, 0x80, 0x00, 0x03, 0x34, 0x52, /* cmpi.l #033452,d0         */
+            0x6C, 0x0C,                         /* bge.s p1                  */
+            0x39, 0x7C, 0x01, 0xB1, 0x00, 0x3E, /* move.w #$1B1,(3E,a4)      */
+            0x36, 0x3C, 0xB6, 0x20,             /* move.w #$B620,d3          */
+            0x60, 0x04,                         /* bra.s out                 */
+            0x36, 0x2C, 0x00, 0x52,             /* p1: move.w (52,a4),d3     */
+            0x20, 0x08,                         /* out: move.l a0,d0         */
+            0x58, 0x8F,                         /* addq.l #4,a7              */
+            0x4E, 0x75                          /* rts                       */
         };
+        /* s202: slot moved $03FBB4 -> $034140 (coop2 stub gap). $03FBB4 crashed
+         * (s198) while $034140 did not (s201) => $03FBB4 owned by another
+         * feature at runtime. Constants $1B1/$B620 sit in the verified-free
+         * VRAM region $0B000-$0B800 (s202 VRAM map), separated from P1 $A620. */
         for (unsigned i = 0; i < sizeof(enq_stub); i++)
-            g_rom[0x03FBB4 + i] = enq_stub[i];
-        static const uint8_t enq_patch[6] = { 0x4E, 0xB9, 0x00, 0x03, 0xFB, 0xB4 };
+            g_rom[0x034140 + i] = enq_stub[i];
+        static const uint8_t enq_patch[6] = { 0x4E, 0xB9, 0x00, 0x03, 0x41, 0x40 };
         for (int i = 0; i < 6; i++) g_rom[0x004C80 + i] = enq_patch[i];
-        fprintf(stderr, "[COOP2-ENQFIX] enqueue trampoline @03FBB4, patch @004C80\n");
+        fprintf(stderr, "[COOP2-ENQFIX] enqueue trampoline @034140, patch @004C80\n");
     }
 
     /* s199 F-014 durable fix option (b) (inert default): hook the generic

@@ -2946,3 +2946,28 @@ guest $4B8C fills its own sizes/patterns from its own frame index.
   DECISION POINT: durable cosmetic fix needs deeper RE (VRAM layout + allocator
   side effects + correct per-player bank spacing), OR ship coop2 with known
   cosmetic limits behind the flag, OR defer co-op cosmetics. See SESSIONS s201.
+
+## s202 (2026-12-26) — VRAM map + enq-patch crash ROOT-CAUSED (block-cache staleness)
+
+User chose (a) deeper RE. Findings:
+- VRAM map (DUMP_VRAM coop2 OFF @gameplay, .qwen/tmp/s202-vrammap.py): VRAM 64KB
+  nearly full; least-used block $0B000-$0B800 (6% nonzero) = verified-free private
+  region. P1 art $A620 ends below it. Private bank $1B1 => dest $B620 sits there.
+- Slot-collision hypothesis REFUTED: enq-const stub moved $03FBB4 -> $034140
+  (coop2 gap, proven safe by s201) STILL crashed with identical garbage PCs.
+- CMPA.L hypothesis REFUTED: rewrote stub with CMPI.L on D0 (s202-enqconst.asm,
+  the s201-proven pattern) STILL crashed identically.
+- +3E-write isolation (NOP bank write, keep d3) STILL crashed.
+- PURE PASSTHROUGH trampoline (no writes at all) ALSO crashed (HALT st=1
+  PC=$03778E op=$FFFF). => the JSR-at-$004C80 PATCH MECHANISM itself is unreliable
+  in FORCE_INTERP (likely stale pre-decoded block cache for a mid-block ROM
+  patch), independent of stub content. This root-causes s198/s202 crashes.
+- The $002EA2 clear-return patch (s199) was mechanically FINE (no staleness
+  crash); its failure was a logic bug (a4=block start). => viable hook site for
+  the durable fix is $002EA2 (or the already-patched $000776 stub), NOT $4C80.
+- => s203: clear-return hook at $002EA2 with a RELIABLE obj2 discriminator
+  (host-poked obj2-ctx global; at return a4=block start, so match the cleared
+  range against obj2 ctx, or recover ctx from block start) + assign private bank
+  $1B1/$B620 (free region) or call guest $3208 with recovered ctx. Acceptance:
+  BG-clean whole route + P1 progresses + no HALT + obj2 pose INDEP; battery + f5.
+- ENQFIX knob kept inert (broken mechanism); constants restored for the record.

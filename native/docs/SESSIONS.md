@@ -6638,3 +6638,30 @@ insertion code is a no-op safety net).
   * => Next: user decision (a/b/c); if (a) s202 = VRAM-layout + allocator
     side-effect RE then correct private-bank assignment; then battery + f5.
 
+## s202 — deeper RE (user chose a): VRAM map + enq-patch crash ROOT-CAUSED
+  * VRAM map (DUMP_VRAM coop2 OFF @gameplay): 64KB nearly full; free private
+    region $0B000-$0B800 (6% nonzero); P1 art $A620 ends below it. Private bank
+    $1B1 => dest $B620 verified free.
+  * enq-const crash isolations (all STILL crashed, identical garbage PCs):
+    slot $03FBB4->$034140 (refutes slot collision); CMPA.L->CMPI.L on D0
+    (s202-enqconst.asm, refutes unimplemented-CMPA); NOP +3E write (refutes bank
+    write); PURE PASSTHROUGH trampoline (no writes) ALSO crashed (HALT st=1
+    PC=$03778E op=$FFFF). => the JSR-at-$004C80 patch MECHANISM is unreliable in
+    FORCE_INTERP (stale pre-decoded block cache for mid-block ROM patch).
+    Root-causes s198/s202 crashes.
+  * $002EA2 clear-return patch (s199) mechanically fine (no staleness crash);
+    its failure was logic (a4=block start). => viable durable hook = $002EA2 (or
+    the already-patched $000776 stub), NOT $4C80.
+  * s203 plan: clear-return hook @002EA2 + RELIABLE obj2 discriminator (host-
+    poked obj2-ctx global; recover ctx from block start) + private bank
+    $1B1/$B620 (or guest $3208 with recovered ctx). Acceptance: BG-clean whole
+    route + P1 progresses + no HALT + obj2 pose INDEP; battery + f5.
+  * ENQFIX knob kept inert (broken mechanism); constants restored.
+    tools/s202-enqconst.asm added (CMPI variant, for the record).
+  * Battery (knobs inert): Win 120/116 + only 4 pre-existing hybrid-drift FAIL;
+    Linux 106/106 ALL PASS; OFF f13000 hash 85BE2764...3227978C EXACT both.
+    Logs: captures-us/battery-win-s202.log, /tmp/battery-linux-s202.log.
+    Playable refreshed. Docs: RAM_MAP s202, ROADMAP 3f s202.
+  * => Next: s203 clear-return hook with reliable discriminator; verify; battery
+    + f5.
+
