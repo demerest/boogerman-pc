@@ -6452,3 +6452,26 @@ insertion code is a no-op safety net).
     s181/s183/s186 precedent). Docs: RAM_MAP s193, ROADMAP 3f s193.
   * => Next: s194 f4 implementation per the plan; then f5.
 
+## s194 — f4 RE: P1-vs-obj2 ctx art-state comparison (docs/RE only)
+  * Runtime ctx dump (s189-coop2-loco + appended DUMP_RAM/EXIT, coop2 ON,
+    --benchmark 12000; dump lands in exe dir; .qwen/tmp/s194-ctx.py compares
+    P1 $FF1A0E vs obj2 $FF1B6E). Findings:
+    - obj2 ctx+$4E/$50 = 0011/2EC2 = SAME static ROM frame table $00112EC2 as
+      P1 (the stub copies the pointer VALUE, not a live ptr). CORRECTION to
+      s193: shared static table base is fine; the mirror comes from the host
+      bank/size mirror + frame index, NOT the table base.
+    - obj2 ctx+$48 handler = $00032694 (cave copy of source $00A542) vs P1
+      $0000A4EA (original): obj2 runs the COPIED handler chain (site-rewritten
+      self-chain immediates). Both object-generic.
+    - UNINITIALIZED obj2: +0x52=0 (P1 $A620), +0x54=0 (P1 2). +0x54 is a copy
+      state countdown, +0x2E copy-written; +0x52 not read in copy/producer/tail
+      listings => candidate art/VRAM ptr / upload-dest source, NOT yet proven.
+  * Decision: NO speculative code fix (research-first; the project has been
+    burned by 5 marker-vs-play gaps). f4 plan refined: one-time init of obj2
+    art-state (+0x52/+0x54 + VRAM-bank word) at first spawn, own frame index,
+    drop per-frame bank/size mirror; PROVE upload-queue dest valid (OBJ-TL
+    $FF045E/$FF3852 + route A/B BG-clean) before claiming. Implementation s195.
+  * No code change, no battery, playable NOT refreshed. Docs: RAM_MAP s194.
+  * => Next: s195 f4 implementation (init obj2 art-state, prove BG-clean +
+    pose INDEP), then battery + f5.
+

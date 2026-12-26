@@ -844,7 +844,15 @@ restaged d0-d5 / e1-e4).
       => garbage DMA into plane B with obj2 uninitialized art state. f4 PLAN
       (s194): obj2 own frame-table ptr + frame index at ctx+$4E, own bank
       ctx+$3E (drop P1 mirror), valid/private upload-queue dest; acceptance BG
-      clean + obj2 pose INDEP + battery + f5. NEXT = s194 f4 implementation.**
+      clean + obj2 pose INDEP + battery + f5.**
+      **s194: f4 RE ctx-comparison (docs/RE): obj2 ctx+$4E = SAME static ROM
+      frame table $00112EC2 as P1 (stub copies the VALUE; s193 "live ptr"
+      claim CORRECTED — mirror is from host bank/size mirror + frame index).
+      obj2 ctx+$48 handler = cave $32694 (copied chain) vs P1 $A4EA. obj2
+      UNINITIALIZED +0x52=0 (P1 $A620) / +0x54=0 => candidate upload-dest
+      source, unproven. No speculative fix (research-first). f4 plan: one-time
+      init obj2 art-state at spawn + own frame index + drop per-frame mirror;
+      PROVE upload dest valid + BG-clean before claiming. NEXT = s195 impl.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

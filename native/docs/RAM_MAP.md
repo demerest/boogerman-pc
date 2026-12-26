@@ -2774,3 +2774,27 @@ desyncs; anchor at known entries (the $48 self-write targets) or byte-scan.
   (b) own bank ctx+$3E (stop the P1 mirror); (c) valid upload-queue dest/size
   for obj2 (or route obj2 uploads to a private VRAM bank). Acceptance: BG clean
   (route A/B f7000), obj2 pose INDEP of P1 ([COOP2-POSE] vs P1), battery, f5.
+
+## s194 (2026-12-26) — f4 RE: P1-vs-obj2 ctx art-state comparison (US)
+
+Runtime ctx dump at gameplay (s189-coop2-loco + DUMP_RAM, coop2 ON;
+.qwen/tmp/s194-ctx.py). P1 ctx=$FF1A0E, obj2 ctx=$FF1B6E. Selected words:
+- +0x3E bank: P1=0131 obj2=0131 (host mirror, equal). +0x46: both 0000.
+- +0x4E/+0x50: P1=0011/2EC2 obj2=0011/2EC2 => the stub's MOVE.L $FF1A5C copies
+  the VALUE = a pointer to the STATIC ROM frame table $00112EC2, shared by both.
+  CORRECTION to s193: obj2 does NOT point at P1's live word; the shared STATIC
+  table base is fine. The mirror therefore comes from the host bank/size mirror
+  + the frame INDEX, not the table base.
+- +0x48/+0x4A handler ptr: P1=$0000A4EA (original) obj2=$00032694 (CAVE copy of
+  source handler $00A542) => obj2 runs the COPIED handler chain (site-rewritten
+  self-chain immediates), P1 the original. Both object-generic.
+- UNINITIALIZED for obj2: +0x52=0000 (P1=$A620), +0x54=0000 (P1=0002);
+  +0x2E=FFFF (P1=0014, but the copy itself writes +0x2E=0014/0000 per state).
+  +0x54 is a state countdown in the copy (00A390..00A402), +0x2E copy-written;
+  +0x52 not read in copy/producer/tail listings — candidate art/VRAM ptr, the
+  likely uninitialized upload-dest source. NOT yet proven.
+- => f4 plan refined (s195): initialize obj2 art-state at first spawn (one-time
+  copy of P1's +0x52/+0x54 and any VRAM-bank word), keep obj2's OWN frame index
+  and drop the per-frame bank/size mirror; verify the upload-queue dest for
+  obj2 is valid (OBJ-TL on $FF045E/$FF3852 + route A/B BG-clean) BEFORE claiming.
+  No code change this session (research-first; avoid another unverified fix).
