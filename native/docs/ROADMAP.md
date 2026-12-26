@@ -857,8 +857,16 @@ restaged d0-d5 / e1-e4).
       +52/+54) REFUTED as a fix: grid pattern changed but still corrupt (dest
       re-zeroed / more state uninitialized); copying P1's $A620 would clobber
       P1's art bank anyway. Correct fix = PRIVATE obj2 VRAM bank at +52 with
-      matching pattern indices + own frame index = full f4 production (s196).
-      Knob GENESIS_COOP2_INIT_ART shipped inert. NEXT = s196 f4 full.**
+      matching pattern indices + own frame index = full f4 production.
+      Knob GENESIS_COOP2_INIT_ART shipped inert.**
+      **s196: private-bank experiment (knob GENESIS_COOP2_PRIVBANK, per-frame
+      obj2 +3E=bank & +52=(bank+$FF05CE)*32, skip P1 size mirror). bank=1B1:
+      f6400 BG CLEAN (mechanism CONFIRMED: one base drives pattern indices +
+      upload dest; P1 $131+$400=$531 -> $A620) BUT f7000 BG CORRUPT again =>
+      NOT durable (guest re-inits obj2 art/bank later; host per-frame poke at
+      $000776 mis-timed/insufficient). Durable fix (s197) = run the GUEST's own
+      bank-assignment tail for obj2 (outside cut) or extend the copy; not a
+      host poke. Knob kept inert. NEXT = s197 guest-native bank init.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

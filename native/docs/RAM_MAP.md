@@ -2821,3 +2821,21 @@ Runtime ctx dump at gameplay (s189-coop2-loco + DUMP_RAM, coop2 ON;
   for the inert knob (no behavior change): see SESSIONS s195.
 - => Next (s196): f4 full — private obj2 VRAM bank + matching pattern indices +
   own frame index; prove BG-clean + pose INDEP before claiming; then f5.
+
+## s196 (2026-12-26) — private-bank experiment: mechanism CONFIRMED, not durable
+
+- Bank/dest relation PROVEN consistent: P1 pattern_idx = ctx+$3E($131) +
+  $FF05CE($400) = $531; VRAM dest ctx+$52 = $531*32 = $A620. So one base drives
+  both the producer's pattern indices and the upload dest.
+- Knob GENESIS_COOP2_PRIVBANK=<hex bank> (inert default): per-frame set obj2
+  +3E=bank and +52=(bank+$FF05CE)*32, and SKIP the P1 size mirror (guest $4B8C
+  fills obj2's own sizes). Tested bank=1B1 (dest $B620), route replay-best
+  captures f6100/6400/6700/7000 (.qwen/tmp/s196-priv1b1/).
+- RESULT: f6400 background CLEAN (authentic forest, correct HUD) => private bank
+  DOES stop the plane-B DMA. BUT f7000 background CORRUPT again (red/green
+  grid) => NOT durable: guest re-inits obj2 art state / bank later in the route
+  (or the private region is later reused), so a host per-frame poke at the
+  $000776 seam is insufficient / mis-timed. Mechanism CONFIRMED, fix INCOMPLETE.
+- => durable fix (s197) must run the GUEST's own bank-assignment/init for obj2
+  (the tail init outside the cut) at the correct point, or extend the copy to
+  include it — not a host per-frame poke. Keep PRIVBANK knob inert (bisect aid).

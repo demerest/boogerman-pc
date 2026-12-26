@@ -6501,3 +6501,27 @@ insertion code is a no-op safety net).
   * => Next: s196 f4 full (private obj2 VRAM bank + matching pattern indices +
     own frame index; prove BG-clean + pose INDEP), then battery + f5.
 
+## s196 — private-bank experiment: bank/dest mechanism CONFIRMED, not durable
+  * Bank/dest relation PROVEN: P1 pattern_idx = ctx+$3E($131) + $FF05CE($400) =
+    $531; VRAM upload dest ctx+$52 = $531*32 = $A620. One base drives both the
+    producer's pattern indices and the upload destination.
+  * Knob GENESIS_COOP2_PRIVBANK=<hex bank> (inert default): per-frame set obj2
+    +3E=bank and +52=(bank+$FF05CE)*32; SKIP the P1 size mirror (guest $4B8C
+    fills obj2's own sizes). Tested bank=1B1 (dest $B620), replay-best captures
+    f6100/6400/6700/7000 (.qwen/tmp/s196-priv1b1/).
+  * RESULT: f6400 background CLEAN (authentic forest + correct HUD) => private
+    bank DOES stop the plane-B DMA (mechanism confirmed). BUT f7000 background
+    CORRUPT again (red/green grid) => NOT durable: guest re-inits obj2 art
+    state/bank later in the route (or reuses the private region), so a host
+    per-frame poke at the $000776 seam is mis-timed/insufficient. Fix INCOMPLETE.
+  * Durable fix (s197): run the GUEST's own bank-assignment/init tail for obj2
+    (outside the cut) at the correct point, or extend the copy to include it —
+    not a host per-frame poke. Knob kept inert (bisect aid).
+  * Battery (inert knob): Win TOTAL 120, 116 PASS, FAIL = only the 4 pre-existing
+    hybrid-drift; Linux 106/106 ALL PASS; OFF f13000 hash
+    85BE2764...3227978C EXACT both. Logs: captures-us/battery-win-s196.log,
+    /tmp/battery-linux-s196.log.
+  * Docs: RAM_MAP s196, ROADMAP 3f s196. Playable refreshed.
+  * => Next: s197 guest-native bank init for obj2 (durable), prove BG-clean +
+    pose INDEP across the route, then battery + f5.
+

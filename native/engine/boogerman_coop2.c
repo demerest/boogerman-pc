@@ -358,15 +358,29 @@ void boogerman_coop2_frame(void) {
     /* s191 F-014 bisect knob (inert default): skip the P1->obj2 bank+size
      * mirror to isolate its contribution to the mirror-perception / garble. */
     const int no_poke = getenv("GENESIS_COOP2_NOPOKE") != NULL;
-    if (!no_poke)
+    /* s196 F-014 f4: PRIVATE art bank for obj2. The pattern producer and the
+     * upload dest share one base: pattern_idx = ctx+$3E + $FF05CE + k and
+     * VRAM dest = (ctx+$3E + $FF05CE)*32 (P1: $131+$400=$531 -> $A620). Giving
+     * obj2 its OWN bank value + matching +52 makes its indices and upload
+     * destination consistent and private (no P1 clobber, no plane-B DMA), and
+     * lets the guest $4B8C fill obj2's own sizes (skip the P1 size mirror).
+     * Knob GENESIS_COOP2_PRIVBANK=<hex bank>; inert default = legacy mirror. */
+    const char *pb = getenv("GENESIS_COOP2_PRIVBANK");
+    if (pb) {
+        unsigned bank = (unsigned)strtoul(pb, NULL, 16);
+        glue_poke16(ctx + 0x3E, (uint16_t)bank);
+        glue_poke16(ctx + 0x52,
+                    (uint16_t)((bank + glue_peek16(0x00FF05CE)) * 32));
+    } else if (!no_poke) {
         glue_poke16(ctx + 0x3E, glue_peek16(COOP2_ARENA + 0x3E));
+    }
     if (base != 0xFFFF && cnt >= 1 && cnt <= 80 &&
         base + (uint16_t)(cnt * 2) <= 0x00A0) {
         /* Size parity (stopgap): the tail jsr sites that feed $49FC the
          * per-pose size list all sit outside the cut, so the copy's $196E
          * words stay stale (tile writer $00495C reads byte $196F per tile);
          * mirror P1's live words until guest-native size production lands. */
-        if (!no_poke) {
+        if (!no_poke && !pb) {
             uint32_t pa = 0xFF0000u + glue_peek16(COOP2_ARENA + 0x40) + 0x196Eu;
             uint32_t oa = 0xFF0000u + base + 0x196Eu;
             int sn = cnt < 9 ? cnt : 9;
