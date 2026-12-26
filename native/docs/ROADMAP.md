@@ -886,10 +886,16 @@ restaged d0-d5 / e1-e4).
       RTS (v2 no HALT). v2 FROZE P1: at clear RETURN a4=cleared BLOCK START not
       ctx base, so the ctx+$48 discriminator misfires on P1 and writes the
       private bank into P1 => frozen (f6400..f13000 identical, score 0). Kept
-      inert. Durable fix STILL OPEN (s200): reliable obj2 discriminator at the
-      clear (host-poked obj2-ctx global / hook clear ENTRY a4=block end,d6=count)
-      or extend copy with guest bank-assign tail. Acceptance: BG-clean whole
-      route + pose INDEP + no HALT + P1 progresses; then battery + f5.**
+      inert.**
+      **s200: bank ALLOCATOR fully mapped (OBJ-TL P1 +3E/+52 writers $32D2/$322A;
+      disasm $3200-$32E0): guest object-generic allocator $3208 = frame-table
+      $13AC -> +4E; bsr $3274 (free-slot table $FF02BC, mark used, idx d2);
+      +3E=d2+$131; +52=(+3E+$FF05CE)*32. P1 slot0=$131/$A620. CLEAN DURABLE FIX
+      (s201): invoke guest $3208 for obj2 when obj2+3E==0 (post-spawn/clear) =>
+      allocates NEXT free slot (slot1=$132/$A640) = PRIVATE bank, object-generic,
+      no discriminator guessing; replaces ALL host bank/size pokes + mirror.
+      Acceptance: BG-clean whole route + P1 progresses + no HALT + obj2 pose
+      INDEP + private-bank render; then battery + f5. NEXT = s201 implement.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

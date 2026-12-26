@@ -6593,3 +6593,25 @@ insertion code is a no-op safety net).
     the guest bank-assign tail. Acceptance: BG-clean whole route + pose INDEP +
     no HALT + P1 progresses, then battery + f5.
 
+## s200 — bank ALLOCATOR fully mapped; clean durable fix identified (RE receipt)
+  * OBJ-TL on P1 +3E ($FF1A4C) / +52 ($FF1A60): after each $002E9C clear, P1's
+    bank re-assigned by pc=$0032D2 (+3E=$131) / pc=$00322A (+52=$A620).
+  * Disasm $3200-$32E0: guest object-generic allocator. $3208 = jsr $13AC
+    (frame-table) -> +4E=a0; bsr $3274; d7=+3E+$FF05CE; *32 -> +52. $3274 scans
+    free-slot table $FF02BC (0xCF words), marks slot used, returns idx d2;
+    $32CE +3E = d2+$131. P1 slot0 => $131/$A620. $3244 variant bank=(ctx+$0A)*
+    $58+$C.
+  * CLEAN DURABLE FIX (s201): invoke guest $3208 for obj2 whenever obj2+3E==0
+    (post-spawn / post-clear). Allocates NEXT free slot (slot1 => $132/$A640) =
+    PRIVATE bank, marks used, sets +4E/+52 consistently; object-generic so no
+    discriminator/constant guessing. Add to coop2 per-frame stub (or clear-hook
+    with reliable discriminator): obj2 found & +3E==0 -> JSR $3208, a4=obj2 ctx.
+    Replaces ALL host bank/size pokes + the mirror (symptom 2): obj2 own bank +
+    guest $4B8C fills own sizes/patterns from own frame index.
+  * Acceptance (s201): BG-clean whole route + P1 progresses + no HALT + obj2
+    pose INDEP + renders from private bank; then battery + f5.
+  * No code change (RE receipt); no battery; playable NOT refreshed. Docs:
+    RAM_MAP s200, ROADMAP 3f s200.
+  * => Next: s201 implement the guest-allocator invocation for obj2; verify;
+    battery + f5.
+

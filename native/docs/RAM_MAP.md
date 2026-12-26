@@ -2902,3 +2902,27 @@ OBJ-TL taps on obj2 +3E ($FF1BAC) / +52 ($FF1BC0) during coop2 ON (loco route):
   block's address range against the known obj2 ctx (host-poked global), or hook
   the clear's ENTRY (a4=block end, d6=count) instead, or abandon guest patches
   and extend the copy with the guest bank-assignment tail. Acceptance unchanged.
+
+## s200 (2026-12-26) — bank ALLOCATOR fully mapped; clean durable fix identified
+
+OBJ-TL on P1 +3E ($FF1A4C) / +52 ($FF1A60): after each $002E9C clear, P1's bank
+is re-assigned by pc=$0032D2 (+3E=$131) and pc=$00322A (+52=$A620). Disasm
+$3200-$32E0 (capstone) shows the guest's OWN object-generic bank allocator:
+- $3208: jsr $13AC (frame-table select) -> move.l a0,$4E(a4); bsr $3274;
+  add.w $3E(a4),d7; add.w $FF05CE,d7; asl.w #5,d7; move.w d7,$52(a4).
+- $3274: scan free-slot table $FF02BC (0xCF words) for a 0 entry, mark it 1
+  ($32C2), return slot idx d2; $32CE addi.w #$131,d2 -> move.w d2,$3E(a4).
+  => P1 slot0 => +3E=$131, +52=($131+$400)*32=$A620.
+- $3244 variant: bank = (ctx+$0A)*$58+$C (type-indexed), same dest formula.
+=> CLEAN DURABLE FIX (s201): invoke the guest's OWN allocator $3208 for obj2
+whenever obj2+3E==0 (after spawn / after each clear). It allocates the NEXT free
+slot (slot1 => +3E=$132, +52=$A640) = a PRIVATE bank, marks it used (P1 won't
+reuse), and sets +4E/+52 consistently. Object-generic (a4=ctx), so no
+discriminator/constant guessing. Implement by adding to the coop2 per-frame
+stub (or a clear-hook with reliable discriminator): if obj2 ctx found and
++3E==0 -> JSR $3208 with a4=obj2 ctx. This replaces ALL host bank/size pokes
+(PRIVBANK/INIT_ART) and the mirror (symptom 2): obj2 gets its own bank + the
+guest $4B8C fills its own sizes/patterns from its own frame index.
+- Acceptance (s201): BG-clean whole route + P1 progresses + no HALT + obj2 pose
+  INDEP + obj2 renders from private bank; then battery + f5.
+- No code change this session (RE receipt). Knobs all inert-default.
