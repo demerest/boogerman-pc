@@ -8,7 +8,12 @@
 ; P1 / other objects untouched. Displaced MOVEM reproduced; ADDQ #4,A7 drops the
 ; JSR return addr so RTS goes to the original caller.
 entry:
-    MOVEM.L D0-D7/A0-A3,(A7)+   ; displaced movem
+    ADDQ.L  #4,A7               ; s206: drop the JSR return addr BEFORE the movem.
+                                ; The patch JSR pushed it ON TOP of the saved regs;
+                                ; restoring first loads shifted garbage into
+                                ; d0-d7/a0-a3 (clobbered a1 -> create template 0 ->
+                                ; obj2 link 0 freeze + garbage-PC HALT, s203-s205).
+    MOVEM.L D0-D7/A0-A3,(A7)+   ; displaced movem (correct offset now)
     MOVE.L  D0,-(A7)
     MOVE.L  (0x0A,A4),D0        ; candidate: a4 = ctx+3E -> ctx+48 = a4+0A
     CMPI.L  #$00030200,D0
@@ -28,5 +33,5 @@ c2:
     MOVE.W  #$B620,(0x52,A4)
 out:
     MOVE.L  (A7)+,D0
-    ADDQ.L  #4,A7
-    RTS
+    RTS                         ; a7 -> clear's caller return addr (JSR ra already
+                                ; dropped at entry) -> returns to original caller

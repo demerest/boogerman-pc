@@ -94,6 +94,17 @@ Keep ROMs out of report zips.
   Recorder-fidelity gap found: the synthesized .config.ini sidecar DROPS
   [cheats]/[coop]/[input]; a cheats-ON session only reproduces with the live
   settings.ini restored (the lives pin writes FF022E from boot, no mode gate).
+  **s206: the f4 private-bank fix (CLEARHOOK) had a spawn-frame FREEZE that
+  blocked it; root-caused to a CLEARHOOK stub stack bug (displaced MOVEM read
+  the JSR return addr on top of the saved regs, clobbering A1 => create link-
+  template 0 => obj2 arena link stride 0 => P1 contact-scan infinite loop) and
+  FIXED (drop JSR ra before the MOVEM). With the fix: obj2 settles + renders
+  (two whole Boogermans f6600), P1 progresses independently; BG clean at spawn
+  f6400 but the grid RETURNS by f6600 (symptom 3 NOT durably fixed = f4
+  remainder). s205 queue-
+  saturation + s202 stale-cache claims RETRACTED (tap artifact / no interp
+  cache). REMAINING: ~f10500 transition HALT (obj2 ctx arena-churn, f6) and the
+  pose/size mirror (f4 remainder) — f5 play gate still BLOCKED. CLEARHOOK inert.**
 
 ### F-012 — Companion animation must be independent of P1 input ("by design" withdrawn)
 - **Reported:** 2026-12-20 (post-s174), playable build, US, PC. User:

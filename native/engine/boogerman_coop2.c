@@ -189,6 +189,14 @@ void boogerman_coop2_install(void) {
          * start; recover ctx via handler ptr at (a4+$0A) [block=ctx+3E] or
          * (a4+$48) [block=ctx]; on obj2 match assign private bank/dest. */
         static const uint8_t clearhook[] = {
+            0x58, 0x8F,                         /* addq.l #4,a7 — drop the JSR
+                                                 * return addr BEFORE the movem:
+                                                 * it sits ON TOP of the saved
+                                                 * regs, so restoring first would
+                                                 * load shifted garbage into
+                                                 * d0-d7/a0-a3 (s206: clobbered
+                                                 * a1 -> create template 0 ->
+                                                 * link 0 freeze + garbage-PC HALT) */
             0x4C, 0xDF, 0x0F, 0xFF,             /* movem.l (a7)+,d0-d7/a0-a3 */
             0x2F, 0x00,                         /* move.l d0,-(a7)           */
             0x20, 0x2C, 0x00, 0x0A,             /* move.l (0x0A,a4),d0       */
@@ -207,7 +215,6 @@ void boogerman_coop2_install(void) {
             0x39, 0x7C, 0x01, 0xB1, 0x00, 0x3E, /* move.w #$1B1,(0x3E,a4)    */
             0x39, 0x7C, 0xB6, 0x20, 0x00, 0x52, /* move.w #$B620,(0x52,a4)   */
             0x20, 0x1F,                         /* out: move.l (a7)+,d0      */
-            0x58, 0x8F,                         /* addq.l #4,a7 (drop JSR ra)*/
             0x4E, 0x75                          /* rts -> original caller    */
         };
         for (unsigned i = 0; i < sizeof(clearhook); i++)

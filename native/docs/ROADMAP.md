@@ -928,6 +928,28 @@ restaged d0-d5 / e1-e4).
       globals for obj2; try BOOT-time patch to avoid the s202 stale-cache
       issue). Acceptance: BG-clean + P1 progresses + no HALT + pose INDEP;
       battery + f5.**
+      **s206: freeze ROOT-CAUSE CORRECTED + FIXED. s205 queue-saturation was a
+      TAP ARTIFACT ($FF045A is a LONG write-ptr; OBJ-TL splits long writes into
+      two word taps, so $FF045A reads the always-$00FF HIGH word; the queue was
+      EMPTY at the freeze). s202 stale-block-cache also retracted (the interp
+      decodes every instruction live from g_rom, no cache). REAL cause: the
+      CLEARHOOK stub's displaced MOVEM.L (A7)+ read the WRONG stack offset — the
+      patching JSR pushed its return addr ON TOP of the saved regs, so the
+      restore loaded shifted garbage into D0-D7/A0-A3, clobbering A1 => create
+      $002D38 read link-template 0 => obj2 arena link $0000 (stride 0, active)
+      => P1 contact-scan $0042F6 + allocator $002E30 infinite-loop (the freeze),
+      and corrupted returns => garbage-PC HALT. FIX: drop the JSR return addr
+      (ADDQ #4,A7) BEFORE the displaced MOVEM (s203-clearhook.asm / clearhook[]).
+      PROVEN: create tmpl=$0058 (A1 intact), obj2 SETTLE wy=$E8, INDEP2
+      p1=$0083->$0637 (P1 progresses), TWO whole Boogermans render (f6600), no
+      install freeze. BG clean at the spawn frame f6400 BUT the junk grid
+      RETURNS by f6600 => s203 "BG durably solved" RETRACTED: the private bank
+      is not durable (host bank mirror + CLEARHOOK discriminator interaction)
+      = f4 durability remainder.
+      REMAINING (f6, NOT s206): ~f10500 HALT = obj2 ctx wiped at a level
+      transition (s170 arena-churn), descriptor base ctx+$40 garbage => wx
+      producer $004C0E writes the queue ptr $FF045C => V-int $004DF0 jsr (a0)
+      garbage. CLEARHOOK stays inert until f6 transition lifecycle. NEXT = f6.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

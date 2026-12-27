@@ -6716,3 +6716,42 @@ insertion code is a no-op safety net).
   * => Next: s206 implement obj2 upload gating / private queue (boot-time patch);
     verify whole route; battery + f5.
 
+## s206 — freeze ROOT-CAUSE CORRECTED (CLEARHOOK stub stack bug) + FIXED; s205/s202 retracted
+  * RETRACTED s205 "queue saturation": $FF045A is a LONG write-ptr; OBJ-TL splits
+    long writes into two word taps (glue.c obj_tl_note) so a tap on $FF045A reads
+    the always-$00FF HIGH word, not a fullness flag (real low word = $FF045C).
+    At the s203 freeze the queue was EMPTY ($FF045A long=$00FF045E, count 0).
+  * RETRACTED s202 "stale block cache": m68k_interp decodes every instruction live
+    from g_rom (busview/m68k_decode); no pre-decoded cache exists.
+  * REAL cause (measured): stuck PC=$004326/$004380 A4=P1 A0=obj2 = P1 contact-scan
+    $0042F6 walking the arena by link stride; obj2 link=$0000 (stride 0, active)
+    => a0+=0 infinite loop (allocator $002E30 same). obj2 link=0 because create
+    $002D38 read template 0: A1 CLOBBERED by the CLEARHOOK stub — its displaced
+    MOVEM.L (A7)+ ran with the patch JSR's return addr ON TOP of the saved regs,
+    restoring shifted garbage into D0-D7/A0-A3. Trace: [S206-HOOK] a4=FF1B6E then
+    [S206-CREATE] a1=000000 tmpl=0000 (without CLEARHOOK a1=$7F72 tmpl=$0058).
+    Corrupted returns also explain the garbage-PC HALTs (s198 class).
+  * FIX: s203-clearhook.asm / boogerman_coop2.c clearhook[] — ADDQ.L #4,A7 FIRST
+    (drop JSR ra), THEN displaced MOVEM, RTS to clear's caller (no end ADDQ).
+    Reassembled bytes verified vs C array (branch offsets unchanged). Temporary
+    create/hook instruction-hook diagnostic added then REMOVED; interim stub
+    link-poke + per-frame stride guard REVERTED (fix is purely the hook stack).
+  * PROVEN (CLEARHOOK on, replay-best): create tmpl=$0058 (A1 intact); obj2 ctx
+    found resume=$0312BA; COOP2-SETTLE wy=$E8; COOP2-INDEP2 p1=$0083->$0637
+    objx=$0098; TWO whole Boogermans render f6600 (.qwen/tmp/s206-two); spin_yields
+    climbs ~123381 (no install freeze). BG clean at spawn f6400 but grid RETURNS
+    by f6600 => s203 "BG durably solved" RETRACTED (host bank mirror + CLEARHOOK
+    discriminator not durable) = f4 remainder.
+  * REMAINING (f6): ~f10500 HALT entry=$004DF0 (V-int) jsr (a0) garbage
+    $688268/$C13DC1/$C89D6C; obj2 ctx wiped at a level transition (s170
+    arena-churn), descriptor base ctx+$40 garbage => wx producer $004C0E writes
+    queue ptr $FF045C => V-int table garbage. f6 = transition respawn/re-init.
+    CLEARHOOK stays inert-default.
+  * Battery (knobs inert): Win 120/116 + only 4 pre-existing hybrid-drift FAIL;
+    Linux 106/106 ALL PASS; OFF f13000 hash 85BE2764...3227978C EXACT both.
+    Logs: captures-us/battery-win-s206.log, /tmp/battery-linux-s206.log.
+    Playable refreshed. Docs: RAM_MAP s206 (+s205 SUPERSEDED), ROADMAP 3f s206,
+    FEEDBACK F-014.
+  * => Next: f6 transition lifecycle (obj2 respawn across arena churn) + f4
+    durability (guest-native bank/pose/size); then battery + f5.
+

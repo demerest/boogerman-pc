@@ -3023,3 +3023,60 @@ User chose (a) deeper RE. Findings:
   unreliable (s202); patching at BOOT (before those blocks decode) may avoid
   staleness — test that. Acceptance unchanged; then battery + f5.
 - No code change (RE). Knobs inert.
+- **SUPERSEDED by s206: the "head pinned $00FF = FULL" reading was a tap artifact
+  (see s206). The queue was EMPTY at the freeze; saturation was NOT the cause.**
+
+## s206 (2026-12-27) — freeze ROOT-CAUSE CORRECTED: CLEARHOOK stub stack bug; FIXED
+
+RETRACTS s205 (queue saturation) and s202 (stale block cache):
+- Upload queue protocol (disasm $4B4C/$4C7E): $FF045A is a LONG write-pointer
+  into a 16-entry buffer $FF045E..$FF04DE (8B/entry: count,srcLong,destWord);
+  $4B84 resets it to $FF045E after each flush; enqueue drops when ptr>=$FF04DE.
+  OBJ-TL splits a long write into TWO word taps (glue.c obj_tl_note), so a tap on
+  $FF045A reports the HIGH word $00FF (always, it is a $00FFxxxx RAM address) —
+  NOT a fullness flag. The real pointer low word is $FF045C. At the s203 freeze
+  the queue was EMPTY ($FF045A long=$00FF045E, first count 0). s205 misread.
+- The interpreter decodes every instruction LIVE from g_rom (m68k_interp.c
+  busview/m68k_decode); there is NO pre-decoded block cache => s202 "stale cache"
+  cannot be the $4C80 crash mechanism (still unexplained, but not staleness).
+
+REAL freeze cause (measured, CLEARHOOK on):
+- Stuck PC=$004326/$004380, A4=P1($FF1A0E), A0=obj2($FF1B6E): P1's object-contact
+  scan $0042F6 walks the arena $FF1A0E->$FF220E by link stride ($4370
+  d7=(a0)&7FFF; a0+=d7). obj2 link word=$0000 (stride 0, bit15 clear=active) =>
+  a0+=0 forever => non-yielding infinite loop (spin_yields flat at install ~f6400).
+  The allocator $002E30 also walks by stride => would hang any later create.
+- obj2 link=0 because create $002D38 (move.w -$2(a1),$0(a4)) read link-template 0:
+  A1 had been CLOBBERED to 0 by the CLEARHOOK stub. Trace: [S206-HOOK] a4=FF1B6E
+  then [S206-CREATE] a1=000000 tmpl=0000. Without CLEARHOOK create reads
+  a1=$7F72 tmpl=$0058 (correct) and obj2 link=$0058 (no freeze).
+- WHY A1 clobbered: the stub's displaced MOVEM.L (A7)+,D0-D7/A0-A3 ran with the
+  patching JSR's return address ON TOP of the saved regs (JSR pushed it after the
+  clear's MOVEM save). The restore therefore loaded shifted garbage into
+  D0-D7/A0-A3 (A1=0), and the end-of-stub ADDQ#4,A7 only fixed the return, too
+  late for the restore. Corrupted returns also explain the garbage-PC HALTs.
+- FIX (s203-clearhook.asm / boogerman_coop2.c clearhook[]): ADDQ.L #4,A7 FIRST
+  (drop the JSR return addr), THEN the displaced MOVEM, then RTS to the clear's
+  caller (no end ADDQ). Branch displacements unchanged (prepend shifts branch and
+  target equally); reassembled bytes verified vs the C array.
+- PROVEN after fix: create tmpl=$0058 (A1 intact), obj2 ctx found resume=$0312BA,
+  COOP2-SETTLE wy=$E8, COOP2-INDEP2 p1=$0083->$0637 objx=$0098 (P1 progresses,
+  obj2 independent), TWO whole Boogermans render f6600 (.qwen/tmp/s206-two),
+  spin_yields climbs to ~123381 (no install freeze).
+- BG: clean at spawn f6400 (.qwen/tmp/s206-fixpng/frame_000000.png) BUT the junk
+  grid RETURNS by f6600 (s206-two/frame_000001.png) => s203 "BG durably solved"
+  RETRACTED. Private bank not durable: the per-frame host bank mirror
+  (coop2_frame pokes obj2+3E=P1+3E) fights CLEARHOOK's $1B1, and the clear-return
+  discriminator does not re-match every state-reset, so +52 reverts to 0 =>
+  plane-B DMA resumes. = f4 durability remainder (guest-native bank/pose/size).
+
+REMAINING blocker (f6 transition lifecycle, NOT s206):
+- ~f10500 HALT entry=$004DF0 (V-int) jsr (a0) garbage PCs $688268/$C13DC1/$C89D6C
+  (same class as s198). Queue write-ptr corrupted: f10439 pc=$002F84 byte-0,
+  f10499 enqueue ptr=$0008, f10542 pc=$004C0E writes $6FD8 to $FF045C.
+- $004C0E is the wx producer (move.w d2,$178E(a1), a1=$FF0000+ctx+$40). It hit
+  $FF045C because obj2 descriptor base ctx+$40 went garbage ($ECCE) => obj2 ctx
+  WIPED at a level transition (s170 arena-churn hazard). obj2 producers then
+  scribble RAM (queue ptr) => V-int jump table garbage => HALT.
+- => f6 must respawn/re-init obj2 across level transitions (arena-churn guard).
+  CLEARHOOK stays inert-default until then. Knobs unchanged; battery OFF exact.
