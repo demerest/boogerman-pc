@@ -61,6 +61,30 @@ the harness, not by inspection.**
    public-safe, NO ROM; `playable/` is gitignored. Tell the user the folder is
    refreshed. Skip only if nothing changed.
 
+## Deep RE delegation (DeepSeek worker, user-authorized s211)
+
+- Token-heavy m68k RE (full-routine sweeps, VRAM/allocator census, root-cause
+  hunts) goes to the paid DeepSeek worker (`re-worker-paid`, Agent tool) in the
+  BACKGROUND; keep builds/git/docs/integration in the main thread. Trivial
+  lookups stay direct (grep/read). Proven s209/s210: two multi-session walls
+  (BG grid, transition HALT) became single-session fixes off-main-context.
+  Task-based trigger; does not depend on model identity.
+- Privacy override ALWAYS applies here: ROM-derived RE => PAID worker, never the
+  free/CoArena tier (it logs prompts). `re-worker-paid` is same-provider
+  (QwenCloud) so the Agent tool works; the free cross-provider route 404s via
+  Agent (create_sub_session honors it) but is skipped here anyway.
+- Brief like a colleague: goal + ruled-out list WITH evidence + exact
+  addresses/ctx offsets + the actual question; demand PCs + mechanism + minimal
+  guest-native fix + a numeric verification checklist; research-only, no commits,
+  revert any temp instrumentation.
+- Treat output as evidence, not truth: verify via the harness (implement +
+  battery + user play gate) before integrating. Expect one steering follow-up if
+  the first fix trades away a requirement (s210: share-P1-bank vs independence).
+- FALLBACK: if the worker is unavailable (dispatch error, quota, timeout) or
+  returns an incomplete report, do bounded main-thread RE instead (WSL capstone
+  via `native/tools/s165-m68k.py`) or stop and report the blocker; no retry
+  loops. Never let delegation block a session.
+
 ## Build & test quick reference
 
 ```
