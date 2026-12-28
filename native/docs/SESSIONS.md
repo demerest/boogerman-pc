@@ -6932,3 +6932,33 @@ insertion code is a no-op safety net).
   * => Next: f5 USER PLAY RE-GATE (co-op crouch/burp/throw feel); then f7 retire
     legacy companion + ship. playable/ refreshed this session.
 
+## s213 — f5 PLAY RECEIPT: F-015 core user-verified FIXED; new F-016/017/018 (docs only)
+  * User play-tested the s212 playable build (co-op). RECEIPT:
+    PASS: P2 crouch works; P2 burp works; P2 throw works MULTIPLE times with no
+    control loss (the F-015(c) stall is gone); P2 mid-air throw (during jump)
+    works; P2 burp/throw damage and kill enemies; camera follows P1 and P2 can go
+    off-screen + catch up — user: "absolutely correct behavior to me" (=> the
+    queued camera-leash sub-item is CLOSED, not wanted).
+    NEW GAPS: (F-016) crouch+throw gives STANDING throw not crouching throw; no
+    P2 idle animation (P1 has it); no strong burp (hold-then-release; general burp
+    plays on press instead); no fart (crouch+burp); no strong fart. (F-017) P2
+    can't be hurt by enemies; can't pick up items; can't jump on jump pad; can't
+    activate checkpoint. (F-018, GAME-BREAKER) P2 slides the green slimy rope with
+    correct animation BUT at the rope tip the game FREEZES FOR BOTH players; in the
+    later multi-rope tip-to-tip sequence, P2 jumping there freezes ONLY P2 (P1 moves).
+  * F-015 => FIXED s212 + USER-VERIFIED s213 (three original symptoms closed).
+    New entries F-016 (action repertoire), F-017 (world interaction), F-018 (rope
+    freeze, top priority) added to FEEDBACK; ROADMAP 3f f6 + Next Work CURRENT line
+    + s213 note updated. All new gaps are the same minimal-cut residual family
+    (escape-redirect / numeric-handler-compare) EXCEPT F-017 which is interaction
+    carry-over (hit gate ctx+2C=0 + missing world-object handlers).
+  * DECIDED NEXT (not started, per user "do not start actual work"): (1) F-018
+    rope freeze RE+fix FIRST (game-breaker); (2) F-016 action repertoire; (3) F-017
+    world interaction. Each via paid DeepSeek RE (background) -> harness verify ->
+    guest-native fix -> battery -> f5 play gate. Open design question for F-017:
+    P2 lives/health/death model when P2 becomes mortal.
+  * No code change; no battery run; no make-playable (docs-only receipt, per the
+    s160 memory rule). Questions for the user: F-018 repro aid (level + replay/save);
+    F-017 damage design; near-term milestone scope.
+  * => Next: user answers -> s214 F-018 rope-freeze RE (paid worker) + fix.
+

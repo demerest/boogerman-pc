@@ -224,6 +224,15 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
+**CURRENT (s213, 2026-12-28):** the active initiative is guest-native 2P co-op
+(3f). F-015 core is USER-VERIFIED FIXED (s212 fix + s213 play receipt). Ordered
+next: **(1) F-018 rope-slide FREEZE — game-breaker, top priority**; (2) F-016
+action repertoire (crouch-throw pose / idle sway / strong burp / fart / strong
+fart); (3) F-017 world interaction (hurt / items / jump pad / checkpoint). Each
+slice: paid DeepSeek RE (background) -> main-thread harness verify -> guest-native
+fix -> battery Win+Linux -> f5 user play gate. Camera-leash CLOSED (user accepts
+P1-follow camera). See FEEDBACK F-016/017/018 + the 3f f6 slice + SESSIONS s213.
+
 **USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before
 anything else proceeds — F-011 reopen residual (missing/scattered parts on
 jump/move/crouch), F-012 companion-owned animation (independent of P1
@@ -809,9 +818,15 @@ restaged d0-d5 / e1-e4).
           C0/C1, burp/throw -> in-cut chains) + release-compare 008778 -> C1.
           Probe-proven (crouch/burp/throw complete + obj2 responsive after 3
           throws, ammo/meter drain, no HALT); battery +8 checks/platform.
-          REMAINING = battery receipt + f5 user play re-gate (crouch/burp visual
-          feel). Damage/invuln + camera-leash carry-over still queued (hit gate
-          ctx+2C=0 kept; obj2 unhittable by design until that slice).
+          s213 USER PLAY RECEIPT: F-015 core VERIFIED FIXED (crouch/burp/throw,
+          repeat throw no control loss, mid-air throw, burp/throw kill enemies).
+          Camera-follows-P1 ACCEPTED by user ("absolutely correct behavior to
+          me") => camera-leash sub-item CLOSED (not wanted). NEW open items:
+          F-018 rope-slide FREEZE (game-breaker, TOP PRIORITY); F-016 action
+          repertoire (crouch-throw pose, idle sway, strong burp, fart, strong
+          fart); F-017 world interaction (hurt / items / jump pad / checkpoint;
+          hit gate ctx+2C=0 kept until the damage slice; P2 lives/health/death
+          design open). All are the same minimal-cut residual family.
       f7. Retire + ship: retire the host companion ring/render-clone path
           (boogerman_coop.c ring machinery) ONCE f6 parity holds (legacy
           stays live until then so co-op never regresses), battery
@@ -1004,6 +1019,14 @@ restaged d0-d5 / e1-e4).
       complete + obj2 walks after 3 throws (ammo 0x20->1D, meter 0x20->1E, B37E-copy
       $56=FFFF x6, no HALT, deterministic). Battery +8 coop2-actions checks/platform.
       NEXT = battery receipt + f5 user play re-gate. See SESSIONS s212 / ANCHORS f6.**
+      **s213 (2026-12-28): f5 PLAY RECEIPT (docs only, no code). F-015 core
+      USER-VERIFIED FIXED (crouch/burp/throw + repeat-throw responsive + mid-air
+      throw + enemy damage). Camera-follows-P1 ACCEPTED => leash closed. NEW:
+      F-018 rope-slide FREEZE (game-breaker, top priority); F-016 action repertoire
+      (crouch-throw/idle/strong-burp/fart/strong-fart); F-017 world interaction
+      (hurt/items/jump-pad/checkpoint). NEXT = F-018 freeze RE+fix first, then F-016
+      action repertoire, then F-017 interaction (each: paid DeepSeek RE -> harness
+      verify -> battery -> f5 play gate). See FEEDBACK F-016/017/018 + SESSIONS s213.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

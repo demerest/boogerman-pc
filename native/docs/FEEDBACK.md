@@ -47,6 +47,52 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-018 — Co-op rope slide FREEZES the game (s212 build play-test) — GAME-BREAKER
+- **Reported:** 2026-12-28 (s213 play receipt), playable win64 refreshed at s212,
+  US, PC.
+- **Symptoms (user words):** P2 can slide down the green slimy rope with the
+  CORRECT animation, BUT when he reaches the rope tip the game FREEZES FOR BOTH
+  PLAYERS. In the later multiple-ropes sequence (player moves tip to tip), if P2
+  jumps there then ONLY P2 controls freeze while P1 can still move.
+- **Root-cause hypothesis (inferred, not yet proven):** an out-of-cut rope/slide
+  handler — the both-player freeze smells like an interpreter HALT off the copy
+  end (the s212 burp-tap class), the P2-only freeze like an obj2 wait-loop stall
+  (the F-015 throw class). Same minimal-cut escape-redirect family.
+- **Status:** new, **TOP PRIORITY** (game-breaker). needs-info: which level/rope,
+  and a feedback replay zip or a save slot right before the rope would make the
+  headless repro deterministic.
+- **Links:** F-015 (same class, fixed), ROADMAP f6, SESSIONS s212/s213.
+
+### F-017 — Co-op P2 world interaction missing: hurt / items / jump pad / checkpoint (s212 play-test)
+- **Reported:** 2026-12-28 (s213 play receipt), playable win64 s212, US, PC.
+- **Symptoms (user words):** P2 can't be hurt by enemies; P2 can't pick up items;
+  P2 can't jump on a jump pad; P2 can't activate a checkpoint (by jumping on it).
+- **Context:** obj2 hit gate ctx+2C=0 is the f2 by-design keep (obj2 unhittable
+  until the damage/invuln carry-over slice). Items / jump-pad / checkpoint are
+  world-object interaction handlers the minimal copy does not carry. NOTE the
+  same receipt CONFIRMS P2's burp/throw DO damage and kill enemies (the shared
+  projectile pipeline works outbound). Camera follows P1 and the user explicitly
+  ACCEPTS that ("absolutely correct behavior to me") — no camera leash wanted.
+- **Open design question (damage slice):** when P2 can be hurt, does P2 share
+  P1's lives/health or have its own, and what happens on P2 death?
+- **Status:** new (play-confirmed; scope = full second player; RE pending).
+- **Links:** F-015, ROADMAP f6 (damage/invuln d3 equiv), SESSIONS s213.
+
+### F-016 — Co-op P2 action repertoire incomplete: crouch-throw / idle / strong burp / fart (s212 play-test)
+- **Reported:** 2026-12-28 (s213 play receipt), playable win64 s212, US, PC.
+- **Symptoms (user words):** P2 crouch+throw gives a STANDING throw instead of a
+  crouching throw; P2 has NO idle animation (P1 does); P2 has NO strong burp
+  (hold burp then release) — the general burp plays at the moment of button press
+  instead; P2 has NO fart (crouch + burp); P2 has NO strong fart (crouch + burp).
+- **Confirmed working in the same receipt:** basic crouch / burp / throw, mid-air
+  throw (during jump), and damaging/killing enemies with burp + throw.
+- **Root-cause class (inferred from s212):** the same minimal-cut escape-redirect
+  / numeric-handler-compare hazard — these variants' pose/continuation handlers
+  sit above the cut or rely on the broken address-range compares. s212 restored
+  the basic actions; the variants are the logged residual.
+- **Status:** new (play-confirmed; headless repro + RE pending).
+- **Links:** F-015 (parent, fixed), ROADMAP f6, SESSIONS s212/s213.
+
 ### F-015 — Co-op play-test (s210 build): P2 crouch/burp dead; throw works once then P2 stops
 - **Reported:** 2026-12-28, playable win64 build refreshed at s210, US, PC.
   User words: "P2 now has pefect distinct animations for walk and jump. Jump and
@@ -55,10 +101,13 @@ Keep ROMs out of report zips.
   time and then all P2 stop working - confirmed the same behavior with 2nd
   attempt. Backround is clean." Recorded on instruction: **no diagnosis/work
   started this turn**; this entry + plan only.
-- **Status:** DIAGNOSED + FIX LANDED s212 (headless probe-proven; regression
-  battery + f5 user play re-gate pending). This is the f5 play gate on the
-  s209/s210 co-op build. Root cause = the minimal-cut escape-redirect (below),
-  NOT a shared-global smash or ctx smash.
+- **Status:** FIXED s212 + USER-VERIFIED s213 (2026-12-28 play receipt): P2
+  crouch, burp, throw all work; throw works MULTIPLE times with no control loss;
+  mid-air throw works; burp/throw damage and kill enemies. The three original
+  symptoms are closed. Remaining action VARIANTS (crouch-throw pose, idle sway,
+  strong burp, fart, strong fart) split to **F-016**; world interaction to
+  **F-017**; the rope freeze to **F-018**. Root cause was the minimal-cut
+  escape-redirect (below), NOT a shared-global smash or ctx smash.
 - **CONFIRMED FIXED (user-verified):** f4 BG clean (no junk grid); P2 walk/jump
   animations DISTINCT from P1 (independence, closes the F-010/F-012 mirror family
   for locomotion); jump/walk speed parity with P1; branch/platform collision works.
