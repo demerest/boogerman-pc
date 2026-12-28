@@ -186,8 +186,11 @@ void boogerman_coop2_install(void) {
      * handler uploads. Avoids the s198 enqueue trampoline (which crashed). */
     if (getenv("GENESIS_COOP2_CLEARHOOK")) {
         /* s203: tools/s203-clearhook.asm @ $03FBB4. At clear return a4=block
-         * start; recover ctx via handler ptr at (a4+$0A) [block=ctx+3E] or
-         * (a4+$48) [block=ctx]; on obj2 match assign private bank/dest. */
+         * start; recover ctx via the RESUME PC (ctx+4, always cave for obj2):
+         * (a4-$3A) [block=ctx+3E] or (a4+4) [block=ctx]. s207: the +48 handler
+         * ptr self-chains to original ROM on some states, so the s203 handler
+         * discriminator missed clears (+52 stayed 0 => BG grid); resume is
+         * stable. On obj2 match assign private bank/dest. */
         static const uint8_t clearhook[] = {
             0x58, 0x8F,                         /* addq.l #4,a7 — drop the JSR
                                                  * return addr BEFORE the movem:
@@ -199,7 +202,7 @@ void boogerman_coop2_install(void) {
                                                  * link 0 freeze + garbage-PC HALT) */
             0x4C, 0xDF, 0x0F, 0xFF,             /* movem.l (a7)+,d0-d7/a0-a3 */
             0x2F, 0x00,                         /* move.l d0,-(a7)           */
-            0x20, 0x2C, 0x00, 0x0A,             /* move.l (0x0A,a4),d0       */
+            0x20, 0x2C, 0xFF, 0xC6,             /* move.l (-0x3A,a4),d0      */
             0x0C, 0x80, 0x00, 0x03, 0x02, 0x00, /* cmpi.l #030200,d0         */
             0x6D, 0x14,                         /* blt.s c2                  */
             0x0C, 0x80, 0x00, 0x03, 0x34, 0x52, /* cmpi.l #033452,d0         */
@@ -207,7 +210,7 @@ void boogerman_coop2_install(void) {
             0x38, 0xBC, 0x01, 0xB1,             /* move.w #$1B1,(a4)         */
             0x39, 0x7C, 0xB6, 0x20, 0x00, 0x14, /* move.w #$B620,(0x14,a4)   */
             0x60, 0x20,                         /* bra.s out                 */
-            0x20, 0x2C, 0x00, 0x48,             /* c2: move.l (0x48,a4),d0   */
+            0x20, 0x2C, 0x00, 0x04,             /* c2: move.l (0x04,a4),d0   */
             0x0C, 0x80, 0x00, 0x03, 0x02, 0x00, /* cmpi.l #030200,d0         */
             0x6D, 0x14,                         /* blt.s out                 */
             0x0C, 0x80, 0x00, 0x03, 0x34, 0x52, /* cmpi.l #033452,d0         */

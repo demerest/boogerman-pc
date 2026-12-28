@@ -6755,3 +6755,27 @@ insertion code is a no-op safety net).
   * => Next: f6 transition lifecycle (obj2 respawn across arena churn) + f4
     durability (guest-native bank/pose/size); then battery + f5.
 
+## s207 — CLEARHOOK discriminator hardened (resume PC); BG-junk narrowed to VRAM pattern collision
+  * CLEARHOOK discriminator now uses the RESUME PC (ctx+4, always cave for obj2)
+    instead of the +48 handler ptr, which self-chains to original ROM on some
+    states and missed clears (s203). candidate1 (a4-$3A) [block=ctx+3E],
+    candidate2 (a4+4) [block=ctx]. Reassembled bytes verified; branch offsets
+    unchanged. s203-clearhook.asm + boogerman_coop2.c clearhook[].
+  * BG-junk root cause NARROWED (measured): with CLEARHOOK+PRIVBANK=1B1 the grid
+    still returns by f6600. It is NOT +52==0 on clear frames (resume discriminator
+    matches every clear), NOT a plane-B 68K->VDP DMA (DMA trace: only sprite-table
+    F000 uploads), NOT obj2 writing the nametable directly (VRAM trace: no cave-PC
+    writes to $C000-$EFFF). Leading hypothesis (INFERRED, not yet proven): obj2's
+    hardcoded private bank $B620 overlaps BG PATTERN tiles the guest streams into
+    $0B000-$0B800 as the level scrolls (s202 "free region" map valid only at spawn)
+    => obj2 art overwrites live BG patterns => grid. Fix needs guest-native bank
+    RESERVATION (mark slot used in the allocator so BG won't reuse it) or a
+    truly-free region — a deeper allocation change, deferred.
+  * Temporary DMA/VRAM traces added to genesis_vdp.c then REMOVED (file pristine).
+  * Battery (knobs inert): Win 120/116 + only 4 pre-existing hybrid-drift FAIL;
+    Linux 106/106; OFF f13000 hash 85BE2764...3227978C EXACT both. Logs:
+    captures-us/battery-win-s207.log, /tmp/battery-linux-s207.log. Playable refreshed.
+  * => Next: DECISION POINT — f4 BG (guest bank reservation) + f6 (transition
+    respawn) are hard multi-session problems; choose continue-deep-debug vs
+    ship-experimental-with-limits vs pause-coop2.
+

@@ -950,6 +950,15 @@ restaged d0-d5 / e1-e4).
       transition (s170 arena-churn), descriptor base ctx+$40 garbage => wx
       producer $004C0E writes the queue ptr $FF045C => V-int $004DF0 jsr (a0)
       garbage. CLEARHOOK stays inert until f6 transition lifecycle. NEXT = f6.**
+      **s207: CLEARHOOK discriminator hardened to the resume PC (ctx+4, always
+      cave) — the +48 handler self-chains to original ROM and missed clears.
+      BG-junk NARROWED: not +52==0, not a plane-B DMA, not direct nametable writes
+      (traces); leading hypothesis = obj2's hardcoded $B620 bank collides with BG
+      PATTERN tiles the guest streams into $0B000-$0B800 while scrolling (s202
+      free-map only valid at spawn). Fix = guest-native bank reservation / truly-
+      free region (deeper allocation change). f4 BG + f6 transition remain hard
+      multi-session problems => DECISION POINT: continue-deep-debug vs
+      ship-experimental-with-limits vs pause-coop2. Battery OFF exact both.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

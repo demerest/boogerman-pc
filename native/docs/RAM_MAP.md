@@ -3080,3 +3080,26 @@ REMAINING blocker (f6 transition lifecycle, NOT s206):
   scribble RAM (queue ptr) => V-int jump table garbage => HALT.
 - => f6 must respawn/re-init obj2 across level transitions (arena-churn guard).
   CLEARHOOK stays inert-default until then. Knobs unchanged; battery OFF exact.
+
+## s207 (2026-12-28) — CLEARHOOK discriminator = resume PC; BG-junk = VRAM pattern collision (hypothesis)
+
+- CLEARHOOK discriminator switched from the +48 handler ptr (self-chains to
+  original ROM on some states, missed clears) to the RESUME PC ctx+4 (always cave
+  for obj2): candidate1 (a4-$3A) [block=ctx+3E], candidate2 (a4+4) [block=ctx].
+  s203-clearhook.asm / clearhook[]; reassembled bytes verified.
+- SUPERSEDES the s206 "discriminator misses clears => +52=0 => plane-B DMA"
+  explanation: with the resume discriminator + PRIVBANK=1B1 the grid STILL
+  returns by f6600, and traces show it is NOT that mechanism:
+  * upload-queue dest words ($FF0464/6C/74/7C) never written by obj2 => obj2's
+    visible plane-B corruption is NOT via the $4CDE queue enqueue (+52).
+  * DMA trace (dma_run_68k_to_vdp, dest>=$C000): ONLY sprite-table F000 uploads
+    (src FF146E len 320); NO plane-B ($C000/$E000) 68K->VDP DMA.
+  * VRAM trace (vram_write_word, $C000<=addr<$F000, cave PC): ZERO hits => obj2
+    does not write the nametables directly.
+  * => leading hypothesis (INFERRED): obj2's hardcoded private bank $B620
+    overlaps BG PATTERN tiles the guest streams into $0B000-$0B800 as the level
+    scrolls (s202 free-map valid only at spawn); obj2 art overwrites live BG
+    patterns => repeating grid. Needs guest-native bank RESERVATION (allocator
+    slot marked used) or a truly-free region. Not yet proven by VRAM diff.
+- Temporary DMA/VRAM traces in genesis_vdp.c REMOVED (file pristine).
+- Battery OFF exact both platforms (Win 116/120+4-drift, Linux 106/106).
