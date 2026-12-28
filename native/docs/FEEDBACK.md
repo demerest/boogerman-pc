@@ -63,13 +63,14 @@ Keep ROMs out of report zips.
   (a) Crouch (P2 DOWN) does nothing.
   (b) Burp attack does nothing.
   (c) Throw attack works exactly ONCE, then ALL P2 control/animation stops
-      (reproduced on a 2nd attempt). Most severe — likely obj2-local death
-      (ctx/handler corruption or a shared projectile/damage side effect), not a
-      whole-game freeze (P1 presumably continues; unconfirmed).
+      (reproduced on a 2nd attempt). CONFIRMED (s211 follow-up): P2 sprite stays
+      visible but FROZEN; P1 keeps playing normally => obj2-LOCAL stall (not a
+      destroy, not a global crash). Narrows to a throw handler/state that never
+      completes (e.g. waits on a projectile/flag that never returns) or a stuck
+      resume PC — not the s209 arena-smash class.
 - **Missing info (needs-info):** the feedback replay zip for the throw-then-stop
-  session; whether P1 keeps playing after P2 stops; whether P2's sprite stays
-  visible/frozen or vanishes; which buttons map to burp vs throw on the user's
-  pad/keyboard.
+  session; which buttons map to burp vs throw on the user's pad/keyboard.
+  (P1-continues + P2-frozen now confirmed.)
 - **Context, unverified:** the copy's action handlers (crouch/burp/throw) may sit
   outside the cut or be gated (obj2 hit gate ctx+2C=0 from f2; attacks use the
   shared damage/projectile pipeline). Throw-once-then-stop resembles a

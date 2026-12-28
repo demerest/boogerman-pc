@@ -6848,9 +6848,10 @@ insertion code is a no-op safety net).
     walk/jump animations, jump/walk speed parity with P1, branch/platform jumps,
     BG clean. => f4 BG + locomotion independence user-verified (F-014 core resolved).
   * OPEN (F-015, new): (a) crouch (P2 DOWN) no-op; (b) burp attack no-op; (c) throw
-    attack works exactly ONCE then ALL P2 stops (reproduced 2x) — obj2-local death,
-    most severe. Needs-info: feedback replay zip; P1 continues?; P2 sprite frozen or
-    gone; burp/throw button mapping.
+    attack works exactly ONCE then ALL P2 stops (reproduced 2x). CONFIRMED: P2 sprite
+    FROZEN visible, P1 fine => obj2-LOCAL stall (throw handler/state never completes
+    or stuck resume PC; NOT the s209 arena-smash class). Needs-info: feedback replay
+    zip; burp/throw button mapping.
   * PLAN (no code this session): f6 interaction RE, delegated to paid DeepSeek worker
     (standing authorization; privacy override => paid). Tasks: (1) map the copy's
     crouch/burp/throw handler PCs + the P2 input->action mapping (which pad bits gate
