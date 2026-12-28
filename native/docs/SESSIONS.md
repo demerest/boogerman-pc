@@ -6839,6 +6839,25 @@ insertion code is a no-op safety net).
     obj2's private bank $172 emits 0572 (verified player family 05xx + animates). The
     check expectation was outdated (written for the mirror), NOT a regression: updated
     regression-win.ps1 + regression-linux.sh to match the bank-agnostic player family
-    05[0-9A-F][0-9A-F]. Re-run Win/Linux pending; OFF hash must stay EXACT.
+    05[0-9A-F][0-9A-F]. Re-run: Win 120/116 + 4 drift, Linux 106/106, OFF EXACT both.
+    Committed 5522f0a, pushed; playable refreshed.
   * => Next: battery + f5 user play gate (co-op now BG-clean + transition-safe).
+
+## s211 — f5 play-test RECEIPT (docs only): locomotion/render PASS, actions FAIL => F-015
+  * User play-test of the s210 playable build (2026-12-28). CONFIRMED: P2 distinct
+    walk/jump animations, jump/walk speed parity with P1, branch/platform jumps,
+    BG clean. => f4 BG + locomotion independence user-verified (F-014 core resolved).
+  * OPEN (F-015, new): (a) crouch (P2 DOWN) no-op; (b) burp attack no-op; (c) throw
+    attack works exactly ONCE then ALL P2 stops (reproduced 2x) — obj2-local death,
+    most severe. Needs-info: feedback replay zip; P1 continues?; P2 sprite frozen or
+    gone; burp/throw button mapping.
+  * PLAN (no code this session): f6 interaction RE, delegated to paid DeepSeek worker
+    (standing authorization; privacy override => paid). Tasks: (1) map the copy's
+    crouch/burp/throw handler PCs + the P2 input->action mapping (which pad bits gate
+    each; why crouch/burp no-op); (2) root-cause throw-once-then-stop (shared
+    projectile/damage global side effect vs obj2 ctx smash, cf. s209 runaway class);
+    (3) propose guest-native minimal fixes. Then integrate + per-item probes +
+    battery + f5 re-gate. Docs: FEEDBACK F-015 (+F-014 status), ROADMAP 3f f5/f6 + s211.
+  * No code change; no battery run (receipt/plan only).
+  * => Next: s212 f6 interaction RE (F-015) via paid worker; then fix + battery + f5.
 

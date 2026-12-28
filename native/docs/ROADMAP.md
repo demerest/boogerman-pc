@@ -794,9 +794,19 @@ restaged d0-d5 / e1-e4).
           whole, P2-independent poses + battery.
       f5. USER PLAY GATE: re-test of the f4 build; F-011/F-012 close only
           on user confirmation (the gate that failed 5x on markers).
+          s211 RESULT (2026-12-28, s210 build): locomotion/rendering PASS
+          (P2 distinct walk/jump, speed parity, branch jumps, BG clean) but
+          actions FAIL => F-015. Gate stays OPEN until F-015 is fixed.
       f6. Interaction carry-over for object 2: damage/invuln (d3 equiv),
           camera leash (d4(3) equiv), transition respawn (the s170
-          arena-churn hazard). Acceptance: per-item probes + battery.
+          arena-churn hazard). Transition respawn DONE s209. REMAINING =
+          F-015 (s211 play-test): crouch (P2 DOWN) no-op; burp no-op; throw
+          works ONCE then ALL P2 stops (reproduced 2x; obj2-local death).
+          NEXT = f6 interaction RE (delegate paid DeepSeek per standing
+          authorization): map the copy's crouch/burp/throw handlers + the
+          P2 input->action mapping; root-cause throw-once-then-stop (shared
+          projectile/damage side effect vs obj2 ctx smash, cf. s209 class);
+          then guest-native fix + per-item probes + battery + f5 re-gate.
       f7. Retire + ship: retire the host companion ring/render-clone path
           (boogerman_coop.c ring machinery) ONCE f6 parity holds (legacy
           stays live until then so co-op never regresses), battery
@@ -973,6 +983,12 @@ restaged d0-d5 / e1-e4).
       P1-bank fallback); host bank/size mirror now opt-in (GENESIS_COOP2_MIRROR).
       Verified BG clean f6400/f7600, +3E=$172/+52=$AE40, no HALT, INDEP2. Co-op is now
       BG-clean + transition-safe => f5 user play gate next.**
+      **s211 (2026-12-28): f5 PLAY-TEST RECEIPT (docs only, no code). User confirms
+      P2 distinct walk/jump + speed parity + branch jumps + BG clean (f4/independence
+      PASS). OPEN => F-015: crouch (P2 DOWN) no-op; burp no-op; throw works once then
+      ALL P2 stops (2x). NEXT = f6 interaction RE (F-015), delegate paid DeepSeek:
+      map crouch/burp/throw handlers + P2 input->action mapping in the copy; root-cause
+      throw-once-then-stop; guest-native fix; battery; f5 re-gate. See FEEDBACK F-015.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

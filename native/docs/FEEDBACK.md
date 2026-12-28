@@ -47,6 +47,36 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-015 — Co-op play-test (s210 build): P2 crouch/burp dead; throw works once then P2 stops
+- **Reported:** 2026-12-28, playable win64 build refreshed at s210, US, PC.
+  User words: "P2 now has pefect distinct animations for walk and jump. Jump and
+  walk speed feels the same as P1. Jump on branches work fine. Crouch (down on
+  d-pad) doesn't work. P2 burp attack does nothing. Throw attack works exactly 1
+  time and then all P2 stop working - confirmed the same behavior with 2nd
+  attempt. Backround is clean." Recorded on instruction: **no diagnosis/work
+  started this turn**; this entry + plan only.
+- **Status:** new. This is the f5 play gate on the s209/s210 co-op build.
+- **CONFIRMED FIXED (user-verified):** f4 BG clean (no junk grid); P2 walk/jump
+  animations DISTINCT from P1 (independence, closes the F-010/F-012 mirror family
+  for locomotion); jump/walk speed parity with P1; branch/platform collision works.
+- **Open symptoms (this entry):**
+  (a) Crouch (P2 DOWN) does nothing.
+  (b) Burp attack does nothing.
+  (c) Throw attack works exactly ONCE, then ALL P2 control/animation stops
+      (reproduced on a 2nd attempt). Most severe — likely obj2-local death
+      (ctx/handler corruption or a shared projectile/damage side effect), not a
+      whole-game freeze (P1 presumably continues; unconfirmed).
+- **Missing info (needs-info):** the feedback replay zip for the throw-then-stop
+  session; whether P1 keeps playing after P2 stops; whether P2's sprite stays
+  visible/frozen or vanishes; which buttons map to burp vs throw on the user's
+  pad/keyboard.
+- **Context, unverified:** the copy's action handlers (crouch/burp/throw) may sit
+  outside the cut or be gated (obj2 hit gate ctx+2C=0 from f2; attacks use the
+  shared damage/projectile pipeline). Throw-once-then-stop resembles a
+  shared-global side effect or an obj2 ctx smash (cf. the s209 runaway-producer
+  class). Crouch/burp no-op may be an input->action mapping gap in the copy.
+- **Links:** F-014 (parent co-op report), F-012 (independence), ROADMAP f7.
+
 ### F-014 — Play-test of the s190 guest-native build: P2 unresponsive, P1 animation mirrors to obj2, junk sprites across the background
 - **Reported:** 2026-12-25, playable win64 build refreshed at s190, US, PC.
   User words: "P2 does not react to controlls. P1 animation mirrors to P2.
@@ -111,6 +141,10 @@ Keep ROMs out of report zips.
   P2 physics, P2 controls, P1/P2 independence, no freeze, BG clean whole route,
   survives level transitions. Battery Win 116/120+4-drift, Linux 106/106, OFF EXACT.
   f5 user play gate is the remaining step (please re-test co-op).**
+  **s211 (2026-12-28) f5 play gate RESULT: user CONFIRMS BG clean + P2 distinct
+  walk/jump + speed parity + branch jumps (F-014 symptoms 1/2/3 resolved for
+  locomotion/rendering). Remaining action bugs (crouch/burp dead, throw-once-then-
+  stop) tracked separately as F-015. F-014 core => resolved-pending-F-015.**
 
 ### F-012 — Companion animation must be independent of P1 input ("by design" withdrawn)
 - **Reported:** 2026-12-20 (post-s174), playable build, US, PC. User:
