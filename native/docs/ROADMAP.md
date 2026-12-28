@@ -799,14 +799,19 @@ restaged d0-d5 / e1-e4).
           actions FAIL => F-015. Gate stays OPEN until F-015 is fixed.
       f6. Interaction carry-over for object 2: damage/invuln (d3 equiv),
           camera leash (d4(3) equiv), transition respawn (the s170
-          arena-churn hazard). Transition respawn DONE s209. REMAINING =
-          F-015 (s211 play-test): crouch (P2 DOWN) no-op; burp no-op; throw
-          works ONCE then ALL P2 stops (reproduced 2x; obj2-local death).
-          NEXT = f6 interaction RE (delegate paid DeepSeek per standing
-          authorization): map the copy's crouch/burp/throw handlers + the
-          P2 input->action mapping; root-cause throw-once-then-stop (shared
-          projectile/damage side effect vs obj2 ctx smash, cf. s209 class);
-          then guest-native fix + per-item probes + battery + f5 re-gate.
+          arena-churn hazard). Transition respawn DONE s209. F-015 actions
+          (crouch/burp no-op, throw-once-then-stop) ROOT-CAUSED + FIX LANDED
+          s212 (paid DeepSeek RE, verified via harness): the minimal cut
+          idle-redirected the action-completion handler 00B37E (only writer of
+          the ctx+0x56=-1 done-flag the action loops wait on) => throw stuck in
+          its wait loop, crouch/burp idle; a 1-frame burp tap HALTed off the cut
+          end. Fix = extend cut B300->B38E + CONT_OVERRIDE sites (crouch stubs
+          C0/C1, burp/throw -> in-cut chains) + release-compare 008778 -> C1.
+          Probe-proven (crouch/burp/throw complete + obj2 responsive after 3
+          throws, ammo/meter drain, no HALT); battery +8 checks/platform.
+          REMAINING = battery receipt + f5 user play re-gate (crouch/burp visual
+          feel). Damage/invuln + camera-leash carry-over still queued (hit gate
+          ctx+2C=0 kept; obj2 unhittable by design until that slice).
       f7. Retire + ship: retire the host companion ring/render-clone path
           (boogerman_coop.c ring machinery) ONCE f6 parity holds (legacy
           stays live until then so co-op never regresses), battery
@@ -989,6 +994,16 @@ restaged d0-d5 / e1-e4).
       ALL P2 stops (2x). NEXT = f6 interaction RE (F-015), delegate paid DeepSeek:
       map crouch/burp/throw handlers + P2 input->action mapping in the copy; root-cause
       throw-once-then-stop; guest-native fix; battery; f5 re-gate. See FEEDBACK F-015.**
+      **s212 (2026-12-28): F-015 ROOT-CAUSED + FIX LANDED (paid DeepSeek RE worker,
+      background; main thread verified via disasm + runtime taps before integrating).
+      Cause = minimal-cut escape-redirect of the action-completion handler 00B37E
+      (ctx+0x56=-1 done-flag) => throw wait-loop stall, crouch/burp idle, burp-tap
+      HALT off the cut end. Fix = cut B300->B38E + site CONT_OVERRIDE (crouch stubs
+      C0/C1 @034220/034250, burp/throw -> in-cut chains, release-compare 008778->C1);
+      262->259 sites; stub scan bound 033452->0334E0. Probe-proven: crouch/burp/throw
+      complete + obj2 walks after 3 throws (ammo 0x20->1D, meter 0x20->1E, B37E-copy
+      $56=FFFF x6, no HALT, deterministic). Battery +8 coop2-actions checks/platform.
+      NEXT = battery receipt + f5 user play re-gate. See SESSIONS s212 / ANCHORS f6.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

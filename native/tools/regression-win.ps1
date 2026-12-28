@@ -730,6 +730,34 @@ Check 'coop2-anim-nohalt' (-not [bool](Select-String -Path "$cap\s190anim.log" -
 Check 'coop2-anim-done' ([bool](Select-String -Path "$cap\s190anim.log" -Pattern 'RUN_DONE frames='))
 ClearGenesisEnv
 
+# --- s212 f6: coop2 actions — crouch/burp/throw complete + responsive -------
+# F-015: the minimal cut [0080AE,00B300) idle-redirected the action-completion
+# handler 00B37E (above the cut), which is the ONLY writer of ctx+0x56=-1 that
+# the throw/crouch/burp state loops wait on => throw stuck after one use,
+# crouch/burp no-op; a 1-frame burp tap ran off the cut end -> PC 033452 HALT.
+# s212 extended the cut to B38E (completion tail) + CONT_OVERRIDE sites pointing
+# crouch/burp/throw at in-cut chains / crouch stubs C0/C1. Probe
+# s212-coop2-actions.input: P2 crouch / burp x2 / throw x3 (P1 idle), then walk.
+# KEY regression check: obj2 WALKS after the throws ([COOP2-XMOVE]) — pre-fix it
+# froze after the first throw. Ammo FF023C drains 0x20->0x1D (3 throws, projectile
+# routine 00F0AC); burp meter FF023E drains (00F2C6). No HALT. Crouch/burp pose
+# visuals are judged by the f5 user play gate (s132: markers alone don't prove feel).
+echo '== s212 f6: coop2 actions: crouch/burp/throw complete + responsive =='
+$env:GENESIS_COOP2 = '1'
+$env:GENESIS_RUN_DONE = '1'
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '23C,23E'
+& $E $U --input-script "$nat\tools\s212-coop2-actions.input" --capture-out "$cap\s212act" --capture-to 8600 --capture-every 8600 > "$cap\s212act.log" 2>&1
+Show "$cap\s212act.log" 'COOP2' 8
+Check 'coop2-actions-spawned' ([bool](Select-String -Path "$cap\s212act.log" -Pattern '\[COOP2\] obj2 ctx='))
+Check 'coop2-actions-crouch' ([bool](Select-String -Path "$cap\s212act.log" -Pattern '\[COOP2-CROUCH\]'))
+Check 'coop2-actions-throw-pose' ([bool](Select-String -Path "$cap\s212act.log" -Pattern '\[COOP2-POSE\].*res=0320B0'))
+Check 'coop2-actions-throw-responsive' ([bool](Select-String -Path "$cap\s212act.log" -Pattern '\[COOP2-XMOVE\] dir=\+1 from=0098'))
+Check 'coop2-actions-ammo-3throws' ([bool](Select-String -Path "$cap\s212act.log" -Pattern 'a=FF023C v=00001D'))
+Check 'coop2-actions-burp-drain' ([bool](Select-String -Path "$cap\s212act.log" -Pattern 'pc=00F2C6 a=FF023E'))
+Check 'coop2-actions-nohalt' (-not [bool](Select-String -Path "$cap\s212act.log" -Pattern 'HALT st='))
+Check 'coop2-actions-done' ([bool](Select-String -Path "$cap\s212act.log" -Pattern 'RUN_DONE frames='))
+ClearGenesisEnv
+
 echo '== engine co-op ON + P2-only route: P2 edges land in the guest joy block =='
 # taps FF0504 (held) / FF050A (prev) / FF050E (rising-edge change). coop-p2.input
 # presses RIGHT@400, B@2200, C@2400, DOWN@2600, UP@2800 on P2 only.

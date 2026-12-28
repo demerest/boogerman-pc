@@ -3161,3 +3161,42 @@ REMAINING blocker (f6 transition lifecycle, NOT s206):
   GENESIS_COOP2_MIRROR). ENQFIX/ENQALLOC slot $034140->$034160.
 - VERIFIED: BG clean f6400/f7600 (no grid), +3E/$52 taps, no HALT, RUN_DONE 10001, INDEP2.
   .qwen/tmp/s210-f4. f4 + f6 both hold; f5 play gate next.
+
+## s212 (2026-12-28) — f6 F-015 actions: handler/continuation protocol + completion tail
+RE via paid DeepSeek worker (background), main-thread verified (s165-m68k.py capstone +
+OBJ-TL runtime taps) before integrating. Closes crouch/burp no-op + throw-once-then-stop.
+- Handler/continuation protocol: $4970 dispatcher gate (ctx active, type>=4) counts down
+  ctx+0x4C; on expiry `movea.l (0x48,a4),a1; jmp (a1)` — ctx+0x48 is a coroutine PC.
+  $49B0 = yield (`move.l (a7)+,(0x48,a4); rts` stores the next handler step); $49AA =
+  yield + force ctx+0x4C=-1. Action states wait for the handler chain to write
+  ctx+0x56=-1 (e.g. 009F7A `tst.w $56(a4); bpl loop; move.w #0,$56; bra 80AE`).
+- COMPLETION handler 00B37E: `move.w #$ffff,$56(a4); jsr $49aa; bra.w B37E` (self).
+  00D226 = byte-identical twin (crouch stand-up). BOTH above the s188 cut end B300 =>
+  idle-redirected => the done-flag never written => action states never exit.
+- Throw (A, ammo FF023C>0): idle 008156 change&0x40 -> 009EF2, handler #ACBE (or #AC86
+  if flick flag FF0275==1). Chain ACBE->B020/B09E->spawn type-8 @B062 (jsr $34E0;
+  projectile routine 00F088, ammo drain 00F0AC) -> 00B09A `bra.w B37E`. Wait loop
+  009F1E-009F8C (only escape = B jump @009F28, or ctx+0x56<0). Pre-fix 00B09A was
+  BRANCH_IDLE => obj2 pinned in the wait loop (res sample 0x0320B0 = copy 009F5E).
+- Burp (C, meter FF023E!=0): idle change&0x20 -> 009806 handler #B264. In-cut chain
+  B264(frame0)->B27A(0x23)->B290(0x24)->B2A6 (stage FF027A/7C=wx/wy; FF0243==1 ->
+  B30C alt-spawn type-0x1E; else spawn type-0x0A @B2F4, meter drain 00F2C6). Held-C
+  branch 0098E4 `#B38E` (above cut => idle). Short tap falls off cut end B300 ->
+  PC 0x033452 op FFFF => HALT. Tail B300-B38E = sound jsr $6F82 (+2 inline bytes),
+  bra B352, frames 0x25/0x26, completion B37E.
+- Crouch (DOWN held): idle -> 008642; 00865E addi #$18,ctx+0x24 (slide); 008664 #B9EE
+  (or 008682 #B848 if overlap 0x4E). Pose B9EE(frame0x32)->BA04(0x33)->A96A hold
+  (`move.w #1,$4c; jsr $49b0; bra A96A`). Release path 008766 `tst $56; bpl 8778`;
+  008778 `cmpi.l #BA12,$48; bge 8690` — idle handler 0x0325E4 > BA12 always takes bge
+  => DOWN-released stand-up (008796 #BA12) unreachable. Stand-up BA12(frame0x32)->D226.
+- FIX: cut [0080AE,00B38E) (copy 13024B, COPY_END 0x0334E0; stub scan bound updated).
+  Site CONT_OVERRIDE: 0098E4->B264copy 0333B6; crouch 008664/008682/008612/008630 ->
+  C0 stub 034220, 008796 + NEW 008778 compare -> C1 stub 034250; from-crouch 0099CA ->
+  B264, 009F9C -> ACBE 032E10, 009FAE -> AC86 032DD8. 4 escape branches (00B09A/00B120/
+  00A572->B37E, 00B2BE->B30C) now in-cut. C0 = frames 0x32/0x33 -> A96A copy 032ABC;
+  C1 = frame 0x32 -> B37E copy 0334D0. 262->259 sites (tools/s188-gen-sites.mjs).
+- PROOF (tools/s212-coop2-actions.input, OBJ-TL 23C/23E/FF1BC4): B37E-copy 0334D0 writes
+  ctx+0x56=FFFF x6 (crouch stand-up + 2 burps + 3 throws); ammo 0x20->1F->1E->1D (00F0AC),
+  meter 0x20->1F->1E (00F2C6); obj2 XMOVE 0098->01EF after throws; no HALT; RUN_DONE
+  state 5613a0974c3072e3. Latent residual: other out-of-cut action paths (air flick etc.)
+  still carry the same numeric handler-compare hazard — out of scope for F-015.

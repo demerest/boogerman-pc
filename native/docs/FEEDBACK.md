@@ -55,7 +55,10 @@ Keep ROMs out of report zips.
   time and then all P2 stop working - confirmed the same behavior with 2nd
   attempt. Backround is clean." Recorded on instruction: **no diagnosis/work
   started this turn**; this entry + plan only.
-- **Status:** new. This is the f5 play gate on the s209/s210 co-op build.
+- **Status:** DIAGNOSED + FIX LANDED s212 (headless probe-proven; regression
+  battery + f5 user play re-gate pending). This is the f5 play gate on the
+  s209/s210 co-op build. Root cause = the minimal-cut escape-redirect (below),
+  NOT a shared-global smash or ctx smash.
 - **CONFIRMED FIXED (user-verified):** f4 BG clean (no junk grid); P2 walk/jump
   animations DISTINCT from P1 (independence, closes the F-010/F-012 mirror family
   for locomotion); jump/walk speed parity with P1; branch/platform collision works.
@@ -68,15 +71,34 @@ Keep ROMs out of report zips.
       destroy, not a global crash). Narrows to a throw handler/state that never
       completes (e.g. waits on a projectile/flag that never returns) or a stuck
       resume PC — not the s209 arena-smash class.
-- **Missing info (needs-info):** the feedback replay zip for the throw-then-stop
-  session; which buttons map to burp vs throw on the user's pad/keyboard.
-  (P1-continues + P2-frozen now confirmed.)
-- **Context, unverified:** the copy's action handlers (crouch/burp/throw) may sit
-  outside the cut or be gated (obj2 hit gate ctx+2C=0 from f2; attacks use the
-  shared damage/projectile pipeline). Throw-once-then-stop resembles a
-  shared-global side effect or an obj2 ctx smash (cf. the s209 runaway-producer
-  class). Crouch/burp no-op may be an input->action mapping gap in the copy.
-- **Links:** F-014 (parent co-op report), F-012 (independence), ROADMAP f7.
+- **Button mapping (confirmed s212 RE):** throw = A (ammo FF023C), burp = C
+  (charge meter FF023E), crouch = DOWN. The feedback replay zip is no longer
+  required — s212 reproduced all three headless from the action probe.
+- **ROOT CAUSE (s212, verified via disasm + runtime taps):** the coop2 minimal
+  cut [0080AE,00B300) idle-redirects every continuation/branch targeting >= B300.
+  The action-completion handler 00B37E (`move.w #$ffff,$56(a4); jsr $49aa`) sits
+  just ABOVE the cut and is the ONLY writer of the ctx+0x56=-1 done-flag the
+  throw/crouch/burp state loops wait on. (c) Throw: 00B09A `bra B37E` was
+  idle-redirected => obj2 stuck forever in the 009F7A `tst $56; bpl` wait loop
+  after the first throw (a wait loop, NOT a stuck resume PC / arena smash).
+  (a) Crouch: pose handlers B9EE/B848/BA04/B85E + stand-up BA12 above cut =>
+  idle pose; ALSO the release-compare 008778 `cmpi.l #BA12,$48; bge` always taken
+  (idle handler 0x0325E4 > BA12) so releasing DOWN never stood up. (b) Burp:
+  held-C 0098E4 `#B38E` above cut => idle; a 1-frame tap ran the B2A6 spawn then
+  fell off the cut end B300 -> PC 0x033452 op FFFF => interpreter HALT.
+- **FIX (s212, guest-native, P1 untouched, OFF installs nothing):** extended the
+  cut to [0080AE,00B38E) (captures the completion tail); site-table CONT_OVERRIDE
+  points burp held-C / from-crouch actions at in-cut chains and crouch at new
+  cave stubs C0 (pose frames $32/$33 -> A96A hold) / C1 (stand-up -> B37E); the
+  008778 release-compare now tests against C1. 262 -> 259 sites.
+- **PROBE PROOF (s212, tools/s212-coop2-actions.input):** crouch pose changes +
+  stands up on release; burp x2 animates + drains FF023E (0x20->1E); throw x3
+  animates + drains FF023C (0x20->1D) + obj2 WALKS afterward (XMOVE 0098->01EF);
+  B37E-copy writes ctx+0x56=FFFF x6; no HALT; deterministic RUN_DONE. Battery
+  +8 checks/platform (coop2-actions-*). Crouch/burp VISUAL feel awaits the f5
+  user play re-gate (s132: markers alone don't prove feel).
+- **Links:** F-014 (parent co-op report), F-012 (independence), ROADMAP f6/f7,
+  SESSIONS s212, ANCHORS "f6 (s212)", RAM_MAP s212.
 
 ### F-014 — Play-test of the s190 guest-native build: P2 unresponsive, P1 animation mirrors to obj2, junk sprites across the background
 - **Reported:** 2026-12-25, playable win64 build refreshed at s190, US, PC.

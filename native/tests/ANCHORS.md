@@ -556,6 +556,50 @@ capture-to 7000); `[COOP2-POSE]` = obj2 visible-tile pattern trace:
   index-parity size-mirror limit (obj2 sway set != P1 set) — f4 remainder.
 - Win/Linux battery mirrors: 6 checks each; OFF-hash contract unchanged.
 
+## Co-op guest-native object 2 f6 (s212 — actions: crouch/burp/throw)
+
+F-015 root cause: the minimal cut [0080AE,00B300) idle-redirected every
+continuation/branch targeting >= B300, including the action-completion handler
+00B37E (`move.w #$ffff,$56(a4); jsr $49aa; bra self`) — the ONLY writer of the
+ctx+0x56=-1 (and ctx+0x4c=-1 via $49AA) that the throw/crouch/burp state loops
+wait on. Throw: 00B09A `bra B37E` was BRANCH_IDLE => obj2 stuck in the 009F7A
+`tst $56; bpl` wait loop after one use. Crouch: pose handlers B9EE/B848/BA04/
+B85E + stand-up BA12 above cut => idle pose; release-compare 008778 `cmpi.l
+#BA12,$48; bge` always taken (idle handler 0x0325E4 > BA12) so DOWN-release never
+stood up. Burp: held-C 0098E4 `#B38E` above cut => idle; a 1-frame tap ran the
+B2A6 spawn then fell off the cut end B300 -> PC 0x033452 op FFFF => HALT.
+
+Fix (guest-native; P1 bytes untouched; OFF installs nothing):
+- Cut extended to [0080AE,00B38E) (copy 13024 B; COOP2_COPY_END 0x0334E0). The
+  B300-B38E tail = shared completion handler + burp sound/spawn staging. The 4
+  escape branches (00B09A/00B120/00A572 -> B37E, 00B2BE -> B30C) are now in-cut
+  (contiguous copy keeps their original displacement).
+- Site table CONT_OVERRIDE (tools/s188-gen-sites.mjs): burp held-C 0098E4 ->
+  B264 copy 0x0333B6; crouch 008664/008682/008612/008630 -> C0 stub 0x034220,
+  008796 + NEW release-compare 008778 -> C1 stub 0x034250; from-crouch 0099CA ->
+  B264, 009F9C -> ACBE 0x032E10, 009FAE -> AC86 0x032DD8. 262 -> 259 sites.
+- Crouch stubs (tools/s212-crouch-stubs.asm): C0 = frames $32/$33 -> in-cut A96A
+  hold (0x032ABC); C1 = frame $32 -> in-cut B37E completion (0x0334D0).
+
+Probe `tools/s212-coop2-actions.input` (GENESIS_COOP2=1, OBJ-TL 23C,23E,
+capture-to 8600 --capture-every 8600; P1 idle): crouch / burp x2 / throw x3 /
+walk. Deterministic (RUN_DONE state 5613a0974c3072e3):
+- `coop2-actions-spawned`: `[COOP2] obj2 ctx=` (ctx=$FF1B6E).
+- `coop2-actions-crouch`: `[COOP2-CROUCH]` (ctx+0x24 slide).
+- `coop2-actions-throw-pose`: a POSE line `res=0320B0` (throw state animates).
+- `coop2-actions-throw-responsive`: `[COOP2-XMOVE] dir=+1 from=0098` — obj2 WALKS
+  after the 3 throws (the F-015(c) regression gate; pre-fix it froze after one).
+- `coop2-actions-ammo-3throws`: OBJ-TL `a=FF023C v=00001D` (ammo 0x20->1F->1E->1D;
+  projectile routine 00F0AC; 3 throws).
+- `coop2-actions-burp-drain`: OBJ-TL `pc=00F2C6 a=FF023E` (burp meter drains via
+  the type-0x0A routine; 0x20->1F->1E for 2 burps).
+- `coop2-actions-nohalt`: no `HALT st=` (pre-fix 1-frame burp tap HALT at 033452).
+- `coop2-actions-done`: `RUN_DONE frames=`.
+Completion evidence (OBJ-TL FF1BC4): pc=0334D0 (B37E copy) writes v=00FFFF x6
+(crouch stand-up + 2 burps + 3 throws). Crouch/burp pose VISUALS are judged by the
+f5 user play gate (s132: markers alone don't prove feel). Win/Linux battery
+mirrors: 8 checks each; OFF-hash contract unchanged.
+
 ## F-014 diagnosis + P2 device arm (s191)
 
 User play-test of the s190 build (2026-12-25): P2 unresponsive, P1 anim

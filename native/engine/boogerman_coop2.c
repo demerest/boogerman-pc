@@ -2,7 +2,7 @@
  * s189 f3: combo-quirk pad swap removed (generator), locomotion markers
  * (XMOVE/INDEP1/INDEP2/CROUCH) on worldX ctx+0x16, P1 worldX 0xFF1A24.
  *
- * RE foundation: RAM_MAP s188 (cut [0080AE,00B300), delta 0x28152, rewrite
+ * RE foundation: RAM_MAP s188 (cut [0080AE,00B38E), delta 0x28152, rewrite
  * classes) + SESSIONS s187/s188. The player coroutine is a dispatcher-driven
  * state machine: ctx+4 holds the resume PC, the dispatcher $0031B2 tail-JMPs
  * it with A4=ctx, and continuations are saved back to ctx+4. Copying the cut
@@ -24,12 +24,14 @@
 #include <stdlib.h>
 
 #define COOP2_CUT_SRC   0x0080AEu
-#define COOP2_CUT_END   0x00B300u
+#define COOP2_CUT_END   0x00B38Eu   /* s212 F-015: +B300-B38E action/completion tail */
 #define COOP2_COPY_ORG  0x030200u
-#define COOP2_COPY_END  0x033452u   /* COPY_ORG + (CUT_END - CUT_SRC) */
+#define COOP2_COPY_END  0x0334E0u   /* COPY_ORG + (CUT_END - CUT_SRC) */
 #define COOP2_STUB_ORG  0x034000u
 #define COOP2_SPAWN_XW  0x034200u   /* stub data words (engine-poked) */
 #define COOP2_SPAWN_YW  0x034202u
+#define COOP2_CROUCH_C0 0x034220u   /* s212 crouch pose stub (tools/s212-crouch-stubs.asm) */
+#define COOP2_CROUCH_C1 0x034250u   /* s212 crouch stand-up stub */
 #define COOP2_PATCH_PC  0x000776u
 #define COOP2_ARENA     0x00FF1A0Eu
 #define COOP2_ARENA_END 0x00FF220Eu
@@ -37,9 +39,10 @@
 #define COOP2_STAIR_WY  0x00C0      /* settle above this wy = platform/stair */
 #define COOP2_EMIT_MAX  64          /* s189 f3 marker emission cap */
 
-/* s188-coop2-cave.asm assembled at org $034000 by s163-asm68k.py (270 bytes;
+/* s188-coop2-cave.asm assembled at org $034000 by s163-asm68k.py (330 bytes;
  * regenerate in WSL: python3 native/tools/s163-asm68k.py
- * native/tools/s188-coop2-cave.asm 34000 — self-test runs first). */
+ * native/tools/s188-coop2-cave.asm 34000 — self-test runs first). s212 F-015:
+ * scan upper bound $033452->$0334E0 (copy cut extended B300->B38E). */
 static const uint8_t s_coop2_stub[] = {
     0x30, 0x39, 0x00, 0xff, 0x02, 0x44, 0x02, 0x40, 0x00, 0xff, 0x0c, 0x40,
     0x00, 0x10, 0x67, 0x00, 0x00, 0x0a, 0x0c, 0x40, 0x00, 0x24, 0x66, 0x00,
@@ -47,7 +50,7 @@ static const uint8_t s_coop2_stub[] = {
     0x31, 0xb2, 0x4e, 0xb9, 0x00, 0x00, 0x27, 0x52, 0x4e, 0x75, 0x49, 0xf9,
     0x00, 0xff, 0x1a, 0x0e, 0x4a, 0x6c, 0x00, 0x00, 0x6b, 0x00, 0x00, 0x1c,
     0x20, 0x2c, 0x00, 0x04, 0x0c, 0x80, 0x00, 0x03, 0x02, 0x00, 0x6d, 0x00,
-    0x00, 0x0e, 0x0c, 0x80, 0x00, 0x03, 0x34, 0x52, 0x6c, 0x00, 0x00, 0x04,
+    0x00, 0x0e, 0x0c, 0x80, 0x00, 0x03, 0x34, 0xE0, 0x6c, 0x00, 0x00, 0x04,
     0x4e, 0x75, 0x3e, 0x2c, 0x00, 0x00, 0x02, 0x47, 0x7f, 0xff, 0xd8, 0xc7,
     0xb9, 0xfc, 0x00, 0xff, 0x22, 0x0e, 0x6d, 0x00, 0xff, 0xcc, 0x4a, 0xb9,
     0x00, 0xff, 0x1a, 0x5c, 0x67, 0x00, 0x00, 0xd6, 0x30, 0x39, 0x00, 0x03,
@@ -69,6 +72,23 @@ static const uint8_t s_coop2_stub[] = {
     0x00, 0xff, 0x02, 0x73, 0x42, 0x79, 0x00, 0xff, 0x02, 0x74, 0x42, 0x79,
     0x00, 0xff, 0x02, 0x75, 0x42, 0x79, 0x00, 0xff, 0x02, 0x43, 0x42, 0x79,
     0x00, 0xff, 0x02, 0x4d, 0x4e, 0x75,
+};
+
+/* s212 F-015: crouch pose (C0) / stand-up (C1) cave stubs — assembled from
+ * tools/s212-crouch-stubs.asm at org $034220 (verified vs assembler). The
+ * crouch pose/stand-up handlers (B9EE/B848/BA04/B85E, BA12/D226) live above the
+ * copy cut; the site table's CONT_OVERRIDE sites point the crouch continuations
+ * here. C0 = frames $32/$33 -> in-cut A96A hold ($032ABC); C1 = frame $32 ->
+ * in-cut B37E completion ($0334D0, ctx+$56=-1) so the crouch state exits to
+ * idle on DOWN release. The 008778 release-compare is overridden to #C1. */
+static const uint8_t s_coop2_crouch_c0[] = {
+    0x30, 0x3c, 0x00, 0x32, 0x4e, 0xb9, 0x00, 0x00, 0x4b, 0x8c, 0x39, 0x7c,
+    0x00, 0x00, 0x00, 0x4c, 0x4e, 0xb9, 0x00, 0x00, 0x49, 0xb0, 0x30, 0x3c,
+    0x00, 0x33, 0x4e, 0xb9, 0x00, 0x00, 0x4b, 0x8c, 0x60, 0x00, 0xe8, 0x7a,
+};
+static const uint8_t s_coop2_crouch_c1[] = {
+    0x30, 0x3c, 0x00, 0x32, 0x4e, 0xb9, 0x00, 0x00, 0x4b, 0x8c, 0x60, 0x00,
+    0xf2, 0x74,
 };
 
 static int s_installed;
@@ -162,7 +182,7 @@ void boogerman_coop2_install(void) {
             0x20, 0x2C, 0x00, 0x48,             /* move.l (48,a4),d0         */
             0x0C, 0x80, 0x00, 0x03, 0x02, 0x00, /* cmpi.l #030200,d0         */
             0x6D, 0x14,                         /* blt.s p1                  */
-            0x0C, 0x80, 0x00, 0x03, 0x34, 0x52, /* cmpi.l #033452,d0         */
+            0x0C, 0x80, 0x00, 0x03, 0x34, 0xE0, /* cmpi.l #0334E0,d0         */
             0x6C, 0x0C,                         /* bge.s p1                  */
             0x39, 0x7C, 0x01, 0xB1, 0x00, 0x3E, /* move.w #$1B1,(3E,a4)      */
             0x36, 0x3C, 0xB6, 0x20,             /* move.w #$B620,d3          */
@@ -210,7 +230,7 @@ void boogerman_coop2_install(void) {
             0x20, 0x2C, 0xFF, 0xC6,             /* move.l (-0x3A,a4),d0      */
             0x0C, 0x80, 0x00, 0x03, 0x02, 0x00, /* cmpi.l #030200,d0         */
             0x6D, 0x14,                         /* blt.s c2                  */
-            0x0C, 0x80, 0x00, 0x03, 0x34, 0x52, /* cmpi.l #033452,d0         */
+            0x0C, 0x80, 0x00, 0x03, 0x34, 0xE0, /* cmpi.l #0334E0,d0         */
             0x6C, 0x0C,                         /* bge.s c2                  */
             0x38, 0xBC, 0x01, 0xB1,             /* move.w #$1B1,(a4)         */
             0x39, 0x7C, 0xB6, 0x20, 0x00, 0x14, /* move.w #$B620,(0x14,a4)   */
@@ -218,7 +238,7 @@ void boogerman_coop2_install(void) {
             0x20, 0x2C, 0x00, 0x04,             /* c2: move.l (0x04,a4),d0   */
             0x0C, 0x80, 0x00, 0x03, 0x02, 0x00, /* cmpi.l #030200,d0         */
             0x6D, 0x14,                         /* blt.s out                 */
-            0x0C, 0x80, 0x00, 0x03, 0x34, 0x52, /* cmpi.l #033452,d0         */
+            0x0C, 0x80, 0x00, 0x03, 0x34, 0xE0, /* cmpi.l #0334E0,d0         */
             0x6C, 0x0C,                         /* bge.s out                 */
             0x39, 0x7C, 0x01, 0xB1, 0x00, 0x3E, /* move.w #$1B1,(0x3E,a4)    */
             0x39, 0x7C, 0xB6, 0x20, 0x00, 0x52, /* move.w #$B620,(0x52,a4)   */
@@ -244,7 +264,7 @@ void boogerman_coop2_install(void) {
             0x20, 0x2C, 0x00, 0x48,             /* move.l (48,a4),d0         */
             0x0C, 0x80, 0x00, 0x03, 0x02, 0x00, /* cmpi.l #030200,d0         */
             0x6D, 0x22,                         /* blt.s p1                  */
-            0x0C, 0x80, 0x00, 0x03, 0x34, 0x52, /* cmpi.l #033452,d0         */
+            0x0C, 0x80, 0x00, 0x03, 0x34, 0xE0, /* cmpi.l #0334E0,d0         */
             0x6C, 0x1A,                         /* bge.s p1                  */
             0x4A, 0x6C, 0x00, 0x3E,             /* tst.w (3E,a4)             */
             0x66, 0x0E,                         /* bne.s havebank            */
@@ -270,6 +290,11 @@ void boogerman_coop2_install(void) {
      * to the original $00077E — legacy coop trampoline contract). */
     for (unsigned i = 0; i < sizeof(s_coop2_stub); i++)
         g_rom[COOP2_STUB_ORG + i] = s_coop2_stub[i];
+    /* s212 F-015: crouch pose/stand-up stubs (site CONT_OVERRIDE targets). */
+    for (unsigned i = 0; i < sizeof(s_coop2_crouch_c0); i++)
+        g_rom[COOP2_CROUCH_C0 + i] = s_coop2_crouch_c0[i];
+    for (unsigned i = 0; i < sizeof(s_coop2_crouch_c1); i++)
+        g_rom[COOP2_CROUCH_C1 + i] = s_coop2_crouch_c1[i];
     uint16_t sx = (uint16_t)(glue_peek16(0x00FF0A58) + 0x18);  /* P1 X + 24px */
     uint16_t sy = (uint16_t)(glue_peek16(0x00FF0A5A) - 0x20);  /* 32px above P1 */
     const char *e;

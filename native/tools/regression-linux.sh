@@ -438,6 +438,27 @@ if grep -q 'HALT st=' "$CAP/s190anim.log"; then nh=1; else nh=0; fi
 check coop2-anim-nohalt $nh
 grep -q 'RUN_DONE frames=' "$CAP/s190anim.log"; check coop2-anim-done $?
 
+# --- s212 f6: coop2 actions — crouch/burp/throw complete + responsive -------
+# Mirrors the Win section (F-015): the minimal cut idle-redirected the action-
+# completion handler 00B37E (only writer of ctx+0x56=-1 the action loops wait on)
+# => throw stuck after one use, crouch/burp no-op, 1-frame burp tap HALT off the
+# cut end. s212 extended the cut B300->B38E + CONT_OVERRIDE sites (crouch stubs
+# C0/C1, burp/throw -> in-cut chains). KEY: obj2 WALKS after 3 throws (pre-fix
+# froze after one). Ammo FF023C 0x20->0x1D (00F0AC), burp meter drains (00F2C6).
+echo '== s212 f6: coop2 actions: crouch/burp/throw complete + responsive =='
+GENESIS_COOP2=1 GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=23C,23E \
+  "$E" "$U" --input-script "$R/native/tools/s212-coop2-actions.input" --capture-out "$CAP/s212act" --capture-to 8600 --capture-every 8600 > "$CAP/s212act.log" 2>&1
+grep -E 'COOP2' "$CAP/s212act.log" | head -8
+grep -q '\[COOP2\] obj2 ctx=' "$CAP/s212act.log"; check coop2-actions-spawned $?
+grep -q '\[COOP2-CROUCH\]' "$CAP/s212act.log"; check coop2-actions-crouch $?
+grep -qE '\[COOP2-POSE\].*res=0320B0' "$CAP/s212act.log"; check coop2-actions-throw-pose $?
+grep -q '\[COOP2-XMOVE\] dir=+1 from=0098' "$CAP/s212act.log"; check coop2-actions-throw-responsive $?
+grep -q 'a=FF023C v=00001D' "$CAP/s212act.log"; check coop2-actions-ammo-3throws $?
+grep -q 'pc=00F2C6 a=FF023E' "$CAP/s212act.log"; check coop2-actions-burp-drain $?
+if grep -q 'HALT st=' "$CAP/s212act.log"; then nh=1; else nh=0; fi
+check coop2-actions-nohalt $nh
+grep -q 'RUN_DONE frames=' "$CAP/s212act.log"; check coop2-actions-done $?
+
 echo '== co-op ON + P2-only route: P2 edges land in the guest joy block =='
 printf '[coop]\nmode = 1\n' > "$INI"
 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E \

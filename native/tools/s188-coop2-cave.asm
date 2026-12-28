@@ -1,6 +1,6 @@
 ; s188 f2 — guest-native object 2 (coop2) cave stub. US, engine/interpreter build.
 ; Assembled by s163-asm68k.py at org $034000 (past the obj2 coroutine copy
-; [030200,033452); legacy coop cave [03003C,~030108) unused when coop2 arms).
+; [030200,0334E0); legacy coop cave [03003C,~030108) unused when coop2 arms).
 ; Patch site $000776 (BSR $0031B2 ; BSR $002752) -> JSR $034000 ; NOP, ONLY when
 ; GENESIS_COOP2 armed + US + legacy coop OFF (f2 standalone; both-on chain = f5).
 ;
@@ -10,7 +10,7 @@
 ; the guest dispatcher $0031B2 tail-JMPs into the COPIED player coroutine
 ; (RAM_MAP s188) against object 2's own ctx — no dispatcher patch, no host
 ; settle gate (the guest copy settles itself). Located by ctx+4 in
-; [030200,033452) — unique to obj2 (P1 resumes live in the original cluster;
+; [030200,0334E0) — unique to obj2 (P1 resumes live in the original cluster;
 ; the legacy companion's cave resumes are below 030200).
 ; Spawn X/Y = cave data words $034200/$034202, engine-poked at install
 ; (defaults: P1 config X+$18 / Y-$20 so obj2 drops onto the same ground row;
@@ -52,7 +52,7 @@ scan:
     MOVE.L  (4,A4),D0           ; resume PC
     CMPI.L  #$030200,D0
     BLT.W   scan_next           ; below the copy range (P1/legacy/etc)
-    CMPI.L  #$033452,D0
+    CMPI.L  #$0334E0,D0         ; s212 F-015: copy end extended B300->B38E
     BGE.W   scan_next           ; at/above the copy end
     RTS                         ; obj2 already exists -> back to run_dispatch
 scan_next:

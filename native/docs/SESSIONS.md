@@ -6862,3 +6862,73 @@ insertion code is a no-op safety net).
   * No code change; no battery run (receipt/plan only).
   * => Next: s212 f6 interaction RE (F-015) via paid worker; then fix + battery + f5.
 
+## s212 — f6 F-015 actions ROOT-CAUSED + FIXED (cut extension + crouch/burp/throw overrides)
+  * Deep RE delegated to the paid DeepSeek worker (re-worker-paid, Agent tool,
+    BACKGROUND; privacy override => paid not free, per s211 standing authorization).
+    Main thread VERIFIED the report via capstone disasm (s165-m68k.py) + OBJ-TL
+    runtime taps BEFORE integrating (treat output as evidence, not truth).
+  * ROOT CAUSE (all three F-015 symptoms, one mechanism): the coop2 minimal cut
+    [0080AE,00B300) idle-redirects every continuation/branch targeting >= B300.
+    The action-completion handler 00B37E (`move.w #$ffff,$56(a4); jsr $49aa; bra
+    self`; 00D226 = byte-identical twin) sits just ABOVE the cut and is the ONLY
+    writer of the ctx+0x56=-1 done-flag (and ctx+0x4c=-1 via $49AA) that the
+    throw/crouch/burp state loops wait on. (c) Throw: 00B09A `bra B37E` was
+    BRANCH_IDLE => obj2 stuck in the 009F7A `tst $56; bpl` WAIT LOOP after one use
+    (NOT a stuck resume PC / arena smash). (a) Crouch: pose handlers B9EE/B848/
+    BA04/B85E + stand-up BA12 above cut => idle pose; ALSO release-compare 008778
+    `cmpi.l #BA12,$48; bge` always taken (idle handler 0x0325E4 > BA12) so
+    DOWN-release never stood up. (b) Burp: held-C 0098E4 `#B38E` above cut => idle;
+    a 1-frame tap ran the B2A6 spawn then fell off the cut end B300 -> PC 0x033452
+    op FFFF => interpreter HALT. Handler protocol: $4970 dispatch via ctx+0x48;
+    $49B0 yield / $49AA yield+timer-1. Button map: throw=A (FF023C), burp=C
+    (FF023E), crouch=DOWN.
+  * FIX (guest-native; P1 bytes untouched; OFF installs nothing):
+    (1) cut extended [0080AE,00B38E) — copy 13024 B, COOP2_COPY_END 0x0334E0; the
+    B300-B38E tail = completion handler + burp sound/spawn staging (inline data
+    copied verbatim). The 4 escape branches (00B09A/00B120/00A572 -> B37E, 00B2BE
+    -> B30C) become in-cut (contiguous copy keeps original displacement).
+    (2) tools/s188-gen-sites.mjs: CUT_END B38E + CONT_OVERRIDE class/sites — burp
+    held-C 0098E4 -> B264 copy 0x0333B6; crouch 008664/008682/008612/008630 -> C0
+    stub 0x034220, 008796 + NEW release-compare 008778 -> C1 stub 0x034250;
+    from-crouch 0099CA -> B264, 009F9C -> ACBE 0x032E10, 009FAE -> AC86 0x032DD8.
+    Regenerated boogerman_coop2_sites.h 262 -> 259 sites; diff vs backup = ONLY
+    intended changes. (3) tools/s212-crouch-stubs.asm (NEW): C0 = frames $32/$33 ->
+    in-cut A96A hold (0x032ABC); C1 = frame $32 -> in-cut B37E completion
+    (0x0334D0). Assembled + verified vs s163-asm68k.py. (4) boogerman_coop2.c:
+    CUT_END/COPY_END, C0/C1 arrays + install writes, s_coop2_stub[] scan bound
+    033452->0334E0 (verified == assembler, 330 B), inert ENQFIX/ENQALLOC/CLEARHOOK
+    bounds updated. s188-coop2-cave.asm scan bound + comments updated.
+  * PROBE PROOF (tools/s212-coop2-actions.input, GENESIS_COOP2=1, OBJ-TL
+    23C/23E/FF1BC4, capture-to 8600 --capture-every 8600, P1 idle): crouch pose
+    changes (res=03088C) + stands up on release; burp x2 animates (res=031AD8) +
+    meter FF023E 0x20->1F->1E (pc 00F2C6); throw x3 animates (res=0320B0) + ammo
+    FF023C 0x20->1F->1E->1D (pc 00F0AC); B37E-copy pc=0334D0 writes ctx+0x56=FFFF
+    x6 (crouch stand-up f6795 + burp f6889/7009 + throw f7113/7233/7353); obj2
+    WALKS after the throws ([COOP2-XMOVE] dir=+1 0098->01EF, INDEP1); no HALT;
+    RUN_DONE frames=8601 state=5613a0974c3072e3 (tapped == untapped, deterministic).
+  * BATTERY: +8 coop2-actions checks/platform (spawned/crouch/throw-pose/
+    throw-responsive/ammo-3throws/burp-drain/nohalt/done). Win 128 checks 124 PASS
+    + ONLY the 4 pre-existing hybrid-drift FAILs (Next Work 8); Linux 114/114 ALL
+    PASS. OFF f13000 hash EXACT both 85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C.
+    Existing coop2 ground/loco/anim checks still PASS (no locomotion/BG regression).
+    Logs native/captures-us/battery-win-s212.log + /tmp/battery-linux-s212.log.
+  * PITFALLS: (1) this engine's capture mode PACES ~60 fps (NOT turbo); a run
+    WITHOUT --capture-every N writes a PNG per frame and crawls (~20 fps) — always
+    pair --capture-to N --capture-every N (the canonical battery already does).
+    (2) Worker claimed the generator's disasm captures were absent — they ARE on
+    disk (native/captures-us/s187d1+s188d1-disasm.txt), so the site table
+    regenerated cleanly (verify worker claims). (3) Worker's crouch-compare numeric
+    justification had a slip (0x0334DC is NOT >= 0x034250) but the fix works via the
+    ctx+0x56<0 exit at 008766 — confirmed by probe. (4) The extended tail has inline
+    sound/spawn data that desyncs linear disasm — copy raw bytes, do NOT feed it to
+    the generator's linear parser.
+  * RESIDUALS: crouch/burp VISUAL feel awaits the f5 user play re-gate (s132:
+    markers alone don't prove feel). Other out-of-cut action paths (air flick etc.)
+    still carry the same numeric handler-compare hazard — out of scope for F-015.
+    Damage/invuln + camera-leash carry-over still queued (obj2 hit gate ctx+2C=0).
+  * Docs: FEEDBACK F-015 (fix landed), ROADMAP 3f f6 + s212 note, ANCHORS "f6
+    (s212)", RAM_MAP s212. Tooling: s212-crouch-stubs.asm, s212-coop2-actions.input,
+    s188-gen-sites.mjs CONT_OVERRIDE.
+  * => Next: f5 USER PLAY RE-GATE (co-op crouch/burp/throw feel); then f7 retire
+    legacy companion + ship. playable/ refreshed this session.
+

@@ -1,0 +1,55 @@
+# s212 f6 / F-015 probe: guest-native object 2 (coop2) ACTION handlers.
+# Env: GENESIS_COOP2=1 arms (legacy coop OFF). Prefix = s188/s189 stable
+# (attract -> START -> crawl -> mode 0x10 field); coop2 installs after 120
+# stable gameplay frames, stub spawns obj2 32px above P1's ground row.
+# P1 stays IDLE the whole run so every obj2 action is P2-driven (INDEP).
+# Phases (PLAYER 2 drives obj2's cave copy via FF0504 held / FF050E change):
+#   A crouch  -> hold DOWN (expect crouch pose + ctx+0x24 slide [COOP2-CROUCH])
+#   B burp    -> PRESS C (burp attack; meter FF023E shared) x2
+#   C throw   -> PRESS A (throw attack; ammo FF023C shared) x3  <-- F-015(c):
+#               works ONCE then ALL P2 freezes. Repeat to catch the stall.
+#   D walk    -> HOLD RIGHT after the throws: is obj2 still responsive?
+#   E idle    -> long tail so a stuck resume PC (ctx+4) can be tapped (OBJ-TL).
+# Tap suggestions (env, not ops): GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=
+#   <obj2 ctx+4>,<ctx+0x48>,FF024D,FF0270,FF023C,FF023E  (locate ctx first via
+#   the [COOP2] obj2 ctx= line; s188 saw FF1B6E). Also [COOP2-POSE] family trace.
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+# settle window: install (120f stable) + stub spawn + fall + 8f episode
+WAIT 500
+PLAYER 2
+# phase A: crouch (hold DOWN so the pose, not just the slide, is observable)
+HOLD DOWN
+WAIT 60
+RELEASE DOWN
+WAIT 60
+# phase B: burp (C) x2, spaced so each anim/effect can complete
+PRESS C 6
+WAIT 120
+PRESS C 6
+WAIT 120
+# phase C: throw (A) x3 — F-015(c) reproduces after the FIRST throw
+PRESS A 6
+WAIT 120
+PRESS A 6
+WAIT 120
+PRESS A 6
+WAIT 120
+# phase D: walk RIGHT after the throws — responsiveness check (XMOVE expected
+# if obj2 is alive; silence => the throw stall froze obj2)
+HOLD RIGHT
+WAIT 120
+RELEASE RIGHT
+WAIT 60
+# phase E: idle tail for resume-PC / flag taps
+WAIT 300
+PLAYER 1
+WAIT 2
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints.
