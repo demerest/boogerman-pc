@@ -959,6 +959,20 @@ restaged d0-d5 / e1-e4).
       free region (deeper allocation change). f4 BG + f6 transition remain hard
       multi-session problems => DECISION POINT: continue-deep-debug vs
       ship-experimental-with-limits vs pause-coop2. Battery OFF exact both.**
+      **s209: f6 transition HALT FIXED (user chose keep-fixing; deep RE delegated to
+      paid DeepSeek worker). Cause = mode-commit arena reset $002F38 wipes obj2; the
+      stub re-create copies P1's frame-table ptr before P1 sets it (1-frame race) =>
+      +4E=0 => runaway pose producer smashes arena => V-int HALT. Fix = defer create
+      until P1 art ready + static $00112EC2 fallback + host guard (ctx+4E/ctx+40).
+      Verified full 13001 route, no HALT, P1 -> $13A0. f4 BG = reserve a private art
+      bank (worker confirmed grid = enqueue dest ctx+52; free-region RE running).**
+      **s210: f4 BG-grid FIXED guest-native. Worker corrected the authority: the
+      $FF02BC ownership bitmap (not VRAM bytes) governs the object-art pool
+      $A620-$BFFF; no BG pattern streamer exists (all pattern art via $003274). Stub
+      now reserves a private bank at create (D0=45, JSR $003274; level-1 $172/$AE40,
+      P1-bank fallback); host bank/size mirror now opt-in (GENESIS_COOP2_MIRROR).
+      Verified BG clean f6400/f7600, +3E=$172/+52=$AE40, no HALT, INDEP2. Co-op is now
+      BG-clean + transition-safe => f5 user play gate next.**
 4. Optional fidelity residuals (s134 1b): exact V-int movem-range model
    (native 0288 title-idle freeze), EU envelope cosim, attract-phase
    cosmetic offsets.

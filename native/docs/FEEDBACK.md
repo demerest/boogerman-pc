@@ -105,6 +105,12 @@ Keep ROMs out of report zips.
   saturation + s202 stale-cache claims RETRACTED (tap artifact / no interp
   cache). REMAINING: ~f10500 transition HALT (obj2 ctx arena-churn, f6) and the
   pose/size mirror (f4 remainder) — f5 play gate still BLOCKED. CLEARHOOK inert.**
+  **s209/s210: f6 transition HALT FIXED (deferred re-create + static frame-table +
+  host guard) and f4 BG-grid FIXED guest-native (stub reserves a private art bank via
+  the guest $003274 allocator; host bank/size mirror now opt-in). Co-op verified: real
+  P2 physics, P2 controls, P1/P2 independence, no freeze, BG clean whole route,
+  survives level transitions. Battery Win 116/120+4-drift, Linux 106/106, OFF EXACT.
+  f5 user play gate is the remaining step (please re-test co-op).**
 
 ### F-012 — Companion animation must be independent of P1 input ("by design" withdrawn)
 - **Reported:** 2026-12-20 (post-s174), playable build, US, PC. User:

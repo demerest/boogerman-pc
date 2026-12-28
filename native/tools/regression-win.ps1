@@ -719,7 +719,10 @@ $env:GENESIS_RUN_DONE = '1'
 & $E $U --input-script "$nat\tools\s190-anim-seq.input" --capture-out "$cap\s190anim" --capture-to 7000 --capture-every 7000 > "$cap\s190anim.log" 2>&1
 Show "$cap\s190anim.log" 'COOP2-POSE' 3
 Check 'coop2-anim-spawned' ([bool](Select-String -Path "$cap\s190anim.log" -Pattern '\[COOP2\] obj2 ctx='))
-Check 'coop2-anim-family' ([bool](Select-String -Path "$cap\s190anim.log" -Pattern '\[COOP2-POSE\].* 0531'))
+# s210: obj2 now reserves its OWN art bank ($003274), so the exact idle pattern is
+# bank-dependent (P1 $131->0531, obj2 $172->0572). The invariant is the player art
+# FAMILY 05xx (bank+$400), not the P1-specific 0531. Updated from ' 0531'.
+Check 'coop2-anim-family' ([bool](Select-String -Path "$cap\s190anim.log" -Pattern '\[COOP2-POSE\].* 05[0-9A-F][0-9A-F]'))
 $pz = @(Select-String -Path "$cap\s190anim.log" -Pattern '\[COOP2-POSE\]')
 Check 'coop2-anim-progress' ($pz.Count -ge 4)
 Check 'coop2-anim-no-left-family' (-not [bool](Select-String -Path "$cap\s190anim.log" -Pattern '\[COOP2-POSE\].* 0D'))

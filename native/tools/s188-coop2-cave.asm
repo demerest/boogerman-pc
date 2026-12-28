@@ -62,6 +62,11 @@ scan_next:
     CMPA.L  #$FF220E,A4         ; arena end
     BLT.W   scan
     ; not found -> create object 2 beside P1
+    TST.L   $FF1A5C.L           ; s209: P1 frame-table ready? The mode-commit
+    BEQ.W   done                ; arena reset $002F38 wipes obj2; re-creating
+                                ; before P1's $003208 sets +4E copies 0 ->
+                                ; $4B8C garbage count -> runaway producer
+                                ; smashes arena -> V-int HALT (s210 worker).
     MOVE.W  $034200.L,D0        ; spawn X (engine-poked at install)
     MOVE.W  $034202.L,D1        ; spawn Y
     MOVE.W  $FF0A5C.L,D3        ; player type (data-driven, 0x14 in field)
@@ -84,6 +89,23 @@ scan_next:
     MOVE.L  $FF1A5C.L,(0x4E,A4) ; P1's frame-table pointer: $4B8C (handler
                                 ; chain via $4970) reads (4E,a4); create
                                 ; leaves 0 -> garbage fetches (s188p4 dump)
+    TST.L   (0x4E,A4)           ; s209 belt-and-braces: 1-frame race can copy 0
+    BNE.S   ft_ok
+    MOVE.L  #$00112EC2,(0x4E,A4); static player animation table (level-indep)
+ft_ok:
+    ; s210 f4: reserve a PRIVATE art bank via the guest first-fit allocator so
+    ; obj2's uploads never collide with P1/BG (the $FF02BC bitmap is the authority;
+    ; hardcoded $1B1/$B620 collided with streamed object art). 45 slots = max
+    ; single-pose footprint (P1 tiles $531-$55D). Pre-seed +3E = P1 live bank so an
+    ; allocation failure degrades to sharing P1's bank (BG-safe) not +52=0.
+    MOVE.W  $FF1A4C.L,D0        ; P1 live art bank (failure fallback)
+    MOVE.W  D0,(0x3E,A4)
+    MOVE.W  #$002D,D0           ; n = 45 slots
+    JSR     $003274             ; guest first-fit; marks $FF02BC; sets +3E on success
+    MOVE.W  (0x3E,A4),D0
+    ADD.W   $FF05CE.L,D0        ; +$0400 pool base
+    DC.W    $EB40               ; asl.w #5,d0 (*32 = VRAM dest); asm lacks imm-shift
+    MOVE.W  D0,(0x52,A4)        ; private upload dest (level-1: $172/$AE40)
     MOVE.W  #$0050,(20,A4)      ; dispatch idx (legacy precedent; A6 unused)
     MOVE.W  #$1A0E,$FF22AA.L    ; restore player hit entry FF225A[0x50]
     MOVE.W  #0,(44,A4)          ; f2: hit gate 0 (see header — FF0266 producer)

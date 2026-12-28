@@ -3116,3 +3116,48 @@ REMAINING blocker (f6 transition lifecycle, NOT s206):
 - => grid writer still unknown. Next RE: VDP register / scroll / nametable-base
   writes issued by the copy via the $FF0202 RAM helper, or a camera/scroll
   conflict between P1 and obj2. f4 remains open; f6 (transition) separate.
+- SUPERSEDED by s209 worker: the grid IS the art-upload DMA enqueue $004C80
+  (dest=ctx+52; 0=>VRAM $0000 tile area; $B620 collides with streamed BG patterns).
+  The s207 "no plane-B DMA" trace was taken with dest already moved (CLEARHOOK+
+  PRIVBANK), so it did not exonerate the enqueue. No VDP-reg/scroll/camera write is
+  reachable from the cut (worker full sweep). f4 = reserve a private art bank.
+
+## s209 (2026-12-28) — f6 transition HALT root-caused (mode-commit arena reset) + FIXED
+- Trigger chain (worker taps): f10409 level counter FF0258 0->1 + mode FF0244=$24;
+  main-loop $006A8E TST FF0284 -> $006B02 bra $005062 (mode commit); commit runs
+  $0579E reset + $002F76 (FF02BC clear), yields, resumes ~48f later; $0050DC bsr
+  $002F38 = arena reset (lea FF1A0E; move.w #$8000,(a4); addi #$800,(a4)+;
+  FFFF-fill to FF220E; hit table FF225A cleared); $0050E0 bsr $002C0E re-creates P1.
+- obj2 re-created by the coop2 stub ~f10499; copies $FF1A5C->ctx+4E BEFORE P1's
+  $003208/$003216 sets it same frame => +4E=0. $4B8C (movea.l $4E(a4),a0 =0;
+  movea.l (a0,d0),a1; garbage count ~$6D0) => >=601-iteration sweeps write
+  $196E/$16EE/$18CE lists from FF198C/FF170C/FF18EC through the arena (f10516
+  taps FF1A0E/FF1B6E/... and P1 FF1A5C destroyed) => ctx+40 smashed (ECCE) =>
+  $004C0E (a1=FF0000+(int16)ECCE) writes FF045C (queue ptr low) => flush walks
+  27KB => V-int $004DF0 jsr (a0) garbage 688268/C13DC1/C89D6C => HALT.
+- FIX: stub TST.L $FF1A5C/BEQ done (defer create until P1 art ready) + static
+  $00112EC2 fallback after the +4E copy; host guard ctx+4E==0=>$00112EC2,
+  ctx+40>$74(!FFFF)=>$001E. s188-coop2-cave.asm / s_coop2_stub[] (294B) +
+  boogerman_coop2_frame. Verified full 13001 route, no HALT, P1 -> $13A0.
+- $00112EC2 = static player animation table ($00112EC0 count $41), level-independent
+  (P1 gets identical long via $003208->jsr $0013AC from ROM $09CBC4).
+- f4 (+3E/+52 still 0 after re-create) deliberately NOT folded in; separate.
+
+## s210 (2026-12-28) — f4 BG-grid FIXED: private art bank via guest $003274 (bitmap authority)
+- AUTHORITY CORRECTION (worker): VRAM byte occupancy misleads (freed slots keep stale
+  art); the $FF02BC ownership bitmap governs allocation. Object-art pool $A620-$BFFF,
+  207 slots (0xCF words), slot i bank $131+i dest $A620+i*32; level tileset $0000-$7FFF;
+  planeA/window/planeB/SAT $C000-$FFFF. NO BG pattern streamer: all dynamic pattern art
+  (BG set-pieces/water/enemies) allocates via $003274. $003244 fixed-bank variant does
+  NOT touch the bitmap (banks map $8180/$8C80/$9780/$A280/$AD80/$B880; $AE40 clear).
+- Used-slot census (coop2 OFF): level1 65 (P1 block), transient 119, sewers 111, peak
+  157. Free run >=45 slots at idx 65-109 (bank $172, dest $AE40-$B2DF) free whole route;
+  157+45=202<=207. Cross-check: sewers creature type5 holds +3E=$172/+52=$AE40 (46 slots).
+- $003274 contract: D0=count, A4=ctx; first-fit scans $FF02BC, marks n words, +3E=idx+$131
+  ($32D2); failure D0=0 leaves +3E. Preserves A4. $0032D8 frees count words at
+  2*(+3E-$131); $002F76 clears bitmap+ring at mode commit (re-reserve on re-create).
+- FIX: stub pre-seed +3E=$FF1A4C (P1 live, fallback), D0=45, JSR $003274, +52=(+3E+$FF05CE)*32.
+  Level-1 +3E=$172/+52=$AE40. coop2_frame default guest-native (mirror opt-in
+  GENESIS_COOP2_MIRROR). ENQFIX/ENQALLOC slot $034140->$034160.
+- VERIFIED: BG clean f6400/f7600 (no grid), +3E/$52 taps, no HALT, RUN_DONE 10001, INDEP2.
+  .qwen/tmp/s210-f4. f4 + f6 both hold; f5 play gate next.

@@ -6793,3 +6793,52 @@ insertion code is a no-op safety net).
   * No durable code change (RE receipts). Battery unchanged (s207). Knobs inert.
   * => Next: DECISION POINT (f4 writer RE is deep; f6 transition respawn separate).
 
+## s209 — f6 transition HALT FIXED (deferred re-create + static frame-table + host guard)
+  * Delegated deep RE to paid DeepSeek worker (user authorized; privacy override =>
+    paid, not free). Worker measured: mode-commit $005062 runs arena reset $002F38
+    (FFFF-fills $FF1A0E..$FF220E) at ~f10487, re-creates P1; the coop2 stub re-creates
+    obj2 ~12f later but copies $FF1A5C (P1 ctx+4E) BEFORE P1's $003208 sets it that
+    frame => obj2 +4E=0 => $4B8C garbage count (~1700) => runaway producer writes
+    pattern/size words over the descriptor rows AND arena (ctx+40 base smashed) =>
+    $004C0E wx-producer writes the upload-queue ptr $FF045C => flush walks RAM =>
+    V-int $004DF0 jsr (a0) garbage => HALT. (Corrects s206 "cull/contact wipe": it is
+    the mode-commit arena reset; garbage base is downstream of the null frame table.)
+  * FIX (guest-native stub s188-coop2-cave.asm / s_coop2_stub[], 294B, verified vs
+    assembler): (1) TST.L $FF1A5C / BEQ done before create (defer until P1 art ready,
+    1-frame cost); (2) after the +4E copy, TST.L (4E,a4)/BNE + MOVE.L #$00112EC2
+    static fallback. Plus host guard in boogerman_coop2_frame: if ctx+4E==0 poke
+    $00112EC2; if ctx+40 not $FFFF and >$74 poke $001E.
+  * VERIFIED: replay-best --benchmark 13001, coop2 ON: NO HALT, RUN_DONE frames=13001,
+    P1 worldX -> $13A0 (through the transition), spin_yields 152688 climbing.
+    .qwen/tmp/s209-f6.log. BG grid (f4) still present without CLEARHOOK — separate.
+  * Battery: Win 120/116 + 4 pre-existing hybrid-drift FAIL; OFF f13000 hash
+    85BE2764...3227978C EXACT. Linux pending. .qwen/tmp/s209-f6.log.
+  * => Next: f4 BG durability (free-region worker running); then battery + f5.
+
+## s210 — f4 BG-grid FIXED guest-native: reserve private art bank via guest $003274
+  * Paid DeepSeek worker (follow-up) delivered the authority correction: VRAM BYTE
+    occupancy is NOT the allocator authority (freed slots keep stale art); the
+    ownership bitmap $FF02BC is. Object-art pool = $A620-$BFFF (207 slots, slot i bank
+    $131+i, dest $A620+i*32); level tileset $0000-$7FFF; planes $C000+. No BG pattern
+    streamer exists — all dynamic pattern art allocates via $003274. So the s208
+    per-frame $FF02BC poke could not evict owners; the correct reservation is calling
+    $003274 at obj2 creation.
+  * FIX (s188-coop2-cave.asm / s_coop2_stub[], 330B verified vs assembler): after the
+    frame-table setup, pre-seed +3E=P1 live bank ($FF1A4C) as failure fallback, then
+    D0=45 (max single-pose span, P1 tiles $531-$55D) + JSR $003274 (guest first-fit,
+    marks $FF02BC, sets +3E), then +52=(+3E+$FF05CE)*32. Level-1 => +3E=$172/+52=$AE40
+    (slots 65-109, free whole route; peak demand 157+45=202<=207). NOT hardcoded
+    (sewers re-create yields first-fit result). ENQFIX/ENQALLOC inert slot moved
+    $034140->$034160 (stub grew past it).
+  * coop2_frame: default now GUEST-NATIVE — the per-frame P1 bank/size mirror is opt-in
+    (GENESIS_COOP2_MIRROR) so it cannot overwrite the reserved bank / obj2's own sizes.
+  * VERIFIED: coop2 ON default, replay-best: obj2 +3E=$0172/+52=$AE40 (OBJ-TL), BG CLEAN
+    at f6400/f7600 (proper forest, no grid; .qwen/tmp/s210-f4), no HALT, RUN_DONE
+    frames=10001, INDEP2 p1=$0083->$0637. f6 (s209) + f4 (s210) both hold.
+  * Battery: first Win run flagged coop2-anim-family (hardcoded 0531 = P1 bank $131);
+    obj2's private bank $172 emits 0572 (verified player family 05xx + animates). The
+    check expectation was outdated (written for the mirror), NOT a regression: updated
+    regression-win.ps1 + regression-linux.sh to match the bank-agnostic player family
+    05[0-9A-F][0-9A-F]. Re-run Win/Linux pending; OFF hash must stay EXACT.
+  * => Next: battery + f5 user play gate (co-op now BG-clean + transition-safe).
+
