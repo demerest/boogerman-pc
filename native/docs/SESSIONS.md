@@ -6779,3 +6779,17 @@ insertion code is a no-op safety net).
     respawn) are hard multi-session problems; choose continue-deep-debug vs
     ship-experimental-with-limits vs pause-coop2.
 
+## s208 — f4 BG: ownership-reservation + integration/parallax RULED OUT; writer still unknown
+  * User chose keep-fixing (guest-native). Tested GENESIS_COOP2_RESERVE (mark
+    obj2's 16 art tiles used in the $FF02BC VRAM-ownership bitmap each frame,
+    CLEARHOOK+PRIVBANK=1B1): BG grid UNCHANGED at f7600 => BG streaming does not
+    respect that bitmap for this region (or the grid is not a collision).
+    RESERVE knob REVERTED (refuted); tree restored to s207.
+  * Also ruled out: integration $002752 (type>=2, writes only world/coll box) and
+    parallax/row-mirror $0027FE (type>=3, writes only obj2's own descriptors
+    $178E/$182E) — neither touches BG. So the grid writer is still unidentified;
+    next RE should target VDP register / scroll / nametable-base writes by the
+    copy (via the $FF0202 helper) or a camera conflict.
+  * No durable code change (RE receipts). Battery unchanged (s207). Knobs inert.
+  * => Next: DECISION POINT (f4 writer RE is deep; f6 transition respawn separate).
+

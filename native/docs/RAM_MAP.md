@@ -3103,3 +3103,16 @@ REMAINING blocker (f6 transition lifecycle, NOT s206):
     slot marked used) or a truly-free region. Not yet proven by VRAM diff.
 - Temporary DMA/VRAM traces in genesis_vdp.c REMOVED (file pristine).
 - Battery OFF exact both platforms (Win 116/120+4-drift, Linux 106/106).
+
+## s208 (2026-12-28) — f4 BG: ownership-reservation REFUTED; integration/parallax ruled out
+- RESERVE experiment (mark obj2's 16 tiles used in $FF02BC each frame, word per
+  32B tile at 2*(bank-$131)): BG grid UNCHANGED => the $FF02BC ownership bitmap
+  does not protect this region from BG streaming (or the grid is not a tile
+  collision). Knob reverted. The s207 "pattern collision" hypothesis is therefore
+  UNPROVEN / likely wrong.
+- Integration $002752 gate = type>=2 (cmpi $2,$2(a4)); writes world X/Y + coll
+  box only. Parallax $0027FE gate = type>=3; adds vel/2 to obj2's OWN descriptor
+  wx/wy ($178E/$182E). Neither writes BG/scroll/VDP regs. Ruled out.
+- => grid writer still unknown. Next RE: VDP register / scroll / nametable-base
+  writes issued by the copy via the $FF0202 RAM helper, or a camera/scroll
+  conflict between P1 and obj2. f4 remains open; f6 (transition) separate.
