@@ -231,7 +231,9 @@ action repertoire (crouch-throw pose / idle sway / strong burp / fart / strong
 fart); (3) F-017 world interaction (hurt / items / jump pad / checkpoint). Each
 slice: paid DeepSeek RE (background) -> main-thread harness verify -> guest-native
 fix -> battery Win+Linux -> f5 user play gate. Camera-leash CLOSED (user accepts
-P1-follow camera). See FEEDBACK F-016/017/018 + the 3f f6 slice + SESSIONS s213.
+P1-follow camera). **USER DECISION (s213): FULL PARTNER IN ONE GO — F-018 + F-016 +
+F-017 all fixed before co-op ships. F-018 repro = feedback replay zip (user
+providing; level TBD).** See FEEDBACK F-016/017/018 + the 3f f6 slice + SESSIONS s213.
 
 **USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before
 anything else proceeds — F-011 reopen residual (missing/scattered parts on

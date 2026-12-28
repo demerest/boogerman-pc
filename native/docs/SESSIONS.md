@@ -6960,5 +6960,11 @@ insertion code is a no-op safety net).
   * No code change; no battery run; no make-playable (docs-only receipt, per the
     s160 memory rule). Questions for the user: F-018 repro aid (level + replay/save);
     F-017 damage design; near-term milestone scope.
-  * => Next: user answers -> s214 F-018 rope-freeze RE (paid worker) + fix.
+  * USER ANSWERS (s213 follow-up): milestone = **FULL PARTNER IN ONE GO** (F-018 +
+    F-016 + F-017 all fixed before co-op ships); F-018 repro = **feedback replay zip**
+    (user providing; level TBD). F-017 damage design (P2 lives/health/death) deferred
+    to the F-017 slice.
+  * => Next: user drops the replay zip -> s214 F-018 rope-freeze RE (paid worker,
+    replay-driven repro) + fix; then F-016, then F-017. Work NOT started (user: "do
+    not start actual work" this turn).
 

@@ -58,9 +58,9 @@ Keep ROMs out of report zips.
   handler — the both-player freeze smells like an interpreter HALT off the copy
   end (the s212 burp-tap class), the P2-only freeze like an obj2 wait-loop stall
   (the F-015 throw class). Same minimal-cut escape-redirect family.
-- **Status:** new, **TOP PRIORITY** (game-breaker). needs-info: which level/rope,
-  and a feedback replay zip or a save slot right before the rope would make the
-  headless repro deterministic.
+- **Status:** new, **TOP PRIORITY** (game-breaker). Repro = **feedback replay zip**
+  (user chose s213; providing it + the level). Milestone = full partner in one go
+  (F-018 + F-016 + F-017 before co-op ships).
 - **Links:** F-015 (same class, fixed), ROADMAP f6, SESSIONS s212/s213.
 
 ### F-017 — Co-op P2 world interaction missing: hurt / items / jump pad / checkpoint (s212 play-test)
