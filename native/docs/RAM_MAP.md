@@ -3200,3 +3200,29 @@ OBJ-TL runtime taps) before integrating. Closes crouch/burp no-op + throw-once-t
   meter 0x20->1F->1E (00F2C6); obj2 XMOVE 0098->01EF after throws; no HALT; RUN_DONE
   state 5613a0974c3072e3. Latent residual: other out-of-cut action paths (air flick etc.)
   still carry the same numeric handler-compare hazard — out of scope for F-015.
+
+## s214 (2026-12-28) — F-018 rope-slide FREEZE: below-cut branch 16-bit overflow + trampoline
+Proven via the user's feedback replay (faithful, 6292/6292 on the saved playable exe
+fingerprint a75250ee) + capstone disasm; fix headless-verified on the rebuilt exe.
+- Rope/slide: obj2 handler chain runs the rope animation in ORIGINAL ROM 00C5AC+
+  (above cut; self-chains C5AC->C5C2->C5D8->C5EE via $49B0 yield). obj2 resume PC sits
+  in the rope state wait loop 009E9C (copy 0x031FEE) / 009EAE (copy 0x032000):
+  `009E9C jsr $453e` (overlap query type 6 mask $4000) `; tst.w d0 ; 009EA4 bne.w $80A8`
+  (exit rope when query nonzero) `; 009EA8 jsr $3a14` (yield) `. Same exit at 009BFC.
+- $80A8 = `jsr $3a14` (yield; $3A14 = move.l (a7)+,$4(a4) saves return addr as resume)
+  then falls into coroutine head 0080AE. $80A8 is BELOW cut start 0080AE.
+- BUG: s188 generator rule (d) below-cut BRANCH_SHIFT computed disp = T-(addr+2)-DELTA,
+  but a 16-bit branch from the copy (009EA4+delta=$031FF6) cannot reach $0080A8
+  (~$28000 > ±$8000): disp wraps to $60B0 -> target $0380A8 (garbage op $FF00) ->
+  [FORCE_INTERP] HALT -> BOTH players freeze at the rope tip (~f5933).
+- FIX: cave trampoline $034260 (s_coop2_rope_tramp[] / tools/s214-rope-tramp.asm):
+  `jsr $3a14` (yield; resume := $034266) `; jmp $030200` (obj2 head copy). Generator
+  rule (d) below-cut now redirects to ROPE_TRAMP $034260 (guard T==$80A8). Sites:
+  009BFC disp $2510, 009EA4 disp $2268 (both -> $034260, within 16-bit range).
+- PROOF: replay refuses a rebuilt exe (BUILD fnv check, diagnostic_replay.c:351).
+  Workaround: sed the replay BUILD fnv to the fixed exe's (a17331e5) PRESERVING LF
+  (CRLF breaks the strict sscanf line check) + rename sidecars. Fixed exe matches to
+  execution 5933 EXACTLY then FIRST DIVERGENCE cpu/scheduler (no HALT); OBJ-TL resume
+  at f5933 = $034266 (trampoline+6) => obj2 yields and re-enters head (responsive).
+  Replay is user-confidential/local-only (gitignored), not committed; no replay-based
+  battery check. Rope acceptance = this replay proof + the f5 user play gate.

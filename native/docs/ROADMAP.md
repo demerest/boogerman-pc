@@ -224,16 +224,17 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
-**CURRENT (s213, 2026-12-28):** the active initiative is guest-native 2P co-op
-(3f). F-015 core is USER-VERIFIED FIXED (s212 fix + s213 play receipt). Ordered
-next: **(1) F-018 rope-slide FREEZE — game-breaker, top priority**; (2) F-016
-action repertoire (crouch-throw pose / idle sway / strong burp / fart / strong
-fart); (3) F-017 world interaction (hurt / items / jump pad / checkpoint). Each
-slice: paid DeepSeek RE (background) -> main-thread harness verify -> guest-native
-fix -> battery Win+Linux -> f5 user play gate. Camera-leash CLOSED (user accepts
-P1-follow camera). **USER DECISION (s213): FULL PARTNER IN ONE GO — F-018 + F-016 +
-F-017 all fixed before co-op ships. F-018 repro = feedback replay zip (user
-providing; level TBD).** See FEEDBACK F-016/017/018 + the 3f f6 slice + SESSIONS s213.
+**CURRENT (s214, 2026-12-28):** the active initiative is guest-native 2P co-op
+(3f). F-015 core USER-VERIFIED FIXED (s212/s213). **F-018 rope-slide FREEZE
+ROOT-CAUSED + FIX LANDED s214** (below-cut rope-exit branch 16-bit overflow -> HALT
+$0380A8; cave trampoline $034260 = yield + obj2 head; headless replay-proven, no
+HALT, obj2 responsive at the rope tip). Ordered next: **(1) F-016 action repertoire**
+(crouch-throw pose / idle sway / strong burp / fart / strong fart); **(2) F-017 world
+interaction** (hurt / items / jump pad / checkpoint). Each slice: RE -> harness verify
+-> guest-native fix -> battery Win+Linux -> f5 user play gate. Camera-leash CLOSED
+(user accepts P1-follow). **USER DECISION (s213): FULL PARTNER IN ONE GO — F-018 +
+F-016 + F-017 all fixed before co-op ships.** See FEEDBACK F-016/017/018 + 3f f6 +
+SESSIONS s213/s214.
 
 **USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before
 anything else proceeds — F-011 reopen residual (missing/scattered parts on

@@ -42,6 +42,13 @@ const IDLE = 0xa492;            // idle hub (head default continuation)
 const IDLE_COPY = IDLE + DELTA; // 0x0325e4
 const GAMEOVER = 0xa234;        // shared-lives tail -> neuter (idle redirect)
 const COPY_SIZE = CUT_END - CUT_START;       // 13024 (s212; was 12882)
+// s214 F-018: cave trampoline replicating $80A8 (jsr $3a14 yield + fall into the
+// coroutine head) for obj2. A 16-bit branch from the copy ($030200+) cannot reach
+// a below-cut target ($00xxxx) — the ~$28000 distance exceeds the +/-32KB range
+// and wraps to garbage (the rope-exit bne $80A8 HALTed at $0380A8). Both below-cut
+// branches target $80A8; redirect them here (within 16-bit range of the copy).
+const ROPE_TRAMP = 0x034260;
+const ROPE_EXIT_TARGET = 0x80a8;
 
 const PADS = { 0x0502: 0x0504, 0x050c: 0x050e };  // s189: no 050e swap (combo quirk keeps FF050E)
 const FLAGS = {
@@ -182,10 +189,13 @@ for (const f of ['s187d1-disasm.txt', 's188d1-disasm.txt']) {
         const nb = [(newDisp >> 8) & 0xff, newDisp & 0xff];
         addSite(addr, bytes.length - 2, nb, CLS.BRANCH_IDLE); nSites++;
       } else if (T < CUT_START) {
-        // shared target below the cut: abs addr stays, but the branch PC moved
-        // by delta, so the disp shrinks by delta (BRANCH_SHIFT).
+        // s214 F-018: a below-cut target is out of 16-bit branch range from the
+        // copy, so the old "shrink disp by delta" wrapped to garbage ($0380A8
+        // HALT). Redirect to the cave trampoline that replicates the target.
+        // Both below-cut branches are the rope-exit `bne $80A8` (yield + head).
         if (bytes.length < 2) { errors.push(`branch short @${addr.toString(16)}`); continue; }
-        const newDisp = (T - (addr + 2) - DELTA) & 0xffff;
+        if (T !== ROPE_EXIT_TARGET) { errors.push(`below-cut branch $${T.toString(16)} @${addr.toString(16)} needs its own trampoline — manual review`); continue; }
+        const newDisp = (ROPE_TRAMP - (addr + DELTA + 2)) & 0xffff;
         const nb = [(newDisp >> 8) & 0xff, newDisp & 0xff];
         addSite(addr, bytes.length - 2, nb, CLS.BRANCH_SHIFT); nSites++;
       } else bump('BRANCH_KEEP');

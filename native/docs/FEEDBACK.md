@@ -54,14 +54,25 @@ Keep ROMs out of report zips.
   CORRECT animation, BUT when he reaches the rope tip the game FREEZES FOR BOTH
   PLAYERS. In the later multiple-ropes sequence (player moves tip to tip), if P2
   jumps there then ONLY P2 controls freeze while P1 can still move.
-- **Root-cause hypothesis (inferred, not yet proven):** an out-of-cut rope/slide
-  handler — the both-player freeze smells like an interpreter HALT off the copy
-  end (the s212 burp-tap class), the P2-only freeze like an obj2 wait-loop stall
-  (the F-015 throw class). Same minimal-cut escape-redirect family.
-- **Status:** new, **TOP PRIORITY** (game-breaker). Repro = **feedback replay zip**
-  (user chose s213; providing it + the level). Milestone = full partner in one go
-  (F-018 + F-016 + F-017 before co-op ships).
-- **Links:** F-015 (same class, fixed), ROADMAP f6, SESSIONS s212/s213.
+- **ROOT CAUSE (s214, PROVEN via faithful replay + disasm):** the rope-exit branch
+  `009EA4 bne.w $80A8` (and `009BFC`) targets `$80A8` = yield + re-enter coroutine
+  head, which is BELOW the cut start `0080AE`. The s188 generator's below-cut
+  BRANCH_SHIFT "shrink disp by delta" is broken: a 16-bit branch from the copy
+  (`$031FF6`) cannot reach `$0080A8` (~`$28000` away, beyond the ±32KB range), so the
+  displacement wraps and obj2 lands at `$0380A8` (garbage `FF00`) => interpreter HALT
+  => BOTH players freeze. Fires exactly at the rope tip (the `$453e` query returns
+  nonzero). Replay on the saved exe matched all 6292 executions and HALTed at
+  `$0380A8` at ~f5933. (The P2-only multi-rope variant is the same below-cut branch
+  class; the captured repro is the both-player HALT.)
+- **FIX (s214):** cave trampoline `$034260` = `jsr $3a14` (yield) + `jmp $030200`
+  (obj2 head copy), replicating `$80A8` for obj2; both below-cut rope-exit branches
+  redirected to it (within 16-bit range). Headless proof: fingerprint-matched replay
+  on the fixed exe matches to execution 5933 exactly, then diverges there with NO
+  HALT; obj2 resume PC = trampoline+6 (`$034266`) => re-enters head, responsive.
+- **Status:** FIX LANDED s214 (headless replay-proven; battery + f5 user play re-gate
+  pending). Milestone = full partner in one go (F-018 + F-016 + F-017 before ship).
+- **Links:** F-015 (same family, fixed), ROADMAP f6, SESSIONS s212/s213/s214,
+  RAM_MAP s214, ANCHORS rope trampoline.
 
 ### F-017 — Co-op P2 world interaction missing: hurt / items / jump pad / checkpoint (s212 play-test)
 - **Reported:** 2026-12-28 (s213 play receipt), playable win64 s212, US, PC.

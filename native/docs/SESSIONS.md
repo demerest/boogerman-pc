@@ -6968,3 +6968,55 @@ insertion code is a no-op safety net).
     replay-driven repro) + fix; then F-016, then F-017. Work NOT started (user: "do
     not start actual work" this turn).
 
+## s214 — F-018 rope-slide FREEZE root-caused + FIXED (below-cut branch overflow -> trampoline)
+  * User dropped logs_F-018.zip (playable/boogerman-engine-win64). RE done in the MAIN
+    thread (the faithful replay made the root cause directly accessible; no worker
+    needed). Replay = from-boot session, 6292 executions, [cheats] lives=1 (infinite
+    lives ON, load-bearing), [coop] mode=0.
+  * REPRO (saved playable exe, fingerprint a75250ee; live settings.ini restored into
+    GENESIS_USER_DIR; GENESIS_COOP2=1 GENESIS_REPLAY_RECORD=0; --replay-diagnostic
+    --benchmark): all 6292 recorded executions MATCHED; [FORCE_INTERP] HALT st=1
+    PC=$0380A8 op=$FF00 at ~f5933 (rope tip); spin_yields flat after => both players
+    frozen. OBJ-TL: obj2 resume in rope wait loop copy-of-009E9C/009EAE
+    (0x031FEE/0x032000); handler chain in original ROM 00C5AC+ (rope anim, above cut).
+  * ROOT CAUSE: rope-exit branch 009EA4 `bne.w $80A8` (and 009BFC), taken when the
+    $453e overlap query returns nonzero at the rope tip. $80A8 = jsr $3a14 (yield) +
+    fall into coroutine head 0080AE, BELOW cut start 0080AE. The s188 generator rule
+    (d) below-cut BRANCH_SHIFT disp=T-(addr+2)-DELTA is BROKEN: a 16-bit branch from
+    the copy ($031FF6) cannot reach $0080A8 (~$28000 > ±$8000); disp wraps to $60B0 ->
+    target $0380A8 (garbage) -> interpreter HALT. (s188 "all callees object-generic"
+    did not cover below-cut BRANCH targets.)
+  * FIX (guest-native; P1 untouched; OFF installs nothing): cave trampoline $034260
+    (s_coop2_rope_tramp[] in boogerman_coop2.c; source tools/s214-rope-tramp.asm;
+    assembler-verified 4eb900003a144ef900030200) = jsr $3a14 (yield; resume:=$034266)
+    + jmp $030200 (obj2 head copy). Generator rule (d) below-cut now redirects to
+    ROPE_TRAMP $034260 (guard T==$80A8 else error). Sites 009BFC disp $2510 / 009EA4
+    disp $2268 (both land $034260, within 16-bit range). Regenerated 259 sites, 0 errors.
+  * HEADLESS PROOF (fixed exe): replay refuses a rebuilt exe (BUILD fnv check,
+    diagnostic_replay.c:351). Workaround: sed the replay BUILD fnv a75250ee->a17331e5
+    PRESERVING LF (PowerShell Set-Content CRLF breaks the strict sscanf line check) +
+    rename .sav/.config.ini/.mods.txt sidecars. Fixed exe matches to execution 5933
+    EXACTLY, then FIRST DIVERGENCE cpu/scheduler (NO HALT); OBJ-TL resume at f5933 =
+    $034266 (trampoline+6) => obj2 yields + re-enters head (responsive). Logs
+    .qwen/tmp/s214-{repro,fixverify,fixtap}.log. Replay is user-confidential/local-only
+    (gitignored), NOT committed; no replay-based battery check (not repo-reproducible).
+  * BATTERY: Win 128 checks 124 PASS + ONLY the 4 pre-existing hybrid-drift FAILs;
+    Linux 114/114 ALL PASS. OFF f13000 hash EXACT both
+    85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C. All coop2
+    ground/loco/anim + 8 actions checks PASS (no trampoline regression). Logs
+    native/captures-us/battery-win-s214.log + /tmp/battery-linux-s214.log.
+  * PITFALLS: (1) below-cut BRANCH targets are out of 16-bit range from the cave copy —
+    the s188 BRANCH_SHIFT formula silently wraps; any future below-cut branch needs a
+    trampoline (generator now errors on non-$80A8 below-cut targets). (2) replay BUILD
+    fnv must match the exe; sed it (LF-preserving) to drive a fixed exe with recorded
+    input; CRLF re-encoding corrupts the replay. (3) infinite-lives cheat is
+    load-bearing for this replay — restore the LIVE settings.ini, not the sidecar.
+  * RESIDUAL: the multi-rope tip-to-tip P2-only freeze (user-reported) was NOT in the
+    replay; both rope-exit branches are patched so it may be resolved, but the f5 user
+    re-test must confirm that specific spot (grab a replay if it persists). F-016
+    (action repertoire) + F-017 (world interaction) still queued (full-partner milestone).
+  * Docs: FEEDBACK F-018 (root cause + fix), ROADMAP CURRENT (s214), RAM_MAP s214,
+    ANCHORS s214. Tooling: s214-rope-tramp.asm. playable/ refreshed this session.
+  * => Next: f5 USER PLAY RE-GATE (rope tip both-player + multi-rope P2-only); then
+    F-016 action repertoire, then F-017 world interaction.
+

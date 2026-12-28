@@ -600,6 +600,19 @@ Completion evidence (OBJ-TL FF1BC4): pc=0334D0 (B37E copy) writes v=00FFFF x6
 f5 user play gate (s132: markers alone don't prove feel). Win/Linux battery
 mirrors: 8 checks each; OFF-hash contract unchanged.
 
+## Co-op guest-native object 2 f6 (s214 — F-018 rope-slide freeze)
+
+Root cause: the rope-exit branches `009BFC`/`009EA4 bne.w $80A8` target BELOW the cut
+start; the s188 below-cut BRANCH_SHIFT 16-bit displacement cannot span copy->original
+(~$28000 > ±$8000) and wrapped to `$0380A8` (op $FF00) => interpreter HALT at the rope
+tip (~f5933), both players frozen. Fix: cave trampoline `$034260` = `jsr $3a14` (yield)
++ `jmp $030200` (obj2 head); generator rule (d) below-cut redirects to it (guard
+T==$80A8). Site disps: `009BFC`=$2510, `009EA4`=$2268 (both land $034260). Trampoline
+bytes `4eb900003a144ef900030200` (assembler-verified). No new battery check (the repro
+is the user's confidential replay, not reproducible from the repo); acceptance = the
+s214 fingerprint-matched replay proof (matches to execution 5933, diverges there with
+NO HALT, obj2 resume=$034266 trampoline+6) + the f5 user play gate. OFF-hash unchanged.
+
 ## F-014 diagnosis + P2 device arm (s191)
 
 User play-test of the s190 build (2026-12-25): P2 unresponsive, P1 anim

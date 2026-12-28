@@ -32,6 +32,7 @@
 #define COOP2_SPAWN_YW  0x034202u
 #define COOP2_CROUCH_C0 0x034220u   /* s212 crouch pose stub (tools/s212-crouch-stubs.asm) */
 #define COOP2_CROUCH_C1 0x034250u   /* s212 crouch stand-up stub */
+#define COOP2_ROPE_TRAMP 0x034260u  /* s214 F-018 rope-exit trampoline (yield + obj2 head) */
 #define COOP2_PATCH_PC  0x000776u
 #define COOP2_ARENA     0x00FF1A0Eu
 #define COOP2_ARENA_END 0x00FF220Eu
@@ -89,6 +90,18 @@ static const uint8_t s_coop2_crouch_c0[] = {
 static const uint8_t s_coop2_crouch_c1[] = {
     0x30, 0x3c, 0x00, 0x32, 0x4e, 0xb9, 0x00, 0x00, 0x4b, 0x8c, 0x60, 0x00,
     0xf2, 0x74,
+};
+
+/* s214 F-018: rope-exit trampoline. The rope state's exit branch (bne $80A8)
+ * targets below the cut; a 16-bit branch from the copy cannot reach it (the
+ * ~$28000 distance wraps to $0380A8 => interpreter HALT, both players freeze).
+ * $80A8 = jsr $3a14 (yield; resume := return addr) then falls into the coroutine
+ * head. This replicates it for obj2: yield (resume := the jmp), then jmp the obj2
+ * head copy ($030200). The site table redirects both below-cut rope-exit branches
+ * (009BFC / 009EA4) here. Assembled-equivalent: jsr $3a14 ; jmp $030200. */
+static const uint8_t s_coop2_rope_tramp[] = {
+    0x4e, 0xb9, 0x00, 0x00, 0x3a, 0x14,  /* jsr $3a14 (yield) */
+    0x4e, 0xf9, 0x00, 0x03, 0x02, 0x00,  /* jmp $030200 (obj2 coroutine head) */
 };
 
 static int s_installed;
@@ -295,6 +308,9 @@ void boogerman_coop2_install(void) {
         g_rom[COOP2_CROUCH_C0 + i] = s_coop2_crouch_c0[i];
     for (unsigned i = 0; i < sizeof(s_coop2_crouch_c1); i++)
         g_rom[COOP2_CROUCH_C1 + i] = s_coop2_crouch_c1[i];
+    /* s214 F-018: rope-exit trampoline (site BRANCH_SHIFT redirect target). */
+    for (unsigned i = 0; i < sizeof(s_coop2_rope_tramp); i++)
+        g_rom[COOP2_ROPE_TRAMP + i] = s_coop2_rope_tramp[i];
     uint16_t sx = (uint16_t)(glue_peek16(0x00FF0A58) + 0x18);  /* P1 X + 24px */
     uint16_t sy = (uint16_t)(glue_peek16(0x00FF0A5A) - 0x20);  /* 32px above P1 */
     const char *e;
