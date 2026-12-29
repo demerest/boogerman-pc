@@ -627,6 +627,52 @@ repo-reproducible); acceptance = s216 headless proof (f9933 ctx+48=$BC8E, comple
 ctx+4C=FFFF x92, X climbs 0x0A03->0x0F37, transitions to ground, no HALT) + f5 user gate.
 OFF-hash unchanged. s214 trampoline + s212 crouch/burp/throw rows untouched.
 
+## Co-op guest-native object 2 f6 (s218 — F-016 action repertoire)
+
+F-016 (5 play-confirmed obj2 action variants) = the same idle-redirect pathology as
+s212/s216 at the action-variant handlers. Fix (guest-native; P1 untouched; OFF installs
+nothing), site CONT_OVERRIDE + 4 cave stubs (tools/s218-f016-stubs.py generates the stub
+bytes from the ROM prefix verbatim, self-checked branch-free + P1-flag-free):
+- Crouch-throw POSE: 009F9C -> ORIGINAL $C93E, 009FAE -> $C87E (crouch-flick scripts;
+  were s212 ACBE/AC86 copies = the STANDING flick chains). C93E/C87E object-generic
+  (only shared FF027A/7C staging); no numeric compare targets them; chain ends in the
+  A96A hold (< C1) so DOWN-release still stands up.
+- Idle sway: 00A558 `bra.w $C6B4` (idle fidget tail) is a 16-bit branch that cannot
+  reach C6B4 from the copy (s214 hazard) -> 2-byte disp override $1BC4 to cave
+  trampoline $034270 = `jmp $C6B4`. C6B4..C87A + CB0A..CC12 object-generic (A4-relative
+  + PRNG $5882; the 00FFxxxx byte-scan hits there are branch displacements, not refs).
+- Strong burp: 0098E4 -> ORIGINAL $B38E charge (was s212 B264 copy = basic burp on
+  press); release 0099B8 -> stub S3 $034280. B38E..B43E object-generic; the 0098F2
+  #B43E / 009910 #B47E compares are kept-original. B47E reads P1-scoped FF0241 => stub.
+- Fart: 0099CA -> ORIGINAL $B588 charge (was s212 B264 copy = regular burp); weak
+  release 009A9E -> stub S4 $0342E0. B588..B638 object-generic; 0099E2 #B638 /
+  009A00 #B678 kept-original. B76C reads FF0241 => stub. Must land WITH 009ABC.
+- Strong fart: 009ABC -> stub S5 $034320. B678 reads FF0241 => stub.
+Stubs S3/S4/S5 copy the handler's branch-free prefix verbatim, replace the FF0241
+compare with obj2-private FF0243, then JMP.L into the ORIGINAL object-generic branch
+bodies (spawn type A/B). FF067A=2 is written only by the strong releases (S3/S5).
+COOP2_SITE_COUNT stays **261** (4 auto sites re-classed to OVERRIDE, 4 rows edited);
+generator 0 errors. Stub layout: idle tramp $034270 (6 B), S3 $034280 (94 B),
+S4 $0342E0 (48 B), S5 $034320 (72 B) — free cave after the s214 rope tramp $03426C.
+
+Probe `tools/s218-coop2-f016.input` (GENESIS_COOP2=1, OBJ-TL 1BB8,067A,23C, capture-to
+9400 --capture-every 9400; P1 idle): S1 crouch-throw / S2 idle / S3 strong burp / S4 fart
+tap / S5 strong fart. Charge holds must outlast the charge anims into the loop (S3 HOLD
+C 90f — the B38E anims run ~6f x8 = ~48f to the B43E loop head; releasing at the #B43E
+BGT boundary takes the early/basic path). Deterministic (RUN_DONE state 94eff2f6b7e3c2ea):
+- `coop2-f016-spawned`: `[COOP2] obj2 ctx=` (ctx=$FF1B6E).
+- `coop2-f016-crouch-throw`: OBJ-TL `a=FF1BB8 v=00C93E` (ctx+48 low word = crouch-flick).
+- `coop2-f016-crouch-throw-ammo`: `a=FF023C v=00001F` (one crouch-throw drains ammo).
+- `coop2-f016-idle-fidget`: `a=FF1BB8 v=00C6CA` (idle fidget C6B4 script runs).
+- `coop2-f016-strong-burp`: `a=FF1BB8 v=004280` (S3 stub).
+- `coop2-f016-fart`: `a=FF1BB8 v=0042E0` (S4 stub).
+- `coop2-f016-strong-fart`: `a=FF1BB8 v=004320` (S5 stub).
+- `coop2-f016-strong-scroll`: `pc=034(2A0|32A) a=FF067A v=000002` (strong-release scroll).
+- `coop2-f016-nohalt`: no `HALT st=`; `coop2-f016-done`: `RUN_DONE frames=`.
+Action-variant VISUALS are judged by the f5 user play gate (s132). Win/Linux battery
+mirrors: 10 checks each; OFF-hash contract unchanged. s212 basic crouch/burp/throw +
+s214/s216 rope rows untouched.
+
 ## F-014 diagnosis + P2 device arm (s191)
 
 User play-test of the s190 build (2026-12-25): P2 unresponsive, P1 anim

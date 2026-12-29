@@ -1,0 +1,66 @@
+# s218 F-016 probe: guest-native obj2 (coop2) ACTION VARIANTS.
+# Env: GENESIS_COOP2=1 (legacy coop OFF). Prefix = s212 stable (attract -> START
+# -> crawl -> mode 0x10 field); coop2 installs after 120 stable gameplay frames,
+# stub spawns obj2 32px above P1's ground row. P1 stays IDLE the whole run so
+# every obj2 action is P2-driven (INDEP). Phases (PLAYER 2):
+#   S1 crouch-throw  -> HOLD DOWN + PRESS A  (expect CROUCH flick pose C93E, not
+#                       standing ACBE; ammo FF023C drains; stands up on release)
+#   S2 idle fidget   -> long idle tail (expect ctx+48 leaves copy range into the
+#                       C6B4 fidget script + PRNG FF0282 writes)
+#   S3 strong burp   -> HOLD C then RELEASE (expect charge B38E->B43E loop +
+#                       FF024E tone writes, then strong release S3/B47E spawn)
+#   S4 fart tap      -> HOLD DOWN + PRESS C tap (expect fart charge B588 then
+#                       weak release S4/B76C spawn type 0x0D; NO FF067A write)
+#   S5 strong fart   -> HOLD DOWN + HOLD C then RELEASE (expect charge B588->B638
+#                       loop, then strong release S5/B678; FF067A=2 marker)
+# Taps (env): GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1B84,1BB8,1BC4,23C,23E,067A,0282
+#   (obj2 ctx FF1B6E => ctx+0x16=1B84, ctx+0x48 low=1BB8, ctx+0x56=1BC4).
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+# settle window: install (120f stable) + stub spawn + fall + 8f episode
+WAIT 500
+PLAYER 2
+# S1 crouch-throw (hold DOWN so the crouch-flick pose is observable)
+HOLD DOWN
+WAIT 40
+PRESS A 6
+WAIT 140
+RELEASE DOWN
+WAIT 60
+# S2 idle fidget (no input; obj2 re-enters idle after stand-up)
+WAIT 400
+# S3 strong burp (hold C well into the charge loop — the B38E charge anims run
+# ~6f apart x8 = ~48f to reach the B43E loop head; release must land AFTER the
+# loop advances ctx+48 past the #B43E BGT compare, else it is the early/basic path)
+HOLD C
+WAIT 90
+RELEASE C
+WAIT 140
+# S4 fart tap (crouch + short C tap -> weak fart release)
+HOLD DOWN
+WAIT 30
+PRESS C 6
+WAIT 140
+RELEASE DOWN
+WAIT 60
+# S5 strong fart (crouch + hold C into charge loop, then release)
+HOLD DOWN
+WAIT 30
+HOLD C
+WAIT 70
+RELEASE C
+WAIT 140
+RELEASE DOWN
+WAIT 60
+# idle tail for completion / resume taps
+WAIT 200
+PLAYER 1
+WAIT 2
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints.

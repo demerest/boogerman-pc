@@ -77,17 +77,46 @@ const CLS_NAME = {
  * 0x008778 release-compare must test against C1 so the DOWN-released branch is
  * reachable (the idle-redirected handler 0x0325E4 > 0xBA12 always took bge). */
 const C0 = 0x034220, C1 = 0x034250;
+/* s218 F-016: idle-sway trampoline (jmp the original idle fidget C6B4, which is
+ * object-generic). The idle script's tail branch 00A558 bra.w C6B4 is a 16-bit
+ * branch that cannot reach C6B4 from the copy (s214 hazard class), so redirect
+ * it to the cave trampoline. disp is computed from the COPY pc (regen-safe). */
+const IDLE_TRAMP = 0x034270;
+const IDLE_BRANCH_SRC = 0x00a558;
+const IDLE_DISP = (IDLE_TRAMP - (IDLE_BRANCH_SRC + DELTA + 2)) & 0xffff;
 const OVERRIDES = {
-  0x0098e4: { byteOff: 2, newBytes: word4(0x0333b6), cls: CLS.CONT_OVERRIDE }, // burp held-C -> B264 copy (restart in-cut chain)
+  // s218 F-016 §3: burp held-C -> ORIGINAL B38E charge chain (was s212 stopgap
+  // B264 copy, which fired the basic burp on press and skipped the charge/hold-
+  // release strong-burp path). B38E..B43E is object-generic; the 0098F2 #B43E /
+  // 009910 #B47E compares are kept-original so the ordering matches P1.
+  0x0098e4: { byteOff: 2, newBytes: word4(0x00b38e), cls: CLS.CONT_OVERRIDE }, // burp held-C -> B38E charge (strong burp)
   0x008664: { byteOff: 2, newBytes: word4(C0),       cls: CLS.CONT_OVERRIDE }, // crouch pose -> C0
   0x008682: { byteOff: 2, newBytes: word4(C0),       cls: CLS.CONT_OVERRIDE }, // crouch variant -> C0
   0x008612: { byteOff: 2, newBytes: word4(C0),       cls: CLS.CONT_OVERRIDE }, // crouch continuation -> C0
   0x008630: { byteOff: 2, newBytes: word4(C0),       cls: CLS.CONT_OVERRIDE }, // crouch continuation -> C0
   0x008796: { byteOff: 2, newBytes: word4(C1),       cls: CLS.CONT_OVERRIDE }, // stand-up handler -> C1
   0x008778: { byteOff: 2, newBytes: word4(C1),       cls: CLS.CONT_OVERRIDE }, // release-compare -> C1 (new site)
-  0x0099ca: { byteOff: 2, newBytes: word4(0x0333b6), cls: CLS.CONT_OVERRIDE }, // crouch-burp -> B264 copy
-  0x009f9c: { byteOff: 2, newBytes: word4(0x032e10), cls: CLS.CONT_OVERRIDE }, // crouch-throw -> ACBE copy
-  0x009fae: { byteOff: 2, newBytes: word4(0x032dd8), cls: CLS.CONT_OVERRIDE }, // crouch-throw -> AC86 copy
+  // s218 F-016 §4: crouch-burp (fart) -> ORIGINAL B588 charge chain (was s212
+  // stopgap B264 copy = regular burp, so no fart). B588..B638 object-generic.
+  // Must land WITH 009A9E/009ABC (the release handlers) or obj2 stalls in the
+  // 0099D8 loop with an idle-redirected pose.
+  0x0099ca: { byteOff: 2, newBytes: word4(0x00b588), cls: CLS.CONT_OVERRIDE }, // crouch-burp -> B588 fart charge
+  // s218 F-016 §1: crouch-throw POSE -> ORIGINAL C93E/C87E crouch-flick scripts
+  // (was s212 ACBE/AC86 copies = the STANDING flick chains). C93E/C87E are
+  // object-generic (only shared FF027A/7C effect staging); no numeric compare
+  // targets them; the chain ends in the A96A hold (< C1) so DOWN-release stands up.
+  0x009f9c: { byteOff: 2, newBytes: word4(0x00c93e), cls: CLS.CONT_OVERRIDE }, // crouch-throw -> C93E crouch-flick
+  0x009fae: { byteOff: 2, newBytes: word4(0x00c87e), cls: CLS.CONT_OVERRIDE }, // crouch-throw -> C87E crouch-flick
+  // s218 F-016 §3/§4/§5: the strong-burp / fart-weak / strong-fart RELEASE
+  // handlers (B47E/B76C/B678) read P1-scoped FF0241 to pick the projectile type,
+  // so they are NOT object-generic => cave stubs S3/S4/S5 (prefix copied verbatim,
+  // FF0241->FF0243 obj2-private, jmp into the original object-generic branch
+  // bodies). Written by boogerman_coop2_install (tools/s218-f016-stubs.py).
+  0x0099b8: { byteOff: 2, newBytes: word4(0x034280), cls: CLS.CONT_OVERRIDE }, // strong-burp release -> S3
+  0x009a9e: { byteOff: 2, newBytes: word4(0x0342e0), cls: CLS.CONT_OVERRIDE }, // fart weak release -> S4
+  0x009abc: { byteOff: 2, newBytes: word4(0x034320), cls: CLS.CONT_OVERRIDE }, // strong-fart release -> S5
+  // s218 F-016 §2: idle-sway tail branch -> cave trampoline (2-byte disp override).
+  0x00a558: { byteOff: 2, newBytes: [(IDLE_DISP >> 8) & 0xff, IDLE_DISP & 0xff], cls: CLS.CONT_OVERRIDE }, // idle bra C6B4 -> tramp
   // s216 F-018 (+F-019): rope hang/climb/turn/slide handlers. The 009CD4 on-rope
   // loop exits ONLY when the handler sets ctx+4C=-1 (jsr $49AA); the idle hub never
   // does, so idle-redirecting these froze obj2 on the rope (multi-rope tip-to-tip).

@@ -7125,3 +7125,76 @@ insertion code is a no-op safety net).
     ~21 idle-redirect sites), then F-017 world interaction (hurt/items/jump-pad/
     checkpoint) + re-check F-020 fart-fly once pepper pickup works.
 
+## s218 — F-016 action repertoire FIXED (crouch-throw/idle/strong-burp/fart/strong-fart)
+  * Deep RE delegated to the paid DeepSeek worker (re-worker-paid, Agent tool,
+    BACKGROUND; privacy override => paid not free, per s211 standing authorization).
+    Main thread VERIFIED the report via a desync-proof ROM byte-scan (00FFxxxx
+    absolute-operand scan) + capstone + site-table cross-check BEFORE integrating
+    (treat output as evidence, not truth). All worker claims held.
+  * ROOT CAUSE (all 5 F-016 symptoms, one mechanism = the s212/s216 idle-redirect
+    pathology at the action-VARIANT handlers): (1) crouch-throw POSE — s212 pointed
+    009F9C/009FAE at the STANDING flick chains (ACBE/AC86 copies 0x032E10/0x032DD8)
+    instead of the crouch-flick scripts C93E/C87E. (2) idle sway — the idle fidget
+    tail 00A558 `bra.w C6B4` was BRANCH_IDLE'd (the C6B4..C87A fidget + CB0A..CC12
+    PRNG branch never ran; obj2 looped the short A492 intro). (3) strong burp — s212
+    pointed held-C 0098E4 at the basic-burp B264 copy 0x0333B6, so the B38E charge /
+    hold-release path never ran (basic burp on press); release 0099B8 idle-redirected.
+    (4) fart — s212 pointed crouch-burp 0099CA at the regular-burp B264 copy (no fart);
+    weak release 009A9E idle-redirected. (5) strong fart — 009ABC idle-redirected.
+    The release handlers B47E/B76C/B678 read P1-scoped FF0241 (projectile-TYPE select)
+    => NOT object-generic => cave stubs required (not restore-original).
+  * FIX (guest-native; P1 bytes untouched; OFF installs nothing):
+    (1) generator OVERRIDES (tools/s188-gen-sites.mjs): restore original object-generic
+    handlers 009F9C->C93E, 009FAE->C87E (crouch-flick; only shared FF027A/7C staging,
+    no numeric compare targets them, chain ends A96A hold < C1 so DOWN-release stands
+    up), 0098E4->B38E (burp charge), 0099CA->B588 (fart charge); release rows
+    0099B8->S3 0x034280, 009A9E->S4 0x0342E0, 009ABC->S5 0x034320; idle 00A558 2-byte
+    disp override $1BC4 -> cave trampoline 0x034270 = `jmp C6B4` (16-bit branch cannot
+    reach C6B4 from the copy — s214 hazard class). Kept-original numeric compares
+    0098F2 #B43E / 009910 #B47E / 0099E2 #B638 / 009A00 #B678 (DEAD_CMP) make the
+    restore ordering match P1. 0099CA must land WITH 009A9E/009ABC (else obj2 stalls
+    in the 0099D8 loop with an idle pose).
+    (2) tools/s218-f016-stubs.py (NEW): generates S3/S4/S5 + idle tramp by copying each
+    handler's branch-free ROM prefix VERBATIM, replacing the FF0241 compare with
+    obj2-private FF0243, then JMP.L into the ORIGINAL object-generic branch bodies
+    (spawn type A/B; end B37E completion). Self-checks prefix branch-free + P1-flag-free;
+    byte-identical-to-ROM check PASSED (idle 6 B, S3 94 B, S4 48 B, S5 72 B). Layout in
+    free cave after the s214 rope tramp 03426C. FF067A=2 written only by strong releases.
+    (3) boogerman_coop2.c: 4 #defines + 4 stub arrays + install writes. Regenerated
+    boogerman_coop2_sites.h: site count stays 261 (4 auto sites re-classed to OVERRIDE,
+    4 rows edited), 0 errors; diff vs backup = ONLY the 8 intended rows.
+  * PROBE PROOF (tools/s218-coop2-f016.input, GENESIS_COOP2=1, OBJ-TL 1BB8,067A,23C,
+    capture-to 9400 --capture-every 9400, P1 idle; log native/captures-us/s218f016.log):
+    ctx+48 low word (FF1BB8) = C93E crouch-flick (C952 anim hold x262) / C6CA idle
+    fidget / B38E->004280 (S3) / B588->0042E0 (S4) / 004320 (S5); FF067A=2 @pc=0342A0
+    (S3) + 03432A (S5); ammo FF023C 0x20->1F (crouch-throw); no HALT; RUN_DONE
+    frames=9401 state=94eff2f6b7e3c2ea (deterministic). obj2 ctx=FF1B6E.
+  * BATTERY: +10 coop2-f016 checks/platform (spawned/crouch-throw/crouch-throw-ammo/
+    idle-fidget/strong-burp/fart/strong-fart/strong-scroll/nohalt/done). Win 138 checks
+    134 PASS + ONLY the 4 pre-existing hybrid-drift FAILs (Next Work 8); Linux 124/124
+    ALL PASS. OFF f13000 hash EXACT both 85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C.
+    Logs native/captures-us/battery-win-s218.log + /tmp/battery-linux-s218.log.
+  * PITFALLS: (1) STALE LINUX BINARY — first Linux run FAILED the 6 handler-pointer
+    checks because build-linux/BoogermanEngine predated the coop2.c edit (rebuilt Win
+    only); its log showed the OLD standing crouch-throw 002E10, no C93E. Rebuild BOTH
+    platforms (build-linux.sh) before the Linux battery; the FAILs were a stale-binary
+    artifact, NOT a regression. (2) PROBE CHARGE-HOLD TIMING — the B38E burp charge
+    anims run ~6f apart x8 = ~48f to the B43E loop head; releasing C at the #B43E BGT
+    boundary (ctx+48==B43E, not >) takes the early/basic path 0098CC->B2A6. HOLD C must
+    outlast the anims into the loop (S3 50->90f, S5 50->70f) to fire the strong release.
+    (3) ROM byte-scan FALSE POSITIVES — the idle fidget's 00FFxxxx hits (FF8A39/FFDC30/
+    FFDC39) are branch DISPLACEMENTS (6d00ffdc blt.w / 6a00ff8a bpl.w), not absolute
+    refs; capstone confirmed zero actual FF refs (object-generic). Odd-aligned hits are
+    always false. (4) a verify-script BRA.W read bug (disp is bytes[2:4], not [0:2])
+    briefly mis-reported the 00A558 target; worker was correct (bra.w C6B4).
+  * RESIDUAL: F-016 VISUAL feel awaits the f5 user play re-gate (s132: markers alone
+    don't prove feel). 21-site backlog classified (RAM_MAP s218): F-017 hurt/death =
+    00A08E/00A12A/00A208/00A29E/00A352; jump-pad = 009396 (also a numeric-compare hazard
+    009382 #CC72); flush 008848 + level-exit 009648 block + door/pipe 0083E2/00845A/
+    0084B4/0087F8 + 6-button 008340 + level-return 00837C + attract 00A396 = other /
+    unreachable-for-obj2 (deferred). F-020 fart-fly re-check queued with F-017 items.
+  * Docs: FEEDBACK F-016 (fixed s218), ROADMAP CURRENT (s218), RAM_MAP s218, ANCHORS
+    "f6 (s218)". Tooling: s218-f016-stubs.py, s218-coop2-f016.input. playable/ refreshed.
+  * => Next: f5 USER PLAY RE-GATE (F-016 action variants); then F-017 world interaction
+    (hurt/items/jump-pad/checkpoint) + re-check F-020 fart-fly once pepper pickup works.
+

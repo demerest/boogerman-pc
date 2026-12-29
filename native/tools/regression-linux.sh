@@ -459,6 +459,29 @@ if grep -q 'HALT st=' "$CAP/s212act.log"; then nh=1; else nh=0; fi
 check coop2-actions-nohalt $nh
 grep -q 'RUN_DONE frames=' "$CAP/s212act.log"; check coop2-actions-done $?
 
+# --- s218 F-016: coop2 action variants (mirrors Win) -----------------------
+# crouch-throw pose / idle sway / strong burp / fart / strong fart. s218 restores
+# the original object-generic handlers (C93E/C87E crouch-flick, B38E burp charge,
+# B588 fart charge, C6B4 idle fidget via 034270 trampoline) + cave stubs S3/S4/S5
+# for the release handlers reading P1-scoped FF0241 (stubs read obj2 FF0243).
+# KEY: ctx+48 low word (FF1BB8) = C93E / C6CA / 004280 S3 / 0042E0 S4 / 004320 S5;
+# FF067A=2 strong-release scroll marker (S3/S5). Feel judged by f5 user play gate.
+echo '== s218 F-016: coop2 action variants: crouch-throw/idle/strong-burp/fart/strong-fart =='
+GENESIS_COOP2=1 GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1BB8,067A,23C \
+  "$E" "$U" --input-script "$R/native/tools/s218-coop2-f016.input" --capture-out "$CAP/s218f016" --capture-to 9400 --capture-every 9400 > "$CAP/s218f016.log" 2>&1
+grep -E 'COOP2' "$CAP/s218f016.log" | head -8
+grep -q '\[COOP2\] obj2 ctx=' "$CAP/s218f016.log"; check coop2-f016-spawned $?
+grep -q 'a=FF1BB8 v=00C93E' "$CAP/s218f016.log"; check coop2-f016-crouch-throw $?
+grep -q 'a=FF023C v=00001F' "$CAP/s218f016.log"; check coop2-f016-crouch-throw-ammo $?
+grep -q 'a=FF1BB8 v=00C6CA' "$CAP/s218f016.log"; check coop2-f016-idle-fidget $?
+grep -q 'a=FF1BB8 v=004280' "$CAP/s218f016.log"; check coop2-f016-strong-burp $?
+grep -q 'a=FF1BB8 v=0042E0' "$CAP/s218f016.log"; check coop2-f016-fart $?
+grep -q 'a=FF1BB8 v=004320' "$CAP/s218f016.log"; check coop2-f016-strong-fart $?
+grep -qE 'pc=034(2A0|32A) a=FF067A v=000002' "$CAP/s218f016.log"; check coop2-f016-strong-scroll $?
+if grep -q 'HALT st=' "$CAP/s218f016.log"; then nh=1; else nh=0; fi
+check coop2-f016-nohalt $nh
+grep -q 'RUN_DONE frames=' "$CAP/s218f016.log"; check coop2-f016-done $?
+
 echo '== co-op ON + P2-only route: P2 edges land in the guest joy block =='
 printf '[coop]\nmode = 1\n' > "$INI"
 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E \

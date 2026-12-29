@@ -758,6 +758,35 @@ Check 'coop2-actions-nohalt' (-not [bool](Select-String -Path "$cap\s212act.log"
 Check 'coop2-actions-done' ([bool](Select-String -Path "$cap\s212act.log" -Pattern 'RUN_DONE frames='))
 ClearGenesisEnv
 
+# s218 F-016: coop2 action VARIANTS — crouch-throw pose / idle sway / strong burp /
+# fart / strong fart. The s212 stopgaps pointed crouch-throw at the STANDING flick
+# chains (ACBE/AC86) and crouch-burp at the regular burp (B264); the charge/hold-
+# release variants were idle-redirected. s218 restores the original object-generic
+# handlers (C93E/C87E crouch-flick, B38E burp charge, B588 fart charge, C6B4 idle
+# fidget via the 034270 trampoline) and adds cave stubs S3/S4/S5 for the release
+# handlers that read P1-scoped FF0241 (the stubs read obj2-private FF0243). Probe
+# s218-coop2-f016.input: P2 does each variant (P1 idle). KEY: ctx+48 low word
+# (FF1BB8) = C93E crouch-flick / C6CA idle fidget / 004280 S3 / 0042E0 S4 / 004320
+# S5; FF067A=2 is the strong-release scroll marker (S3/S5 only). Visual feel is
+# judged by the f5 user play gate (s132: markers alone don't prove feel).
+echo '== s218 F-016: coop2 action variants: crouch-throw/idle/strong-burp/fart/strong-fart =='
+$env:GENESIS_COOP2 = '1'
+$env:GENESIS_RUN_DONE = '1'
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '1BB8,067A,23C'
+& $E $U --input-script "$nat\tools\s218-coop2-f016.input" --capture-out "$cap\s218f016" --capture-to 9400 --capture-every 9400 > "$cap\s218f016.log" 2>&1
+Show "$cap\s218f016.log" 'COOP2' 8
+Check 'coop2-f016-spawned' ([bool](Select-String -Path "$cap\s218f016.log" -Pattern '\[COOP2\] obj2 ctx='))
+Check 'coop2-f016-crouch-throw' ([bool](Select-String -Path "$cap\s218f016.log" -Pattern 'a=FF1BB8 v=00C93E'))
+Check 'coop2-f016-crouch-throw-ammo' ([bool](Select-String -Path "$cap\s218f016.log" -Pattern 'a=FF023C v=00001F'))
+Check 'coop2-f016-idle-fidget' ([bool](Select-String -Path "$cap\s218f016.log" -Pattern 'a=FF1BB8 v=00C6CA'))
+Check 'coop2-f016-strong-burp' ([bool](Select-String -Path "$cap\s218f016.log" -Pattern 'a=FF1BB8 v=004280'))
+Check 'coop2-f016-fart' ([bool](Select-String -Path "$cap\s218f016.log" -Pattern 'a=FF1BB8 v=0042E0'))
+Check 'coop2-f016-strong-fart' ([bool](Select-String -Path "$cap\s218f016.log" -Pattern 'a=FF1BB8 v=004320'))
+Check 'coop2-f016-strong-scroll' ([bool](Select-String -Path "$cap\s218f016.log" -Pattern 'pc=034(2A0|32A) a=FF067A v=000002'))
+Check 'coop2-f016-nohalt' (-not [bool](Select-String -Path "$cap\s218f016.log" -Pattern 'HALT st='))
+Check 'coop2-f016-done' ([bool](Select-String -Path "$cap\s218f016.log" -Pattern 'RUN_DONE frames='))
+ClearGenesisEnv
+
 echo '== engine co-op ON + P2-only route: P2 edges land in the guest joy block =='
 # taps FF0504 (held) / FF050A (prev) / FF050E (rising-edge change). coop-p2.input
 # presses RIGHT@400, B@2200, C@2400, DOWN@2600, UP@2800 on P2 only.

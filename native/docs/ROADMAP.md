@@ -224,19 +224,25 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
-**CURRENT (s217, 2026-12-29):** the active initiative is guest-native 2P co-op
+**CURRENT (s218, 2026-12-29):** the active initiative is guest-native 2P co-op
 (3f). F-015 core USER-VERIFIED FIXED (s212/s213). **F-018 rope FREEZE fully FIXED +
-USER-VERIFIED** (single-rope s214/s215; multi-rope P2-only s216, user-verified s217:
-tip-to-tip no crash, animation correct). **F-019 fast-slide FIXED + USER-VERIFIED
-s217.** NEW **F-020 fart-fly (pepper) does not work** — likely gated by F-017 item
+USER-VERIFIED** (single-rope s214/s215; multi-rope P2-only s216, user-verified s217).
+**F-019 fast-slide FIXED + USER-VERIFIED s217.** **F-016 action repertoire FIXED s218**
+(crouch-throw pose / idle sway / strong burp / fart / strong fart): same idle-redirect
+pathology as s212/s216 — restored the original object-generic handlers (C93E/C87E
+crouch-flick, B38E burp charge, B588 fart charge, C6B4 idle fidget via 034270 trampoline)
++ cave stubs S3/S4/S5 for the release handlers that read P1-scoped FF0241 (stubs read
+obj2-private FF0243). Probe-proven headless (ctx+48 = C93E/C6CA/004280/0042E0/004320,
+FF067A=2 strong-release, no HALT); battery +10 coop2-f016 checks/platform; site count
+stays 261; OFF-hash contract unchanged. **F-016 visual feel awaits the f5 user play
+re-gate.** NEW **F-020 fart-fly (pepper) does not work** — likely gated by F-017 item
 pickup (P2 can't get pepper); verify whether the fart-fly action itself also needs
-fixing once items work. Ordered next: **(1) F-016 action repertoire** (crouch-throw
-pose / idle sway / strong burp / fart / strong fart); **(2) F-017 world interaction**
-(hurt / items / jump pad / checkpoint) + re-check F-020 fart-fly. Each slice: RE ->
-harness verify -> guest-native fix -> battery Win+Linux -> f5 user play gate.
-Camera-leash CLOSED (user accepts P1-follow). **USER DECISION (s213): FULL PARTNER IN
-ONE GO — all fixed before co-op ships.** See FEEDBACK F-016/017/018/019/020 + 3f f6 +
-SESSIONS s213-s217.
+fixing once items work. Ordered next: **(1) F-017 world interaction** (hurt / items /
+jump pad / checkpoint) + re-check F-020 fart-fly; then the f5 user play gate closes
+F-016/F-017. Each slice: RE -> harness verify -> guest-native fix -> battery Win+Linux
+-> f5 user play gate. Camera-leash CLOSED (user accepts P1-follow). **USER DECISION
+(s213): FULL PARTNER IN ONE GO — all fixed before co-op ships.** See FEEDBACK
+F-016/017/018/019/020 + 3f f6 + SESSIONS s213-s218.
 
 **USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before
 anything else proceeds — F-011 reopen residual (missing/scattered parts on

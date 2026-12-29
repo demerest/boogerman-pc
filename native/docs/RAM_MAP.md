@@ -3256,3 +3256,43 @@ from-boot empty .sav) + OBJ-TL taps + capstone; fix headless-verified via a fram
   the rope to ground (copy-of-008EA4/008EC0); no HALT, no re-freeze; P1 unaffected.
   F-019: pc=031FCE(009E7C) writes ctx+48=$C608. Replay/route confidential (gitignored),
   not committed; no replay-based battery check. Acceptance = this proof + f5 user gate.
+
+## s218 (2026-12-29) — F-016 action repertoire: variant handlers + FF0241 projectile-type flag
+
+Proven via ROM byte-scan (desync-proof 00FFxxxx absolute-operand scan) + capstone +
+OBJ-TL taps on tools/s218-coop2-f016.input. Same idle-redirect pathology as s212/s216.
+- Crouch-throw POSE scripts: $C93E (anims 0x1df-0x1e6; FF0240!=1 branch) / $C87E
+  (anims 0xb0-0xb2; FF0240==1 branch). Object-generic (only shared FF027A/7C effect
+  staging). Sites 009F9C/009FAE (s212 had pointed them at the STANDING flick ACBE/AC86).
+  Both end `bra $BA04` -> `bra $A96A` (in-cut hold). Wait loop 009FBC-00A020 only
+  `tst $4c(a4); bmi 008612` — no numeric ctx+48 compare on C93E/C87E.
+- Idle fidget: $C6B4..$C87A (anims 0x7d-0xaf, ctx+0x54 countdown) + PRNG branch
+  $CB0A..$CC12 (jsr $5882, seed FF0282). Object-generic (A4-relative; the 00FFxxxx
+  byte-scan hits are branch DISPLACEMENTS 6d00ffdc/6a00ff8a, not absolute refs). Tail
+  00A558 `bra.w $C6B4` (16-bit, cannot reach from copy) -> cave trampoline $034270.
+- Burp charge $B38E..$B43E (anims 0x27-0x2e) + loop $B43E (writes shared FF024E tone
+  lock). Fart charge $B588..$B638 (anims 0xde-0xe5) + loop $B638 (FF024E). Both
+  object-generic. Compares 0098F2 #B43E / 009910 #B47E / 0099E2 #B638 / 009A00 #B678
+  are kept-original (DEAD_CMP). Charge anims run ~6f apart x8 = ~48f to the loop head;
+  a release at the #B43E BGT boundary takes the early/basic path (0098CC -> B2A6).
+- RELEASE handlers read P1-scoped FF0241 => NOT object-generic => cave stubs:
+  $B47E strong-burp (cmpi FF0241 @00B4C6; A=00B4D2 spawn 0x0B / B=00B51C spawn 0x1F),
+  $B678 strong-fart (cmpi @00B6AA; A=00B6B6 spawn 0x0E / B=00B700 spawn 0x1F),
+  $B76C fart-weak (cmpi @00B786; A=00B792 spawn 0x0D / B=00B7DC spawn 0x1E).
+  FF0241 = projectile-TYPE select (writers 000AB8/005642/00F036=1, clears 00A050/
+  00A110/00A176=0 hurt path); obj2 privatized word = FF0243 (zeroed at spawn => branch A).
+  Stubs S3 $034280 / S4 $0342E0 / S5 $034320 copy the branch-free ROM prefix verbatim,
+  cmpi FF0243, jmp the original A/B bodies (object-generic past the compare; end B37E).
+  FF067A=2 written ONLY by strong releases (B47E/B678 prefix), never B76C — a marker.
+- FIX sites: 009F9C->C93E, 009FAE->C87E, 0098E4->B38E, 0099CA->B588, 0099B8->S3,
+  009A9E->S4, 009ABC->S5, 00A558 disp->034270. Site count stays 261. Stubs generated
+  by tools/s218-f016-stubs.py (byte-identical to ROM prefix, self-checked).
+- PROOF (OBJ-TL 1BB8=ctx+48 low word, 067A, 23C): ctx+48 = C93E (crouch-flick, C952
+  anim hold x262) / C6CA (idle fidget) / B38E->004280 (S3) / B588->0042E0 (S4) /
+  004320 (S5); FF067A=2 @pc=0342A0 (S3) & 03432A (S5); ammo FF023C 0x20->1F (crouch-
+  throw); no HALT; RUN_DONE frames=9401 state=94eff2f6b7e3c2ea. Battery +10 coop2-f016
+  checks/platform. Visual feel awaits f5 user play gate. 21-site backlog classified:
+  F-017 hurt/death = 00A08E/00A12A/00A208/00A29E/00A352; jump-pad = 009396 (also a
+  numeric-compare hazard 009382 #CC72); flush 008848 + level-exit 009648 block +
+  door/pipe 0083E2/00845A/0084B4/0087F8 + 6-button 008340 + level-return 00837C +
+  attract 00A396 = other/unreachable-for-obj2 (deferred).
