@@ -88,6 +88,29 @@ const OVERRIDES = {
   0x0099ca: { byteOff: 2, newBytes: word4(0x0333b6), cls: CLS.CONT_OVERRIDE }, // crouch-burp -> B264 copy
   0x009f9c: { byteOff: 2, newBytes: word4(0x032e10), cls: CLS.CONT_OVERRIDE }, // crouch-throw -> ACBE copy
   0x009fae: { byteOff: 2, newBytes: word4(0x032dd8), cls: CLS.CONT_OVERRIDE }, // crouch-throw -> AC86 copy
+  // s216 F-018 (+F-019): rope hang/climb/turn/slide handlers. The 009CD4 on-rope
+  // loop exits ONLY when the handler sets ctx+4C=-1 (jsr $49AA); the idle hub never
+  // does, so idle-redirecting these froze obj2 on the rope (multi-rope tip-to-tip).
+  // RESTORE THE ORIGINAL above-cut pointers (do NOT cave-copy): the handlers are
+  // object-generic (pure (a4) ctx + jsr $4b8c/$49aa/$49b0/$d21c; no FFxxxx absolute
+  // in 00BA00..00C620) AND the state machine compares ctx+48 NUMERICALLY against the
+  // kept original constants (009D68/009DCA/009E02 cmpi.l #$c45c,$48) — a cave
+  // 0x03xxxx address would break that ordering (the s212 008778 hazard). 009CAA /
+  // 009E42 are new no-op rows: the s70 disasm desync (dc.w D36C) left them un-site'd,
+  // so the copy already holds the original bytes (why the rope hang works today);
+  // made explicit so a future regen cannot idle-redirect them.
+  0x009ace: { byteOff: 2, newBytes: word4(0x00ba92), cls: CLS.CONT_OVERRIDE }, // slide pose
+  0x009b08: { byteOff: 2, newBytes: word4(0x00ba20), cls: CLS.CONT_OVERRIDE }, // slide pose
+  0x009b26: { byteOff: 2, newBytes: word4(0x00ba92), cls: CLS.CONT_OVERRIDE }, // slide pose
+  0x009caa: { byteOff: 2, newBytes: word4(0x00c45c), cls: CLS.CONT_OVERRIDE }, // hang (no-op row)
+  0x009cc6: { byteOff: 2, newBytes: word4(0x00bb04), cls: CLS.CONT_OVERRIDE }, // climb
+  0x009d56: { byteOff: 2, newBytes: word4(0x00c55c), cls: CLS.CONT_OVERRIDE }, // turn
+  0x009d86: { byteOff: 2, newBytes: word4(0x00bc8e), cls: CLS.CONT_OVERRIDE }, // climb (f9933 freeze trigger)
+  0x009db8: { byteOff: 2, newBytes: word4(0x00c55c), cls: CLS.CONT_OVERRIDE }, // turn
+  0x009de8: { byteOff: 2, newBytes: word4(0x00bc8e), cls: CLS.CONT_OVERRIDE }, // climb
+  0x009e06: { byteOff: 2, newBytes: word4(0x00c45c), cls: CLS.CONT_OVERRIDE }, // hang
+  0x009e42: { byteOff: 2, newBytes: word4(0x00c580), cls: CLS.CONT_OVERRIDE }, // rope-top/slide (no-op row)
+  0x009e7c: { byteOff: 2, newBytes: word4(0x00c608), cls: CLS.CONT_OVERRIDE }, // fast-slide (F-019)
 };
 
 /* ---- parse ---- */

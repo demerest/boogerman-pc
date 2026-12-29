@@ -613,6 +613,20 @@ is the user's confidential replay, not reproducible from the repo); acceptance =
 s214 fingerprint-matched replay proof (matches to execution 5933, diverges there with
 NO HALT, obj2 resume=$034266 trampoline+6) + the f5 user play gate. OFF-hash unchanged.
 
+## Co-op guest-native object 2 f6 (s216 — F-018 multi-rope P2-only + F-019 fast-slide)
+
+Root cause: the on-rope hang/climb loop `009CD4` exits only when its handler sets
+ctx+4C=-1; the generator idle-redirected 10 rope handler sets (CONT_IDLE->0x0325E4) and
+the idle hub never does => obj2 froze on the rope (f9933 trigger 009D86 climb $BC8E).
+Fix: site CONT_OVERRIDE RESTORES ORIGINAL object-generic handler pointers (NOT cave —
+the state machine compares ctx+48 numerically vs kept constants 009D68/009DCA/009E02):
+009ACE/009B26=$BA92, 009B08=$BA20, 009CAA/009E06=$C45C, 009CC6=$BB04, 009D56/009DB8=$C55C,
+009D86/009DE8=$BC8E, 009E42=$C580, 009E7C=$C608 (F-019). COOP2_SITE_COUNT 259 -> **261**,
+generator 0 errors. No new battery check (repro = user's confidential replay/route, not
+repo-reproducible); acceptance = s216 headless proof (f9933 ctx+48=$BC8E, completion
+ctx+4C=FFFF x92, X climbs 0x0A03->0x0F37, transitions to ground, no HALT) + f5 user gate.
+OFF-hash unchanged. s214 trampoline + s212 crouch/burp/throw rows untouched.
+
 ## F-014 diagnosis + P2 device arm (s191)
 
 User play-test of the s190 build (2026-12-25): P2 unresponsive, P1 anim

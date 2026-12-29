@@ -224,19 +224,18 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
-**CURRENT (s215, 2026-12-29):** the active initiative is guest-native 2P co-op
-(3f). F-015 core USER-VERIFIED FIXED (s212/s213). F-018 single-rope both-player
-HALT FIXED s214 + USER-VERIFIED s215 (rope tip no longer freezes; play continues).
-Ordered next: **(1) F-018 REMAINDER — multi-rope tip-to-tip P2-only control freeze**
-(distinct obj2-local stall, NOT the below-cut branch class — that guess RETRACTED
-s215; repro logs_multiple_slimy_ropes.zip provided, game-breaker, TOP PRIORITY);
-**(2) F-019 rope fast-slide (DOWN) wrong animation** (speed works; same above-cut
-anim family as F-016); **(3) F-016 action repertoire** (crouch-throw pose / idle
-sway / strong burp / fart / strong fart); **(4) F-017 world interaction** (hurt /
-items / jump pad / checkpoint). Each slice: RE -> harness verify -> guest-native fix
--> battery Win+Linux -> f5 user play gate. Camera-leash CLOSED (user accepts
+**CURRENT (s216, 2026-12-29):** the active initiative is guest-native 2P co-op
+(3f). F-015 core USER-VERIFIED FIXED (s212/s213). **F-018 rope FREEZE fully FIXED**
+(single-rope both-player HALT s214, user-verified s215; multi-rope P2-only s216 —
+idle-redirected rope climb handler, restored original object-generic handler
+pointers via CONT_OVERRIDE; headless-proven obj2 climbs + transitions, no HALT).
+**F-019 rope fast-slide wrong animation FIXED s216** (same rope-handler restore,
+009E7C->$C608). Ordered next: **(1) F-016 action repertoire** (crouch-throw pose /
+idle sway / strong burp / fart / strong fart); **(2) F-017 world interaction** (hurt
+/ items / jump pad / checkpoint). Each slice: RE -> harness verify -> guest-native
+fix -> battery Win+Linux -> f5 user play gate. Camera-leash CLOSED (user accepts
 P1-follow). **USER DECISION (s213): FULL PARTNER IN ONE GO — all fixed before co-op
-ships.** See FEEDBACK F-016/017/018/019 + 3f f6 + SESSIONS s213/s214/s215.
+ships.** See FEEDBACK F-016/017/018/019 + 3f f6 + SESSIONS s213/s214/s215/s216.
 
 **USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before
 anything else proceeds — F-011 reopen residual (missing/scattered parts on

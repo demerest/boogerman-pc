@@ -7033,8 +7033,10 @@ insertion code is a no-op safety net).
     same above-cut anim family as F-016).
   * User provided a NEW replay capturing BOTH complaints:
     playable/boogerman-engine-win64/logs_multiple_slimy_ropes.zip (255466 B; the 4
-    feedback files; .sav is 8192 B = a save-state attachment, unlike F-018's empty
-    .sav). Confirmed present + listed; NOT yet extracted/analyzed (docs-only turn).
+    feedback files). CORRECTION (s216): the .sav is 0 B (empty) — a FROM-BOOT session
+    of 10727 executions, NOT a save-state attachment (the earlier "8192 B save" note
+    was a misread of the zip listing). Confirmed present + listed; not analyzed in
+    this docs-only turn.
   * FEEDBACK: F-018 status updated (single-rope fixed+verified; multi-rope P2-only
     remains, top priority; retracted the same-class guess); NEW F-019 (rope fast-slide
     DOWN wrong animation). ROADMAP CURRENT (s215) re-ordered: (1) F-018 multi-rope
@@ -7042,8 +7044,63 @@ insertion code is a no-op safety net).
     interaction.
   * No code change; no battery run; no make-playable (docs-only receipt). Work NOT
     started (user: "Document. Don't start any actual work yet").
-  * => Next: s216 = F-018 multi-rope P2-only freeze RE (replay-driven, paid worker or
-    main-thread per the replay's accessibility) + fix; then F-019 fast-slide anim;
-    then F-016, F-017. The new replay has a save-state attachment — load it to reach
-    the multi-rope section deterministically.
+  * => Next: s216 = F-018 multi-rope P2-only freeze RE (replay-driven) + fix; then
+    F-019 fast-slide anim; then F-016, F-017. The replay is from-boot (empty .sav);
+    the multi-rope section is reached by replaying the recorded input (~f9893 stall).
+
+## s216 — F-018 multi-rope P2-only freeze + F-019 fast-slide FIXED (restore rope handlers)
+  * User authorized the multi-rope fix. RE via paid DeepSeek worker (background,
+    task re-worker-paid-call_94eb668818154771b4e27325); main thread VERIFIED the report
+    via disasm + site-table cross-check + a frame-indexed .input route converted from
+    the user replay (worker probe0.input) BEFORE integrating.
+  * REPRO: logs_multiple_slimy_ropes.zip (from-boot, empty .sav, 10727 exec) on saved
+    exe a17331e5: all 10727 MATCHED, NO global HALT (P2-only stall). obj2 stuck f9893->end
+    in on-rope loop 009CD4 (resume copy 031E3C/031E42); handler idle-redirected 0x0325E4.
+  * ROOT CAUSE: the on-rope hang/climb loop 009CD4 exits ONLY when its handler sets
+    ctx+4C=-1 (jsr $49AA). The generator idle-redirected 10 rope handler sets
+    (CONT_IDLE->0x0325E4); the idle hub never sets ctx+4C=-1 => obj2 froze. f9933 trigger:
+    RIGHT-held climb 009D86 `move.l #$BC8E,$48` -> idle hub. The hang worked only by
+    accident: the s70 disasm desync (dc.w D36C @009C9E/009E36) left 009CAA/009E42
+    un-site'd (original $C45C/$C580 kept). $42F6-type28 is the HURT check (red herring);
+    B-jump escapes but direction-held re-sticks on the next rope.
+  * FIX (site-table only; no new code/trampoline => no s206 MOVEM pitfall): generator
+    OVERRIDES restore the ORIGINAL above-cut rope handler pointers (NOT cave-copied —
+    they are object-generic, pure (a4) ctx + jsr $4b8c/$49aa/$49b0/$d21c, no FFxxxx in
+    00BA00..00C620; AND the state machine compares ctx+48 numerically vs kept constants
+    009D68/009DCA/009E02 cmpi.l #$c45c, so a cave 0x03xxxx breaks ordering — the s212
+    008778 hazard): 009ACE/009B26->$BA92, 009B08->$BA20, 009CAA/009E06->$C45C,
+    009CC6->$BB04, 009D56/009DB8->$C55C, 009D86/009DE8->$BC8E, 009E42->$C580,
+    009E7C->$C608 (F-019 fast-slide; speed worked because 009E8A sets ctx+38=$500
+    independent of handler). 009CAA/009E42 added as explicit no-op rows (regen-safe).
+    Regenerated boogerman_coop2_sites.h 259 -> 261 sites, 0 errors.
+  * PROOF (fixed exe, probe0.input, OBJ-TL 1B84/1B74/1BB6/1BB8/1BBA; logs
+    .qwen/tmp/s216-fixprobe.log + s216-fixfull.log): f9933 pc=031ED8 writes ctx+48=$BC8E
+    (was $0325E4); NO rope site writes idle hub; completion ctx+4C=FFFF x92; obj2 X climbs
+    0x0A03->0x0F37 (+3/frame via climb handler addi#3,$16(a4)); resume leaves the rope to
+    ground (copy-of-008EA4/008EC0); no HALT, no re-freeze; P1 worldX unchanged. F-019:
+    pc=031FCE(009E7C) writes ctx+48=$C608. Worker also confirmed B-escape + re-stick
+    pre-fix (probeB/probeB_late). Replay/route confidential (gitignored), NOT committed;
+    no replay-based battery check (not repo-reproducible).
+  * BATTERY: Win 128 checks 124 PASS + ONLY the 4 pre-existing hybrid-drift FAILs;
+    Linux 114/114 ALL PASS. OFF f13000 hash EXACT both
+    85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C. All coop2
+    ground/loco/anim + 8 actions checks PASS (s214 trampoline + s212 rows untouched).
+    Logs native/captures-us/battery-win-s216.log + /tmp/battery-linux-s216.log.
+  * PITFALLS: (1) above-cut OBJECT-GENERIC handlers can run at their ORIGINAL addresses
+    for obj2 — but only when the state machine does not numerically compare ctx+48
+    against cave-shifted values; here the compares use kept original constants, so
+    restore originals (do NOT cave-copy). (2) the s70 disasm desync (dc.w D36C) silently
+    drops sites — an accidental leak that masked the rope bug; explicit no-op override
+    rows guard against a future regen. (3) replay-diagnostic aborts at first divergence,
+    so a converted .input route (not the replay) is the way to observe a fixed exe past
+    the bug frame.
+  * RESIDUAL: F-016 action repertoire (crouch-throw/idle/strong-burp/fart/strong-fart)
+    has the SAME idle-redirect pathology at ~21 other CONT_IDLE sites (worker listed
+    008340/00837C/0083E2/00845A/0084B4/0087F8/008848/009396/0096D0/009708/009748/
+    0097C2/0099B8/009A9E/009ABC/00A08E/00A12A/00A208/00A29E/00A352/00A396) — next slice.
+    F-017 world interaction (hurt/items/jump-pad/checkpoint) queued after.
+  * Docs: FEEDBACK F-018 (both variants fixed) + F-019 (fixed), ROADMAP CURRENT (s216),
+    RAM_MAP s216, ANCHORS s216. playable/ refreshed this session.
+  * => Next: f5 USER PLAY RE-GATE (multi-rope tip-to-tip + DOWN fast-slide); then F-016
+    action repertoire, then F-017 world interaction.
 

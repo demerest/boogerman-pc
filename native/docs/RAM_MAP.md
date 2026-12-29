@@ -3226,3 +3226,33 @@ fingerprint a75250ee) + capstone disasm; fix headless-verified on the rebuilt ex
   at f5933 = $034266 (trampoline+6) => obj2 yields and re-enters head (responsive).
   Replay is user-confidential/local-only (gitignored), not committed; no replay-based
   battery check. Rope acceptance = this replay proof + the f5 user play gate.
+
+## s216 (2026-12-29) — F-018 multi-rope P2-only freeze + F-019 fast-slide: rope handlers
+Proven via the user's multi-rope replay (faithful 10727/10727 on saved exe a17331e5,
+from-boot empty .sav) + OBJ-TL taps + capstone; fix headless-verified via a frame-indexed
+.input route converted from the replay (worker probe0.input, .qwen/tmp/s216-probe/).
+- On-rope hang/climb state loop 009CD4-009D22 (resume copy 031E3C/031E42 = 009CEA/
+  009CF0): tst FF0266(hit)->9E1C; jsr $4970; jsr $31e0; jsr $3a14; cmpi FF0248(invuln);
+  move#28 jsr $42f6 = HURT check (red herring, 0 at a rope); move FF050E andi#10(B)->9E18;
+  tst $4c(a4) bmi 9D26; bra 9CD4. Exits ONLY on handler completion ctx+4C=-1 (or B/hurt).
+  009D26: $405A#$20(rope tile)==0 -> 009168 release; RIGHT/LEFT -> turn $C55C / climb
+  +0xB & $BC8E. $405A(d0)=overlap scan class d0 (0x20=rope tile 0x1000, 0x28=hazard).
+- Mount: ground 0093FC $405A#$20 -> 009C82; 009C94 X snap; 009CAA h=$C45C (hang).
+- ROOT CAUSE: generator idle-redirected 10 rope handler sets (CONT_IDLE->0x0325E4); the
+  idle hub never sets ctx+4C=-1 => obj2 froze on the rope. f9933 trigger: RIGHT-held
+  climb 009D86 `move.l #$BC8E,$48` -> idle hub. Hang worked only by accident: s70 disasm
+  desync (dc.w D36C at 009C9E/009E36) left 009CAA/009E42 un-site'd (original $C45C/$C580
+  kept). Rope handlers $BA92/$BA20/$BB04/$BC8E/$C45C/$C55C/$C580/$C608 (00BA00..00C620)
+  are object-generic: pure (a4) ctx + jsr $4b8c/$49aa/$49b0/$d21c, no FFxxxx absolute.
+- FIX: site CONT_OVERRIDE RESTORES ORIGINAL pointers (NOT cave-copy: state machine
+  compares ctx+48 numerically vs kept constants 009D68/009DCA/009E02 cmpi.l #$c45c — a
+  cave 0x03xxxx breaks ordering, the s212 008778 hazard). 009ACE/009B26->$BA92,
+  009B08->$BA20, 009CAA/009E06->$C45C, 009CC6->$BB04, 009D56/009DB8->$C55C,
+  009D86/009DE8->$BC8E, 009E42->$C580, 009E7C->$C608 (F-019 fast-slide; speed worked
+  because 009E8A sets ctx+38=$500 independent of handler). 259->261 sites, 0 errors.
+- PROOF (fixed exe, probe0.input OBJ-TL 1B84/1B74/1BB6/1BB8/1BBA): f9933 pc=031ED8
+  writes ctx+48=$BC8E (was $0325E4); no rope site writes idle hub; completion ctx+4C=FFFF
+  x92; X climbs 0x0A03->0x0F37 (+3/frame via climb handler addi#3,$16(a4)); resume leaves
+  the rope to ground (copy-of-008EA4/008EC0); no HALT, no re-freeze; P1 unaffected.
+  F-019: pc=031FCE(009E7C) writes ctx+48=$C608. Replay/route confidential (gitignored),
+  not committed; no replay-based battery check. Acceptance = this proof + f5 user gate.

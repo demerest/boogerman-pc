@@ -53,12 +53,17 @@ Keep ROMs out of report zips.
 - **Symptoms (user words):** pressing DOWN while on the slimy rope to increase
   sliding speed plays an INCORRECT animation, but the speed still increases
   correctly.
-- **Context:** the rope animation runs in original ROM (00C5AC+, above the coop2
-  cut); the fast-slide (DOWN) pose/handler is likely another above-cut / gated
-  animation path (same family as F-016). Physics (speed) works; only the pose is
-  wrong. Repro captured in logs_multiple_slimy_ropes.zip (s215).
-- **Status:** new (play-confirmed; RE pending).
-- **Links:** F-018 (rope), F-016 (action repertoire), ROADMAP f6, SESSIONS s215.
+- **ROOT CAUSE (s216, PROVEN):** the DOWN fast-slide handler set `009E7C move.l
+  #$C608,$48(a4)` was idle-redirected (CONT_IDLE -> 0x0325E4), so obj2 played the
+  idle pose instead of the fast-slide pose; the speed still worked because
+  `009E8A` sets ctx+38=$500 independently of the handler. Same rope-handler family
+  as F-018.
+- **FIX (s216):** site `009E7C` CONT_OVERRIDE restores the original object-generic
+  fast-slide handler `$C608` (with the other rope handlers). Headless proof:
+  pc=031FCE (=009E7C) now writes ctx+48=0x00C608 (was 0x0325E4).
+- **Status:** FIX LANDED s216 (headless-proven; battery + f5 user play re-gate
+  pending).
+- **Links:** F-018 (rope), F-016 (action repertoire), ROADMAP f6, SESSIONS s215/s216.
 
 ### F-018 — Co-op rope slide FREEZES the game (s212 build play-test) — GAME-BREAKER
 - **Reported:** 2026-12-28 (s213 play receipt), playable win64 refreshed at s212,
@@ -84,14 +89,29 @@ Keep ROMs out of report zips.
   redirected to it (within 16-bit range). Headless proof: fingerprint-matched replay
   on the fixed exe matches to execution 5933 exactly, then diverges there with NO
   HALT; obj2 resume PC = trampoline+6 (`$034266`) => re-enters head, responsive.
-- **Status (s215 play receipt):** single-rope both-player HALT FIXED s214 +
-  USER-VERIFIED s215 (P2 slides to the tip, no freeze, play continues). The
-  MULTI-ROPE tip-to-tip P2-only control freeze REMAINS — a distinct obj2-local
-  stall, TOP PRIORITY; new repro logs_multiple_slimy_ropes.zip (s215, has an 8KB
-  save-state attachment). Milestone = full partner in one go (F-018 + F-016 +
-  F-017 before ship).
-- **Links:** F-015 (same family, fixed), F-019 (rope fast-slide anim), ROADMAP f6,
-  SESSIONS s212/s213/s214/s215, RAM_MAP s214, ANCHORS rope trampoline.
+- **ROOT CAUSE (s216, multi-rope P2-only, PROVEN via replay + taps):** the on-rope
+  hang/climb state loop `009CD4` exits ONLY when its handler sets ctx+4C=-1
+  (`jsr $49AA`). The generator idle-redirected 10 rope handler sets (CONT_IDLE ->
+  0x0325E4); the idle hub never sets ctx+4C=-1, so obj2 froze. Trigger at f9933:
+  P2 RIGHT-held climb `009D86 move.l #$BC8E,$48` -> idle hub. (The hang worked only
+  by accident: the s70 disasm desync at 009CAA/009E42 left those un-site'd, keeping
+  the original $C45C/$C580 pointers.) The $42F6-type28 "contact" is the HURT check
+  (red herring); B-jump escapes but direction-held re-sticks on the next rope.
+- **FIX (s216):** site-table CONT_OVERRIDE restores the ORIGINAL above-cut rope
+  handler pointers (NOT cave-copied — they are object-generic, pure (a4) ctx, and
+  the state machine compares ctx+48 numerically vs the kept original constants
+  009D68/009DCA/009E02, so a cave 0x03xxxx address would break the ordering):
+  009ACE/009B26->$BA92, 009B08->$BA20, 009CAA/009E06->$C45C, 009CC6->$BB04,
+  009D56/009DB8->$C55C, 009D86/009DE8->$BC8E, 009E42->$C580, 009E7C->$C608 (F-019).
+  259 -> 261 sites. Headless proof: f9933 writes ctx+48=$BC8E; completion ctx+4C=FFFF
+  x92; obj2 X climbs 0x0A03->0x0F37 (+3/frame) and transitions to ground
+  (resume copy-of-008EA4); no HALT, no re-freeze; P1 unaffected.
+- **Status:** BOTH variants FIXED — single-rope both-player HALT s214 (USER-VERIFIED
+  s215) + multi-rope P2-only s216 (headless-proven; battery + f5 user play re-gate
+  pending). Repro logs_multiple_slimy_ropes.zip (from-boot, empty .sav, 10727 exec).
+  Milestone = full partner in one go (F-018 + F-016 + F-017 before ship).
+- **Links:** F-015 (same family, fixed), F-019 (rope fast-slide anim, fixed s216),
+  ROADMAP f6, SESSIONS s212/s213/s214/s215/s216, RAM_MAP s214/s216, ANCHORS rope.
 
 ### F-017 — Co-op P2 world interaction missing: hurt / items / jump pad / checkpoint (s212 play-test)
 - **Reported:** 2026-12-28 (s213 play receipt), playable win64 s212, US, PC.
