@@ -224,18 +224,19 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
-**CURRENT (s216, 2026-12-29):** the active initiative is guest-native 2P co-op
-(3f). F-015 core USER-VERIFIED FIXED (s212/s213). **F-018 rope FREEZE fully FIXED**
-(single-rope both-player HALT s214, user-verified s215; multi-rope P2-only s216 —
-idle-redirected rope climb handler, restored original object-generic handler
-pointers via CONT_OVERRIDE; headless-proven obj2 climbs + transitions, no HALT).
-**F-019 rope fast-slide wrong animation FIXED s216** (same rope-handler restore,
-009E7C->$C608). Ordered next: **(1) F-016 action repertoire** (crouch-throw pose /
-idle sway / strong burp / fart / strong fart); **(2) F-017 world interaction** (hurt
-/ items / jump pad / checkpoint). Each slice: RE -> harness verify -> guest-native
-fix -> battery Win+Linux -> f5 user play gate. Camera-leash CLOSED (user accepts
-P1-follow). **USER DECISION (s213): FULL PARTNER IN ONE GO — all fixed before co-op
-ships.** See FEEDBACK F-016/017/018/019 + 3f f6 + SESSIONS s213/s214/s215/s216.
+**CURRENT (s217, 2026-12-29):** the active initiative is guest-native 2P co-op
+(3f). F-015 core USER-VERIFIED FIXED (s212/s213). **F-018 rope FREEZE fully FIXED +
+USER-VERIFIED** (single-rope s214/s215; multi-rope P2-only s216, user-verified s217:
+tip-to-tip no crash, animation correct). **F-019 fast-slide FIXED + USER-VERIFIED
+s217.** NEW **F-020 fart-fly (pepper) does not work** — likely gated by F-017 item
+pickup (P2 can't get pepper); verify whether the fart-fly action itself also needs
+fixing once items work. Ordered next: **(1) F-016 action repertoire** (crouch-throw
+pose / idle sway / strong burp / fart / strong fart); **(2) F-017 world interaction**
+(hurt / items / jump pad / checkpoint) + re-check F-020 fart-fly. Each slice: RE ->
+harness verify -> guest-native fix -> battery Win+Linux -> f5 user play gate.
+Camera-leash CLOSED (user accepts P1-follow). **USER DECISION (s213): FULL PARTNER IN
+ONE GO — all fixed before co-op ships.** See FEEDBACK F-016/017/018/019/020 + 3f f6 +
+SESSIONS s213-s217.
 
 **USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before
 anything else proceeds — F-011 reopen residual (missing/scattered parts on

@@ -47,6 +47,21 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-020 — Co-op P2 fart-fly (pepper power-up) does not work (s216 build play-test)
+- **Reported:** 2026-12-29 (s217 play receipt), playable win64 refreshed at s216,
+  US, PC.
+- **Symptoms (user words):** fart-fly does not work; it needs the pepper item picked
+  up first.
+- **Context / likely cause:** P2 cannot pick up items at all (F-017), so P2 cannot
+  obtain the pepper that enables fart-fly — likely a downstream consequence of
+  F-017 item pickup. OPEN QUESTION for the F-017 slice: once P2 can pick up pepper,
+  does fart-fly work, or is the fart-fly action itself ALSO broken (the fart-boost
+  states 009168/009180 / flight handler may be another above-cut idle-redirect,
+  F-016 family)? Verify both when items are carried over.
+- **Status:** new (play-confirmed; likely gated by F-017 item pickup; RE pending
+  with the F-017 slice).
+- **Links:** F-017 (item pickup), F-016 (action repertoire), ROADMAP f6, SESSIONS s217.
+
 ### F-019 — Co-op P2 rope fast-slide (DOWN) plays the wrong animation (s214 build play-test)
 - **Reported:** 2026-12-29 (s215 play receipt), playable win64 refreshed at s214,
   US, PC.
@@ -61,9 +76,9 @@ Keep ROMs out of report zips.
 - **FIX (s216):** site `009E7C` CONT_OVERRIDE restores the original object-generic
   fast-slide handler `$C608` (with the other rope handlers). Headless proof:
   pc=031FCE (=009E7C) now writes ctx+48=0x00C608 (was 0x0325E4).
-- **Status:** FIX LANDED s216 (headless-proven; battery + f5 user play re-gate
-  pending).
-- **Links:** F-018 (rope), F-016 (action repertoire), ROADMAP f6, SESSIONS s215/s216.
+- **Status:** FIXED s216 + USER-VERIFIED s217 (2026-12-29 play receipt: DOWN on a
+  rope to fast-slide now plays the CORRECT animation).
+- **Links:** F-018 (rope), F-016 (action repertoire), ROADMAP f6, SESSIONS s215/s216/s217.
 
 ### F-018 — Co-op rope slide FREEZES the game (s212 build play-test) — GAME-BREAKER
 - **Reported:** 2026-12-28 (s213 play receipt), playable win64 refreshed at s212,
@@ -106,12 +121,12 @@ Keep ROMs out of report zips.
   259 -> 261 sites. Headless proof: f9933 writes ctx+48=$BC8E; completion ctx+4C=FFFF
   x92; obj2 X climbs 0x0A03->0x0F37 (+3/frame) and transitions to ground
   (resume copy-of-008EA4); no HALT, no re-freeze; P1 unaffected.
-- **Status:** BOTH variants FIXED — single-rope both-player HALT s214 (USER-VERIFIED
-  s215) + multi-rope P2-only s216 (headless-proven; battery + f5 user play re-gate
-  pending). Repro logs_multiple_slimy_ropes.zip (from-boot, empty .sav, 10727 exec).
-  Milestone = full partner in one go (F-018 + F-016 + F-017 before ship).
-- **Links:** F-015 (same family, fixed), F-019 (rope fast-slide anim, fixed s216),
-  ROADMAP f6, SESSIONS s212/s213/s214/s215/s216, RAM_MAP s214/s216, ANCHORS rope.
+- **Status:** FULLY FIXED + USER-VERIFIED — single-rope both-player HALT s214
+  (user-verified s215) + multi-rope P2-only s216 (USER-VERIFIED s217: tip-to-tip no
+  P2 crash, animation correct). Repro logs_multiple_slimy_ropes.zip (from-boot,
+  empty .sav, 10727 exec). Milestone = full partner in one go.
+- **Links:** F-015 (same family, fixed), F-019 (rope fast-slide anim, fixed+verified),
+  ROADMAP f6, SESSIONS s212-s217, RAM_MAP s214/s216, ANCHORS rope.
 
 ### F-017 — Co-op P2 world interaction missing: hurt / items / jump pad / checkpoint (s212 play-test)
 - **Reported:** 2026-12-28 (s213 play receipt), playable win64 s212, US, PC.

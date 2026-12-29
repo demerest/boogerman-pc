@@ -7104,3 +7104,24 @@ insertion code is a no-op safety net).
   * => Next: f5 USER PLAY RE-GATE (multi-rope tip-to-tip + DOWN fast-slide); then F-016
     action repertoire, then F-017 world interaction.
 
+## s217 — f5 ROPE PLAY RECEIPT: F-018 + F-019 user-verified FIXED; new F-020 fart-fly (docs only)
+  * User play-tested the s216 playable build (co-op ropes). RECEIPT:
+    PASS: multi-rope tip-to-tip section — NO P2 crash, animation correct (F-018
+    multi-rope P2-only freeze USER-VERIFIED FIXED). DOWN on a rope to fast-slide —
+    animation correct (F-019 USER-VERIFIED FIXED).
+    NEW (F-020): fart-fly does not work; user notes it needs the pepper item picked
+    up first. Likely a downstream consequence of F-017 (P2 can't pick up items =>
+    can't get pepper). OPEN QUESTION for the F-017 slice: once P2 can pick up pepper,
+    does fart-fly work, or is the fart-fly action itself also broken (fart-boost
+    009168/009180 / flight handler possibly another above-cut idle-redirect, F-016
+    family)? Verify both when items are carried over.
+  * FEEDBACK: F-018 => fully fixed + user-verified (both variants); F-019 => fixed +
+    user-verified; NEW F-020 (fart-fly, likely gated by F-017). ROADMAP CURRENT (s217)
+    updated: next F-016 action repertoire, then F-017 world interaction + re-check
+    F-020 fart-fly.
+  * No code change; no battery run; no make-playable (docs-only receipt). Work NOT
+    started (user: "Feedback only. Don't proceed with any work").
+  * => Next: F-016 action repertoire (crouch-throw/idle/strong-burp/fart/strong-fart;
+    ~21 idle-redirect sites), then F-017 world interaction (hurt/items/jump-pad/
+    checkpoint) + re-check F-020 fart-fly once pepper pickup works.
+
