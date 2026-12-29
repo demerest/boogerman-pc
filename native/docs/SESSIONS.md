@@ -7020,3 +7020,30 @@ insertion code is a no-op safety net).
   * => Next: f5 USER PLAY RE-GATE (rope tip both-player + multi-rope P2-only); then
     F-016 action repertoire, then F-017 world interaction.
 
+## s215 — f5 ROPE PLAY RECEIPT: single-rope HALT user-verified FIXED; multi-rope P2-only remains; F-019 fast-slide anim (docs only)
+  * User play-tested the s214 playable build (co-op ropes). RECEIPT:
+    PASS: single rope tip no longer crashes P1+P2 controls — P2 slides to the tip and
+    play continues (the s214 both-player HALT fix is USER-VERIFIED).
+    REMAINS: multi-rope tip-to-tip section STILL crashes P2 controls (the P2-only
+    variant). => the s214 guess that it was the same below-cut branch class is
+    RETRACTED / DISPROVEN (it persists after the branch fix) — it is a DISTINCT
+    obj2-local stall needing its own RE.
+    NEW (F-019): pressing DOWN on the slimy rope to fast-slide plays the WRONG
+    animation, but the speed still increases correctly (physics works, pose wrong;
+    same above-cut anim family as F-016).
+  * User provided a NEW replay capturing BOTH complaints:
+    playable/boogerman-engine-win64/logs_multiple_slimy_ropes.zip (255466 B; the 4
+    feedback files; .sav is 8192 B = a save-state attachment, unlike F-018's empty
+    .sav). Confirmed present + listed; NOT yet extracted/analyzed (docs-only turn).
+  * FEEDBACK: F-018 status updated (single-rope fixed+verified; multi-rope P2-only
+    remains, top priority; retracted the same-class guess); NEW F-019 (rope fast-slide
+    DOWN wrong animation). ROADMAP CURRENT (s215) re-ordered: (1) F-018 multi-rope
+    P2-only, (2) F-019 fast-slide anim, (3) F-016 action repertoire, (4) F-017 world
+    interaction.
+  * No code change; no battery run; no make-playable (docs-only receipt). Work NOT
+    started (user: "Document. Don't start any actual work yet").
+  * => Next: s216 = F-018 multi-rope P2-only freeze RE (replay-driven, paid worker or
+    main-thread per the replay's accessibility) + fix; then F-019 fast-slide anim;
+    then F-016, F-017. The new replay has a save-state attachment — load it to reach
+    the multi-rope section deterministically.
+

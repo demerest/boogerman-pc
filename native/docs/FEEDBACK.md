@@ -47,6 +47,19 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-019 — Co-op P2 rope fast-slide (DOWN) plays the wrong animation (s214 build play-test)
+- **Reported:** 2026-12-29 (s215 play receipt), playable win64 refreshed at s214,
+  US, PC.
+- **Symptoms (user words):** pressing DOWN while on the slimy rope to increase
+  sliding speed plays an INCORRECT animation, but the speed still increases
+  correctly.
+- **Context:** the rope animation runs in original ROM (00C5AC+, above the coop2
+  cut); the fast-slide (DOWN) pose/handler is likely another above-cut / gated
+  animation path (same family as F-016). Physics (speed) works; only the pose is
+  wrong. Repro captured in logs_multiple_slimy_ropes.zip (s215).
+- **Status:** new (play-confirmed; RE pending).
+- **Links:** F-018 (rope), F-016 (action repertoire), ROADMAP f6, SESSIONS s215.
+
 ### F-018 — Co-op rope slide FREEZES the game (s212 build play-test) — GAME-BREAKER
 - **Reported:** 2026-12-28 (s213 play receipt), playable win64 refreshed at s212,
   US, PC.
@@ -62,17 +75,23 @@ Keep ROMs out of report zips.
   displacement wraps and obj2 lands at `$0380A8` (garbage `FF00`) => interpreter HALT
   => BOTH players freeze. Fires exactly at the rope tip (the `$453e` query returns
   nonzero). Replay on the saved exe matched all 6292 executions and HALTed at
-  `$0380A8` at ~f5933. (The P2-only multi-rope variant is the same below-cut branch
-  class; the captured repro is the both-player HALT.)
+  `$0380A8` at ~f5933. **RETRACTED (s215):** the earlier guess that the P2-only
+  multi-rope variant was the same below-cut branch class is DISPROVEN — it still
+  freezes after the s214 branch fix, so it is a DISTINCT obj2-local stall (needs
+  its own RE; repro logs_multiple_slimy_ropes.zip, s215).
 - **FIX (s214):** cave trampoline `$034260` = `jsr $3a14` (yield) + `jmp $030200`
   (obj2 head copy), replicating `$80A8` for obj2; both below-cut rope-exit branches
   redirected to it (within 16-bit range). Headless proof: fingerprint-matched replay
   on the fixed exe matches to execution 5933 exactly, then diverges there with NO
   HALT; obj2 resume PC = trampoline+6 (`$034266`) => re-enters head, responsive.
-- **Status:** FIX LANDED s214 (headless replay-proven; battery + f5 user play re-gate
-  pending). Milestone = full partner in one go (F-018 + F-016 + F-017 before ship).
-- **Links:** F-015 (same family, fixed), ROADMAP f6, SESSIONS s212/s213/s214,
-  RAM_MAP s214, ANCHORS rope trampoline.
+- **Status (s215 play receipt):** single-rope both-player HALT FIXED s214 +
+  USER-VERIFIED s215 (P2 slides to the tip, no freeze, play continues). The
+  MULTI-ROPE tip-to-tip P2-only control freeze REMAINS — a distinct obj2-local
+  stall, TOP PRIORITY; new repro logs_multiple_slimy_ropes.zip (s215, has an 8KB
+  save-state attachment). Milestone = full partner in one go (F-018 + F-016 +
+  F-017 before ship).
+- **Links:** F-015 (same family, fixed), F-019 (rope fast-slide anim), ROADMAP f6,
+  SESSIONS s212/s213/s214/s215, RAM_MAP s214, ANCHORS rope trampoline.
 
 ### F-017 — Co-op P2 world interaction missing: hurt / items / jump pad / checkpoint (s212 play-test)
 - **Reported:** 2026-12-28 (s213 play receipt), playable win64 s212, US, PC.
