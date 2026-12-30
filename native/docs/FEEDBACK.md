@@ -173,10 +173,10 @@ Keep ROMs out of report zips.
   shared flags (any pickup powers both); F-020 fart-fly FIXED (see F-020). Site count
   261->246. **REMAINING:** sub-step B SHARED HEALTH + hurt (pool = P1 ctx+0x30 FF1A3E;
   enable obj2 hittable + redirect obj2 damage to P1 pool + bigger co-op start + reuse
-  single-player death/respawn; DESIGN NUANCE: P1 becomes the pool avatar — flinches/
-  dies/respawns for either player's hit — to confirm with user); C1 items (falls out of
-  hit-gate); C2 jump-pad (restore 009396->CCCA + 009382 #CC72 guard stub); C3 checkpoint
-  (handler unresolved, needs runtime capture).
+  single-player death/respawn; DESIGN CONFIRMED user s220: **P1 IS THE HEALTH AVATAR** —
+  P1 flinches/dies/respawns for either player's hit, P2 keeps acting; fits companion
+  scope); C1 items (falls out of hit-gate); C2 jump-pad (restore 009396->CCCA + 009382
+  #CC72 guard stub); C3 checkpoint (handler unresolved, needs runtime capture).
 - **Status:** in progress (sub-step A shared abilities + F-020 DONE s220, probe+battery;
   shared-health/hurt/items/jump-pad/checkpoint pending).
 - **Links:** F-015, F-016 (fixed s218), F-020 (fart-fly, fixed s220), ROADMAP f6

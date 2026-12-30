@@ -237,8 +237,8 @@ gate 009418 airborne; flight BA92/BA20, fall CC16 restored). Site count 261->246
 POOL — damage to either reduces one pool, bigger co-op start, reuse single-player
 death/respawn (PENDING — sub-step B).** Ordered next: **F-017 sub-step B SHARED HEALTH
 + hurt** (pool = P1 ctx+0x30 FF1A3E; enable obj2 hittable + redirect obj2 damage to P1
-pool + bigger start; DESIGN NUANCE to confirm: P1 becomes the pool avatar — flinches/
-dies/respawns for either player's hit), then **C1 items / C2 jump-pad / C3 checkpoint**
+pool + bigger start; DESIGN CONFIRMED s220: P1 IS THE HEALTH AVATAR — flinches/
+dies/respawns for either player's hit, P2 keeps acting), then **C1 items / C2 jump-pad / C3 checkpoint**
 (checkpoint handler needs a runtime capture); then the f5 user play gate closes
 F-017/F-020. Each slice: RE -> harness verify -> guest-native fix -> battery Win+Linux
 -> f5 user play gate. Camera-leash CLOSED (user accepts P1-follow). **USER DECISION

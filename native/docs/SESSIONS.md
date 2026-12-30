@@ -7289,14 +7289,23 @@ insertion code is a no-op safety net).
     3 hit-routine entry patches (0036BA/0036F4/003744) -> cave stubs redirect obj2-target
     damage to P1 pool (discriminator: target resume ctx+4 in [030200,0334E0)); bigger co-op
     start (007FD8 imm 2->4, 007FEA 3->5 + extra-cape item 00368A/3696/36A2); hazard stubs
-    00A024/00A03A/00A0EA so P2 cannot freeze. DESIGN NUANCE to confirm with user: P1 becomes
-    the pool avatar (P1 flinches/dies/respawns for either player's hit). C1 items (falls out
+    00A024/00A03A/00A0EA so P2 cannot freeze. DESIGN CONFIRMED user s220 (ask_user_question):
+    **P1 IS THE HEALTH AVATAR** — P1 flinches/dies/respawns for either player's hit, P2 keeps
+    acting (simplest; reuses single-player hurt/death/respawn exactly; fits companion scope).
+    Hit-routine entries 0036BA/0036F4/003744 = 6-byte 41F9 00FF225A (JSR-patchable); 0036F4
+    geometry (a4)+0x18+8 vs target+0x26, 003744 (a4)+0x18 vs target+0x26; P1 test = a0 low
+    #$1A0E. Spawn stub hit-gate write @ s_coop2_stub[0x100] (397C 0000 002C; imm low byte
+    [0x103] 0->1). Bigger start 007FDA imm 2->4 / 007FEC 3->5 + extra-cape 00368A/3696/36A2
+    (worker caveat: 4/5 has no distinct cape visual; fallback 3 if play feels wrong).
+    Discriminator: target resume ctx+4 >= $030200 => obj2 (P1 never cave-resumes); redirect
+    a0=$FF1A0E + P1 invuln/flag path. Assembler tools/s163-asm68k.py. C1 items (falls out
     of hit-gate); C2 jump-pad (restore 009396->CCCA + 009382 #CC72 guard stub); C3 checkpoint
     UNRESOLVED (needs runtime capture to identify the object).
   * Docs: FEEDBACK F-020 (fixed s220) + F-017 (shared-abilities done, shared-health pending),
     ROADMAP CURRENT (s220), RAM_MAP s220, ANCHORS "f6 (s220)". Tooling: s220-coop2-f017.input.
     playable/ refreshed.
-  * => Next: F-017 sub-step B SHARED HEALTH + hurt (confirm the P1-pool-avatar design nuance
-    with the user, then implement + probe enemy-hit/death/respawn + battery); then C1 items /
-    C2 jump-pad / C3 checkpoint; f5 user play gate closes F-017/F-020.
+  * => Next: F-017 sub-step B SHARED HEALTH + hurt (design CONFIRMED P1-avatar s220;
+    implement 3 hit-stubs + spawn hit-gate 0->1 + bigger start + hazard stubs, probe
+    enemy-hit/death/respawn + battery Win+Linux); then C1 items / C2 jump-pad / C3
+    checkpoint; f5 user play gate closes F-017/F-020.
 
