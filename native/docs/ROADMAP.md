@@ -224,25 +224,26 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
-**CURRENT (s218, 2026-12-29):** the active initiative is guest-native 2P co-op
+**CURRENT (s219, 2026-12-30):** the active initiative is guest-native 2P co-op
 (3f). F-015 core USER-VERIFIED FIXED (s212/s213). **F-018 rope FREEZE fully FIXED +
-USER-VERIFIED** (single-rope s214/s215; multi-rope P2-only s216, user-verified s217).
-**F-019 fast-slide FIXED + USER-VERIFIED s217.** **F-016 action repertoire FIXED s218**
-(crouch-throw pose / idle sway / strong burp / fart / strong fart): same idle-redirect
-pathology as s212/s216 — restored the original object-generic handlers (C93E/C87E
-crouch-flick, B38E burp charge, B588 fart charge, C6B4 idle fidget via 034270 trampoline)
-+ cave stubs S3/S4/S5 for the release handlers that read P1-scoped FF0241 (stubs read
-obj2-private FF0243). Probe-proven headless (ctx+48 = C93E/C6CA/004280/0042E0/004320,
-FF067A=2 strong-release, no HALT); battery +10 coop2-f016 checks/platform; site count
-stays 261; OFF-hash contract unchanged. **F-016 visual feel awaits the f5 user play
-re-gate.** NEW **F-020 fart-fly (pepper) does not work** — likely gated by F-017 item
-pickup (P2 can't get pepper); verify whether the fart-fly action itself also needs
-fixing once items work. Ordered next: **(1) F-017 world interaction** (hurt / items /
-jump pad / checkpoint) + re-check F-020 fart-fly; then the f5 user play gate closes
-F-016/F-017. Each slice: RE -> harness verify -> guest-native fix -> battery Win+Linux
--> f5 user play gate. Camera-leash CLOSED (user accepts P1-follow). **USER DECISION
+USER-VERIFIED** (single-rope s214/s215; multi-rope P2-only s216/s217). **F-019
+fast-slide FIXED + USER-VERIFIED s217.** **F-016 action repertoire FIXED s218 +
+USER-VERIFIED s219** (crouch-throw / strong burp / fart / strong fart all work;
+projectiles hurt/kill enemies; idle sway probe-proven). s219 play receipt also
+CONFIRMED the F-017/F-020 gate: P1 pepper pickup => P1 flaming burp/fart + fart-fly,
+while P2 stays green / no fart-fly — because obj2 reads a PRIVATIZED copy of the
+power-up flag FF0241 (->FF0243) that P1's pepper never sets. **USER DESIGN DECISION
+(s219): (1) SHARED ABILITIES — any player's pickup powers BOTH (obj2 reads the shared
+power-up flag; no per-P2 inventory); (2) SHARED HEALTH POOL — damage to either reduces
+one pool, start co-op with a bit more health (lives + bar FF023E already shared; share
+the per-object cape hit-counter ctx+0x30 and reuse single-player death/respawn).** Both
+fit the companion scope. Ordered next: **F-017 world interaction** (hurt / items /
+jump pad / checkpoint) implementing the shared-ability + shared-health design +
+re-check F-020 fart-fly once the flag is shared; then the f5 user play gate closes
+F-017. Each slice: RE -> harness verify -> guest-native fix -> battery Win+Linux ->
+f5 user play gate. Camera-leash CLOSED (user accepts P1-follow). **USER DECISION
 (s213): FULL PARTNER IN ONE GO — all fixed before co-op ships.** See FEEDBACK
-F-016/017/018/019/020 + 3f f6 + SESSIONS s213-s218.
+F-016/017/018/019/020 + 3f f6 + SESSIONS s213-s219.
 
 **USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before
 anything else proceeds — F-011 reopen residual (missing/scattered parts on

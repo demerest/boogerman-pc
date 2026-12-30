@@ -7198,3 +7198,45 @@ insertion code is a no-op safety net).
   * => Next: f5 USER PLAY RE-GATE (F-016 action variants); then F-017 world interaction
     (hurt/items/jump-pad/checkpoint) + re-check F-020 fart-fly once pepper pickup works.
 
+## s219 — F-016 USER-VERIFIED + pepper/flaming gate confirmed + shared-design decision (docs only)
+  * USER PLAY RECEIPT (2026-12-30, playable win64 refreshed s218, US, PC; replay
+    playable/boogerman-engine-win64/logs_flaming_burp_fart.zip, confidential/gitignored):
+    **F-016 USER-VERIFIED FIXED** — P2 crouch-throw, strong burp, fart, strong fart ALL
+    work; strong burp/fart AND simple fart/crouch-throw projectiles hurt and kill enemies.
+    Idle sway probe-proven (not separately named in the receipt). F-016 closed.
+  * NEW OBSERVATION (same receipt): P1 picked up the pepper => P1 burp/strong-burp/fart/
+    strong-fart became FLAMING and fart-fly became an ability; ALL P2 burp/fart attacks
+    stayed GREEN and P2 fart-fly did not work. User noted this area is untouched (F-017).
+    GROUNDED explanation (read-only RAM_MAP/generator check, no new RE): the flaming
+    projectile-type is selected by FF0241 (==0 green types 0x0A-0x0E; ==1 types 0x1E/0x1F);
+    obj2's s218 stubs read the PRIVATIZED FF0243 (zeroed at spawn), so P1's pepper never
+    reaches P2 => P2 green. EXPECTED, not an s218 regression. FF0241 semantics still
+    flagged unresolved (s218) — F-017 RE to confirm it is the pepper/flaming/fart-fly gate.
+  * USER DESIGN DECISION (ask_user_question, both confirmed): **(1) SHARED ABILITIES** —
+    pepper and other picked abilities apply to BOTH players once EITHER picks them up
+    (obj2 reads the same shared power-up flag P1 uses; no per-P2 pickup/inventory logic).
+    **(2) SHARED HEALTH POOL** — damage to EITHER character reduces one shared pool;
+    start co-op with a bit MORE health than single-player. Rationale (measured architecture):
+    lives ($FF022E) + burp bar ($FF023E) + throws ($FF023C) + score are ALREADY shared;
+    only the hits-to-die cape hit-counter (ctx+0x30; P1 $FF1A3E, obj2 $FF1B9E) is
+    per-object — sharing it reuses single-player death/respawn instead of a second
+    independent death system. Invuln FF0248 stays per-object (gates the fade). Both fit
+    the companion scope (camera follows P1, user-accepted). The open F-017 "P2 death"
+    question resolves to shared-pool depletion => shared death/respawn.
+  * SIMPLICITY VERDICT (answered the user's two questions): shared is SIMPLER than
+    per-player for BOTH — shared abilities avoid duplicating P2 pickup/inventory (ammo/
+    burp pickups already benefit both via shared globals; flaming/fart-fly just need obj2
+    to read the shared flag); shared health avoids a second hurt/death/respawn system.
+    Fart-fly likely follows the shared flag; its ACTION path (fart-boost 009168/009180
+    in-cut; flight handler possibly above-cut idle-redirect, F-016 family) to re-check
+    once the flag is shared.
+  * Docs: FEEDBACK F-016 (user-verified s219) + F-017 (s219 observation + design decision)
+    + F-020 (gate confirmed, shared-ability resolution path); ROADMAP CURRENT (s219);
+    RAM_MAP s219 (FF0241/flaming hypothesis + cape-counter health + shared design).
+  * No code change; no battery run; no make-playable (docs-only receipt + decision, per
+    user "Feedback, next steps decision only. Don't proceed with actual work").
+  * => Next: F-017 world interaction implementing the s219 shared-ability + shared-health
+    design — RE (paid worker) to confirm the pepper/flaming/fart-fly flag (FF0241 candidate)
+    + the shared health/death wiring + jump-pad/checkpoint handlers; then guest-native fix
+    -> battery Win+Linux -> f5 user play gate; re-check F-020 fart-fly once the flag is shared.
+

@@ -53,14 +53,20 @@ Keep ROMs out of report zips.
 - **Symptoms (user words):** fart-fly does not work; it needs the pepper item picked
   up first.
 - **Context / likely cause:** P2 cannot pick up items at all (F-017), so P2 cannot
-  obtain the pepper that enables fart-fly — likely a downstream consequence of
-  F-017 item pickup. OPEN QUESTION for the F-017 slice: once P2 can pick up pepper,
-  does fart-fly work, or is the fart-fly action itself ALSO broken (the fart-boost
-  states 009168/009180 / flight handler may be another above-cut idle-redirect,
-  F-016 family)? Verify both when items are carried over.
-- **Status:** new (play-confirmed; likely gated by F-017 item pickup; RE pending
-  with the F-017 slice).
-- **Links:** F-017 (item pickup), F-016 (action repertoire), ROADMAP f6, SESSIONS s217.
+  obtain the pepper that enables fart-fly. **s219 CONFIRMED the gate:** P1 picked
+  pepper => P1 fart-fly became an ability (single-player path intact); P2 fart-fly
+  did NOT work and P2 attacks stayed green — because obj2 reads a PRIVATIZED copy of
+  the power-up flag (FF0241->FF0243) that P1's pepper never sets.
+- **RESOLUTION PATH (user design s219 = SHARED ABILITIES):** once obj2 reads the same
+  shared power-up flag P1 uses, P1's pepper pickup grants fart-fly to BOTH — no P2
+  pickup needed. REMAINING QUESTION for the F-017 slice: with the flag shared, does
+  obj2's fart-fly ACTION path work (fart-boost states 009168/009180 are in-cut, but the
+  flight handler may be another above-cut idle-redirect, F-016 family)? Verify after
+  the shared-flag carry-over.
+- **Status:** new (play-confirmed; gate CONFIRMED s219 = privatized power-up flag;
+  resolves via the s219 shared-ability design; RE pending with the F-017 slice).
+- **Links:** F-017 (item pickup + shared-ability design), F-016 (action repertoire,
+  fixed s218), ROADMAP f6, SESSIONS s217/s219.
 
 ### F-019 — Co-op P2 rope fast-slide (DOWN) plays the wrong animation (s214 build play-test)
 - **Reported:** 2026-12-29 (s215 play receipt), playable win64 refreshed at s214,
@@ -138,10 +144,27 @@ Keep ROMs out of report zips.
   same receipt CONFIRMS P2's burp/throw DO damage and kill enemies (the shared
   projectile pipeline works outbound). Camera follows P1 and the user explicitly
   ACCEPTS that ("absolutely correct behavior to me") — no camera leash wanted.
-- **Open design question (damage slice):** when P2 can be hurt, does P2 share
-  P1's lives/health or have its own, and what happens on P2 death?
-- **Status:** new (play-confirmed; scope = full second player; RE pending).
-- **Links:** F-015, ROADMAP f6 (damage/invuln d3 equiv), SESSIONS s213.
+- **s219 play observation (2026-12-30, logs_flaming_burp_fart.zip):** P1 picked up
+  the pepper => P1's burp / strong burp / fart / strong fart became FLAMING and
+  fart-fly became an ability. ALL P2 burp/fart attacks stayed GREEN and P2 fart-fly
+  did not work. This is EXPECTED (F-017 untouched): the flaming power-up is governed
+  by the projectile-type flag FF0241, which obj2 reads a PRIVATIZED copy of (FF0243,
+  zeroed at spawn) — so P1's pepper never reaches P2. Strong candidate for the
+  flaming/fart-fly gate (F-017 RE to confirm semantics; s218 flagged FF0241 unresolved).
+- **DESIGN DECISION (user s219, 2026-12-30):** (1) **SHARED ABILITIES** — pepper and
+  other picked abilities apply to BOTH players once EITHER picks them up (obj2 reads
+  the same shared power-up flag P1 uses; no per-P2 pickup/inventory logic). (2)
+  **SHARED HEALTH POOL** — damage to EITHER character reduces one shared pool; start
+  co-op with a bit MORE health than single-player. Rationale: lives + the visible bar
+  (FF023E) are already shared; only the hits-to-die cape counter (ctx+0x30) is
+  per-object — sharing it reuses single-player death/respawn instead of a second
+  independent death system. Both fit the companion scope (camera follows P1). The
+  open "P2 death" question resolves to: shared pool depletion => shared death/respawn.
+- **Status:** new (play-confirmed; scope = full second player; design DECIDED s219
+  shared abilities + shared health; RE pending — confirm FF0241/pepper flag + health
+  wiring, then implement).
+- **Links:** F-015, F-016 (fixed s218), F-020 (fart-fly, shared-ability gate),
+  ROADMAP f6 (damage/invuln d3 equiv), SESSIONS s213/s219, RAM_MAP s218/s219.
 
 ### F-016 — Co-op P2 action repertoire incomplete: crouch-throw / idle / strong burp / fart (s212 play-test)
 - **Reported:** 2026-12-28 (s213 play receipt), playable win64 s212, US, PC.
@@ -170,10 +193,14 @@ Keep ROMs out of report zips.
   stays 261. Headless proof (s218-coop2-f016.input): ctx+48 = C93E crouch-flick / C6CA
   idle fidget / 004280 S3 / 0042E0 S4 / 004320 S5; FF067A=2 strong-release scroll; ammo
   drains; no HALT; RUN_DONE deterministic. Battery +10 checks/platform (coop2-f016-*).
-- **Status:** FIXED s218 (probe-proven + battery); VISUAL feel awaits the f5 user play
-  re-gate (s132: markers alone don't prove feel).
-- **Links:** F-015 (parent, fixed), F-018/F-019 (same family, fixed), ROADMAP f6,
-  SESSIONS s212/s213/s218, ANCHORS "f6 (s218)", RAM_MAP s218.
+- **Status:** FIXED s218 + **USER-VERIFIED s219** (2026-12-30 play receipt): P2
+  crouch-throw, strong burp, fart, strong fart ALL work; strong burp/fart AND simple
+  fart/crouch-throw projectiles hurt and kill enemies. Idle sway probe-proven (not
+  separately named in the receipt). Receipt replay:
+  playable/boogerman-engine-win64/logs_flaming_burp_fart.zip (confidential, gitignored).
+- **Links:** F-015 (parent, fixed), F-018/F-019 (same family, fixed), F-017/F-020
+  (pepper/flaming + fart-fly, next), ROADMAP f6, SESSIONS s212/s213/s218/s219,
+  ANCHORS "f6 (s218)", RAM_MAP s218.
 
 ### F-015 — Co-op play-test (s210 build): P2 crouch/burp dead; throw works once then P2 stops
 - **Reported:** 2026-12-28, playable win64 build refreshed at s210, US, PC.

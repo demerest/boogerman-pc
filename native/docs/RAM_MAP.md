@@ -3296,3 +3296,27 @@ OBJ-TL taps on tools/s218-coop2-f016.input. Same idle-redirect pathology as s212
   numeric-compare hazard 009382 #CC72); flush 008848 + level-exit 009648 block +
   door/pipe 0083E2/00845A/0084B4/0087F8 + 6-button 008340 + level-return 00837C +
   attract 00A396 = other/unreachable-for-obj2 (deferred).
+
+## s219 (2026-12-30) — F-016 user-verified + pepper/flaming gate + shared-design decision
+
+Play receipt (logs_flaming_burp_fart.zip, confidential): F-016 crouch-throw / strong
+burp / fart / strong fart USER-VERIFIED; projectiles hurt/kill enemies. ALSO: P1 picked
+pepper => P1 burp/strong-burp/fart/strong-fart became FLAMING + fart-fly became an
+ability; ALL P2 attacks stayed GREEN, P2 fart-fly did not work.
+- MEASURED context: the release handlers (B47E/B678/B76C) select projectile type via
+  FF0241 (==0 green types 0x0A/0x0B/0x0D/0x0E; ==1 types 0x1E/0x1F). obj2's s218 stubs
+  read the PRIVATIZED FF0243 (zeroed at spawn) => P2 always green. P1's pepper sets the
+  P1 flag, never FF0243 => P2 unaffected. FF0241 semantics still flagged unresolved
+  (s218): writers 000AB8/005642/00F036=1, hurt 00A03A clears FF0266/FF0240/FF0241.
+  INFERENCE (to confirm in F-017 RE): FF0241 (or a pepper-set flag) is the flaming/
+  fart-fly gate; the 0x1E/0x1F types are the flaming projectiles.
+- TRUE health = cape hit-counter ctx+0x30 WORD (P1 $FF1A3E, obj2 $FF1B9E): 2=red(2 hits),
+  1=yellow(1), 3=flicker(3), 0=death->respawn. PER-OBJECT. Lives ($FF022E) + burp bar
+  ($FF023E) + throws ($FF023C) + score are already GLOBAL/shared. Invuln FF0248 must
+  NOT be shared (gates the fade).
+- USER DESIGN DECISION s219: (1) SHARED ABILITIES — obj2 reads the shared power-up flag
+  (any pickup powers both; no per-P2 inventory). (2) SHARED HEALTH POOL — share the cape
+  hit-counter (damage to either reduces one pool), start co-op with more health, reuse
+  single-player death/respawn on depletion. F-017 RE must confirm the pepper flag +
+  health/death wiring before implementing. Fart-fly action path (fart-boost 009168/
+  009180 in-cut; flight handler possibly above-cut idle-redirect) to re-check once shared.
