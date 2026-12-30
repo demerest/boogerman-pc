@@ -716,6 +716,50 @@ Flaming projectile VISUALS + fart-fly feel = f5 user play gate (s132). Win/Linux
 battery mirrors: 10 checks each; OFF-hash contract unchanged. s218 action checks hold
 (stub PCs unchanged; FF0241=0 in the s218 probe => green types, same PCs).
 
+## Co-op guest-native object 2 f6 (s221 — F-017B shared health, P1 = health avatar)
+
+USER DESIGN s219/s220: SHARED HEALTH POOL — damage to EITHER player drains one pool =
+P1 ctx+0x30 (FF1A3E); P1 flinches/dies/respawns via the EXISTING single-player path;
+obj2 keeps acting (never its own hurt/death). Bigger co-op start. Sub-step A (shared
+abilities) + F-020 were USER-VERIFIED s221 (play receipt: P2 fart-fly + flaming/charged
+fart/burp work). FIX (guest-native; P1 untouched; OFF installs nothing):
+- obj2 hittable: spawn stub hit-gate ctx+0x2C 0->1 (s_coop2_stub[0x103]); the copy's
+  states maintain it exactly as P1's (writes #1 vulnerable at 008286/0083A8/00841E/
+  0084E0, #0 invuln/death). Hit slot is DYNAMIC first-fit (measured obj2=0x08, P1=0);
+  FF22AA=$1A0E is the dispatcher A6 source (obj2 ctx+0x14=0x50), NOT a hit slot — KEEP.
+- Hit-redirect stubs h1/h2/h3 (tools/s221-coop2-health.asm, org 034368, 366 B block,
+  capstone-verified): 6-byte JMP replaces the `lea $FF225A,a0` at 0036BA/0036F4/003744
+  (install writes). JMP not JSR (the routine reloads the target from the slot table
+  right after the lea; only the caller's return addr must stay on the stack). Stub
+  resolves target, discriminates obj2 by resume PC ctx+4 in [030200,0334E0), flips
+  damage + P1 invuln/flinch (FF0248/FF0266) to P1 (FF1A0E); geometry stays on the
+  contacted object; std path byte-faithful (slot-0 gate h1, #$1A0E gate h2/h3, clamp 0).
+- In-cut hurt/death guards (site-table CONT_OVERRIDE BRA.W, +4 rows): 00A024/00A03A ->
+  hz_a024 034480 (fatal-class query $42F6, drain shared pool SUBI + P1 flinch, jmp obj2
+  head); 00A0EA/00A156 -> hzd_fatal 0344C0 (empty pool + flinch, no invuln gate). P1
+  keeps the ROM originals. COOP2_SITE_COUNT 246 -> **250**.
+- Bigger co-op start (install-time immediates, co-op-only): 007FDA 2->4, 007FEC 3->5,
+  extra-cape 00368A 2->4 / 003696 2->4 / 0036A2 3->5; PLUS install glue_poke16 FF1A3E=4
+  seed (the level-load reinit 007FD8 precedes install). Cape/HUD has no distinct tier
+  above the 3-hit visual (4th/5th hit functional, not separately drawn).
+Probe `tools/s221-coop2-health.input` (GENESIS_COOP2=1, OBJ-TL 1A3E,0266,1B9E,022E,
+capture-to 8500 --capture-every 8500; P1 idle): deterministic fatal-hazard teleport
+(obj2 worldX 02B0 / worldY 00E8) => hzd_fatal empties shared pool + P1 flinch => P1
+death => lives dec => respawn reinit writes 4. Deterministic (RUN_DONE state
+4e5fd90f1c155f06):
+- `coop2-health-spawned`: `[COOP2] obj2 ctx=`; `coop2-health-obj2-health`:
+  `pc=034106 a=FF1B9E v=000005` (obj2 own pool 5, untouched by damage).
+- `coop2-health-fatal-pool`: `pc=0344C0 a=FF1A3E v=000000`; `coop2-health-fatal-flinch`:
+  `pc=0344C8 a=FF0266 v=000001`.
+- `coop2-health-lives-dec`: `pc=0035DC a=FF022E`; `coop2-health-respawn-start4`:
+  `pc=007FD8 a=FF1A3E v=000004`.
+- `coop2-health-nohalt`: no `HALT st=`; `coop2-health-done`: `RUN_DONE frames=`.
+Win/Linux battery mirrors: 8 checks each; OFF-hash contract unchanged. s212/s214/s216/
+s218/s220 coop2 checks hold. NOTE: enemy-contact hit stubs h1/h2/h3 + hz_a024 are
+capstone-verified + byte-faithful but were NOT runtime-fired by the probe (tile thorns/
+falls use the fatal guard, not the hit routines; live enemy contact is state-dependent);
+their in-play feel = f5 user play gate (s132). Fatal-hazard death/respawn IS probe-proven.
+
 ## F-014 diagnosis + P2 device arm (s191)
 
 User play-test of the s190 build (2026-12-25): P2 unresponsive, P1 anim

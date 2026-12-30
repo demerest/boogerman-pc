@@ -3370,3 +3370,52 @@ IMPLEMENTED + probe/battery-proven; shared-health (B) pending.
 - CHECKPOINT (C3): UNRESOLVED. Respawn pos FF0A58/FF0A5A (create 002C0E reads; no gameplay
   writer found => checkpoint not stored there). Needs runtime capture to identify the
   checkpoint object (ctx+0x2E subtype / ctx+0x2C mask) + handler.
+
+## s221 (2026-12-30) — F-017 sub-step B: SHARED HEALTH (P1 = health avatar) IMPLEMENTED
+
+RE (paid worker) VERIFIED via ROM disasm + read-only probe; implemented + Win battery-proven
+(fatal path); enemy-contact hit-stub feel = f5 user play gate. Sub-step A + F-020 USER-VERIFIED
+s221 (play receipt). Pool = P1 ctx+0x30 = FF1A3E; obj2 own pool FF1B9E stays 5 (inert).
+- HIT GATE ctx+0x2C: spawn stub 0->1 (s_coop2_stub[0x103]); copy maintains it as P1 does —
+  writes #1 vulnerable at 008286/0083A8/00841E/0084E0, #0 invuln/death (0083D6/00844E/0096C4/
+  0096F4/00A186/00A1FC/00A252/00A33A). Gate=1 matches enemy masks (same code P1 runs).
+- HIT SLOT TABLE FF225A: DYNAMIC first-fit ($002E0C: lea FF225A,a0; slot byte offset 0,2,..0x46,
+  cmpi #$48; arena reset $002F38 clears). ctx+0x12 = own slot (create $002CDA: 002D0A move.w
+  d3,$12(a4); 002D14 move.w a4,(a0,d3.w)). MEASURED P1 slot=0 (FF225A=$1A0E), obj2 slot=0x08
+  (FF2262=$1B6E). **REFUTED s220 hypothesis that obj2 slot=0x50 / FF22AA is the hit entry.**
+  FF22AA (=FF225A+0x50) is OUTSIDE the 0x48 table; it is the dispatcher A6 source: $0031B2
+  lea FF225A,a0; move.w $14(a4),d2; movea.w (a0,d2.w),a6 — obj2 ctx+0x14=0x50 (stub 0340F2) =>
+  A6=P1 ctx. KEEP the stub's move.w #$1A0E,$FF22AA (not a hit redirect).
+- OVERLAP QUERY $003A2E (a4=querier, d0=mask): walks chain from FF1A0E, returns P1 FIRST;
+  skips querier; link-active + ctx+2!=0 + ctx+2C & d0 + box overlap (ctx+20/22/24/26); on hit
+  003A98 move.w $12(a0),$a(a4) (target slot -> querier ctx+0xA), d0=1.
+- HIT ROUTINES (entry 41F9 00FF225A lea, 6B, JSR/JMP-patchable; each preceded by RTS so JMP
+  safe): 0036BA (43 callers, NO geom, P1 gate = d2==0 via bne 36C8 — MOVEA.W flagless in this
+  engine), 0036F4 (58 callers, geom (a4)+18+8 vs target+26 bgt, P1 gate a0 low==$1A0E cmpi
+  371A), 003744 (1 caller 01422A, geom (a4)+18 vs target+26, P1 gate cmpi 3766). Resolve
+  move.w $a(a4),d2; movea.w (a0,d2.w),a0; adda.l #$FF0000,a0; sub.w d0,$30(a0) (0036E4/003734/
+  003780) clamp 0. P1 path tst FF0248 (invuln) -> move.w #1,FF0266 (flinch). RELOADS target
+  after the lea => redirect stub must re-implement the whole routine + JMP (not JSR) so RTS
+  returns to the caller. Stubs h1/h2/h3 034368/0343BC/034420 (tools/s221-coop2-health.asm):
+  discriminator target resume ctx+4 in [030200,0334E0); geometry on the CONTACTED object;
+  flip damage/flags to P1; std path byte-faithful.
+- $42F6 tile-class scan: returns d0=0 no-match (004530 move.w #0,d0; rts); clobbers d0-d5,d7,
+  a0,a1 NOT a4/a6. SP fatal query 00A02A move.w #$32,d0; jsr $42F6; tst.w d0; bne 00A0EA.
+- IN-CUT obj2 hurt/death (site-table BRA.W guards, +4 rows, count 246->250): 00A024 subi #1,
+  $30(a4) + 00A03A hurt-enter (pose C622, ori #1,(8,a4), clears FF0240/41, sets FF024A/FF0248)
+  -> hz_a024 034480 (invuln gate, $42F6 fatal query, drain shared pool SUBI + P1 flinch, jmp
+  obj2 head 030200). 00A0EA instant death (jsr $35C4 lives--) + 00A156 fall/health-0 death ->
+  hzd_fatal 0344C0 (empty pool + flinch, NO invuln gate — SP fatal kills while blinking).
+  Reachable in-cut: 00A024 via many BNE (0094D0/0098B2/...); 00A0EA via 0091D6/009728; 00A156
+  via 00935A/009764/0097FE; 00A03A via direct BRA (0087AE/009E1C) + BNE. P1 keeps ROM originals.
+- BIGGER START (install-time imms, co-op-only): 007FDA 2->4 (P1 init 007FD8), 007FEC 3->5
+  (extra-cape reinit 007FEA), extra-cape item 00368A 2->4 (cmpi 003688) / 003696 2->4 (003694) /
+  0036A2 3->5 (0036A0). PLUS install glue_poke16 FF1A3E=4 seed (level-load reinit precedes
+  install). Cape/HUD no distinct tier >3-hit visual (4th/5th functional, not drawn).
+- FATAL-HAZARD NUANCE: obj2 fatal funnels to P1 health-0 death (00A156) not direct 00A0EA;
+  lives dec once at respawn reinit (007F9A cmp $1,FF0230; jsr $35C4) not immediately. Same end
+  state (death -> lives-1 -> respawn/recreate). P1's own fatal path untouched.
+- PROBE (tools/s221-coop2-health.input, deterministic fatal-only): RUN_DONE state
+  4e5fd90f1c155f06. Battery 8 checks/platform (coop2-health-*). Enemy-contact hit stubs
+  capstone-verified but NOT runtime-fired by the probe (tile thorns/falls use the fatal guard;
+  live enemy contact state-dependent) => feel = f5 user play gate.

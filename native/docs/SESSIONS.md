@@ -7309,3 +7309,75 @@ insertion code is a no-op safety net).
     enemy-hit/death/respawn + battery Win+Linux); then C1 items / C2 jump-pad / C3
     checkpoint; f5 user play gate closes F-017/F-020.
 
+## s221 — F-017 sub-step B: SHARED HEALTH implemented (P1 = health avatar); sub-step A + F-020 USER-VERIFIED
+
+  * PLAY RECEIPT (2026-12-30): user VERIFIED s220 sub-step A + F-020 at play level —
+    "P2 fart-fly, flaming fart/burp, charged flaming fart/burp are working." => F-020 +
+    F-017 sub-step A USER-VERIFIED s221; the f5 play gate for shared-abilities CLOSED.
+    FEEDBACK F-020/F-017 + ROADMAP updated. Next = sub-step B (this session).
+  * Deep RE delegated to the paid DeepSeek worker (re-worker-paid, Agent tool, BACKGROUND;
+    privacy override => paid). Main thread VERIFIED the report via ROM disasm (s165
+    capstone) + re-assembly (s163-asm68k.py) + capstone branch-target check BEFORE
+    integrating. Worker also ran one read-only headless probe (MEASURED obj2 hit-slot).
+  * DESIGN (user-confirmed s220): SHARED HEALTH POOL = P1 ctx+0x30 (FF1A3E). Damage to
+    EITHER player drains it; P1 flinches/dies/respawns via the EXISTING single-player
+    hurt/death/respawn path; obj2 keeps acting (never its own hurt/death). Bigger co-op
+    start. Reuse single-player death — no second independent death system.
+  * FIX (guest-native; P1 untouched; OFF installs nothing):
+    (1) obj2 hittable: spawn stub hit-gate ctx+0x2C 0->1 (s_coop2_stub[0x103]); the copy's
+        states maintain it exactly as P1's (#1 vulnerable 008286/0083A8/00841E/0084E0, #0
+        invuln/death). Gate=1 matches enemy masks (same code P1 runs).
+    (2) hit-redirect stubs h1/h2/h3 (tools/s221-coop2-health.asm, org 034368, 366 B block):
+        6-byte JMP replaces the `lea $FF225A,a0` at 0036BA/0036F4/003744 (install writes).
+        JMP not JSR — the routine RELOADS the target from the slot table right after the
+        lea, so only the caller's return addr may stay on the stack; the stub re-implements
+        the whole routine and RTSes to the caller. Discriminator = target resume PC ctx+4 in
+        [030200,0334E0); geometry stays on the CONTACTED object; damage + P1 invuln/flinch
+        (FF0248/FF0266) flip to P1 (FF1A0E); std path byte-faithful (slot-0 gate h1, #$1A0E
+        gate h2/h3, clamp 0) so P1/enemy damage to non-obj2 is unchanged.
+    (3) in-cut hurt/death guards (site-table CONT_OVERRIDE BRA.W, +4 rows): 00A024/00A03A ->
+        hz_a024 034480 (invuln gate + $42F6 fatal-class query + drain shared pool SUBI + P1
+        flinch + jmp obj2 head); 00A0EA/00A156 -> hzd_fatal 0344C0 (empty pool + flinch, NO
+        invuln gate — SP fatal kills while blinking). P1 keeps the ROM originals.
+        COOP2_SITE_COUNT 246 -> 250; generator regen 0 errors.
+    (4) bigger co-op start (install-time immediates, co-op-only): 007FDA 2->4 / 007FEC 3->5 /
+        extra-cape 00368A 2->4 / 003696 2->4 / 0036A2 3->5, PLUS install glue_poke16 FF1A3E=4
+        seed (the level-load reinit 007FD8 runs BEFORE install, so the imm patch alone only
+        affects respawn/next-level). Cape/HUD has no distinct tier above the 3-hit visual.
+  * MEASURED / REFUTED: obj2 hit-slot is DYNAMIC first-fit ($002E0C, stride 2, cmpi #$48),
+    NOT the s220-hypothesized 0x50 — worker probe measured P1 slot=0 (FF225A=$1A0E), obj2
+    slot=0x08 (FF2262=$1B6E). FF22AA (=FF225A+0x50) is OUTSIDE the 0x48 hit table; it is the
+    dispatcher A6 source ($0031B2 reads ctx+0x14=0x50 -> FF22AA=$1A0E -> A6=P1 ctx). The
+    stub's move.w #$1A0E,$FF22AA is KEPT (A6 source, not a hit redirect). s220 "hit entry
+    FF225A[0x50]" model SUPERSEDED.
+  * PROBE PROOF (tools/s221-coop2-health.input, deterministic fatal-only, GENESIS_COOP2=1,
+    OBJ-TL 1A3E,0266,1B9E,022E, capture-to 8500; log native/captures-us/s221health.log):
+    fatal-hazard teleport (obj2 worldX 02B0 / worldY 00E8) => hzd_fatal pc=0344C0 empties
+    shared pool FF1A3E=0 + pc=0344C8 FF0266=1 (P1 flinch) => P1 hurt/death (consumes 00A040)
+    => lives BCD dec pc=0035DC FF022E=1 => respawn reinit pc=007FD8 FF1A3E=4 (bigger start).
+    obj2 own pool FF1B9E=5 written ONLY at spawn (pc=034106), untouched by damage. No HALT.
+    Deterministic RUN_DONE state 4e5fd90f1c155f06.
+  * HONEST SCOPE NOTE: the enemy-contact hit stubs h1/h2/h3 + hz_a024 are capstone-verified
+    (encoding + every branch target) + byte-faithful std path + redirect logic identical to
+    the probe-proven fatal path, but were NOT runtime-fired by the probe: tile thorns/falls
+    route through the fatal guard (00A0EA/00A156), NOT the hit routines; live enemy contact
+    proved state-dependent (teleports fell / natural walk took no damage). Their in-play
+    feel = f5 user play gate (s132: markers alone don't prove feel). Fatal-hazard
+    death/respawn IS probe-proven. Gate correctness verified by disasm (P1/obj2 same code).
+  * BATTERY: +8 coop2-health checks/platform (spawned/obj2-health/fatal-pool/fatal-flinch/
+    lives-dec/respawn-start4/nohalt/done). Win 156 checks 152 PASS + ONLY the 4 pre-existing
+    hybrid-drift FAILs; Linux 142/142 ALL PASS. ALL s212/s214/s216/s218/s220 coop2 checks
+    hold. OFF f13000 hash EXACT both 85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C.
+    Logs native/captures-us/battery-win-s221.log + /tmp/battery-linux-s221.log. Linux binary
+    rebuilt BEFORE its battery (s218 stale-binary pitfall avoided).
+  * PITFALLS: (a) assembler s163 SUBQ/ADDQ size bug => use SUBI for abs EA (worker-flagged,
+    capstone-verified). (b) MOVEA.W is flagless in this engine => 0036C8 bne tests d2 (slot),
+    not the loaded word. (c) fatal-hazard nuance: obj2 fatal funnels to P1 health-0 death
+    (00A156), lives dec once at respawn reinit not immediately at 00A0EA — same end state.
+    (d) bigger-start needs the install seed (level-load reinit precedes install).
+  * Docs: FEEDBACK F-020/F-017 (A user-verified, B done), ROADMAP CURRENT (s221), RAM_MAP
+    s221, ANCHORS "f6 (s221)". Tooling: s221-coop2-health.asm/.input. playable/ refreshed.
+  * => Next: C1 items / C2 jump-pad (restore 009396->CCCA + 009382 #CC72 guard stub) / C3
+    checkpoint (needs runtime capture); then the f5 user play gate closes F-017 (shared
+    health + hurt feel, enemy-contact redirect) and confirms sub-step B in play.
+

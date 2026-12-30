@@ -71,10 +71,12 @@ Keep ROMs out of report zips.
   state: JUMP (B) + hold C in mid-air (pepper + meter>0) => fly, meter drains, fall when
   empty. Headless proof (s220-coop2-f017.input, FF0241=1 staged): flight BA92/BA20 +
   meter drain + fall CC16, no HALT, deterministic. Battery +10 coop2-f017 checks/platform.
-- **Status:** FIXED s220 (probe-proven + battery Win 144/148+4-drift Linux 134/134 OFF
-  EXACT); fart-fly VISUAL feel awaits the f5 user play re-gate (s132).
-- **Links:** F-017 (shared-ability design, sub-step A done s220), F-016 (action
-  repertoire, fixed s218), ROADMAP f6, SESSIONS s217/s219/s220, ANCHORS "f6 (s220)".
+- **Status:** FIXED s220 + **USER-VERIFIED s221** (2026-12-30 play receipt: "P2
+  fart-fly ... working"). Battery Win 144/148+4-drift Linux 134/134 OFF EXACT. The
+  f5 play gate for fart-fly is CLOSED.
+- **Links:** F-017 (shared-ability design, sub-step A done s220 + user-verified s221),
+  F-016 (action repertoire, fixed s218), ROADMAP f6, SESSIONS s217/s219/s220/s221,
+  ANCHORS "f6 (s220)".
 
 ### F-019 — Co-op P2 rope fast-slide (DOWN) plays the wrong animation (s214 build play-test)
 - **Reported:** 2026-12-29 (s215 play receipt), playable win64 refreshed at s214,
@@ -169,19 +171,24 @@ Keep ROMs out of report zips.
   independent death system. Both fit the companion scope (camera follows P1). The
   open "P2 death" question resolves to: shared pool depletion => shared death/respawn.
 - **PROGRESS (s220):** RE done (paid worker, verified). **Sub-step A SHARED ABILITIES
-  DONE s220** — FF0241 (pepper/flaming) + FF0240 (item-2) un-privatized; obj2 reads the
-  shared flags (any pickup powers both); F-020 fart-fly FIXED (see F-020). Site count
-  261->246. **REMAINING:** sub-step B SHARED HEALTH + hurt (pool = P1 ctx+0x30 FF1A3E;
-  enable obj2 hittable + redirect obj2 damage to P1 pool + bigger co-op start + reuse
-  single-player death/respawn; DESIGN CONFIRMED user s220: **P1 IS THE HEALTH AVATAR** —
-  P1 flinches/dies/respawns for either player's hit, P2 keeps acting; fits companion
-  scope); C1 items (falls out of hit-gate); C2 jump-pad (restore 009396->CCCA + 009382
-  #CC72 guard stub); C3 checkpoint (handler unresolved, needs runtime capture).
-- **Status:** in progress (sub-step A shared abilities + F-020 DONE s220, probe+battery;
-  shared-health/hurt/items/jump-pad/checkpoint pending).
-- **Links:** F-015, F-016 (fixed s218), F-020 (fart-fly, fixed s220), ROADMAP f6
-  (damage/invuln d3 equiv), SESSIONS s213/s219/s220, RAM_MAP s218/s219/s220,
-  ANCHORS "f6 (s220)".
+  DONE s220 + USER-VERIFIED s221** (2026-12-30 play receipt: "P2 fart-fly, flaming
+  fart/burp, charged flaming fart/burp are working") — FF0241 (pepper/flaming) + FF0240
+  (item-2) un-privatized; obj2 reads the shared flags (any pickup powers both); F-020
+  fart-fly FIXED + user-verified (see F-020). Site count 261->246. **Sub-step B SHARED
+  HEALTH + hurt DONE s221** (probe+battery; pool = P1 ctx+0x30 FF1A3E; obj2 hittable +
+  damage redirected to P1 pool + bigger co-op start + reuse single-player death/respawn;
+  DESIGN CONFIRMED user s220: **P1 IS THE HEALTH AVATAR** — P1 flinches/dies/respawns for
+  either player's hit, P2 keeps acting; fatal death/respawn probe-proven, enemy-contact
+  feel = f5 play gate; site count 246->250). **REMAINING:** C1 items (falls out of
+  hit-gate); C2 jump-pad (restore 009396->CCCA + 009382 #CC72 guard stub); C3 checkpoint
+  (handler unresolved, needs runtime capture).
+- **Status:** in progress (sub-step A shared abilities + F-020 DONE s220 + USER-VERIFIED
+  s221; sub-step B shared-health/hurt DONE s221 probe+battery — P1-avatar pool, fatal
+  death/respawn proven, enemy-contact feel awaits f5 play gate; items/jump-pad/checkpoint
+  pending).
+- **Links:** F-015, F-016 (fixed s218), F-020 (fart-fly, fixed s220 + verified s221),
+  ROADMAP f6 (damage/invuln d3 equiv), SESSIONS s213/s219/s220/s221, RAM_MAP
+  s218/s219/s220/s221, ANCHORS "f6 (s221)".
 
 ### F-016 — Co-op P2 action repertoire incomplete: crouch-throw / idle / strong burp / fart (s212 play-test)
 - **Reported:** 2026-12-28 (s213 play receipt), playable win64 s212, US, PC.

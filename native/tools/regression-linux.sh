@@ -502,6 +502,26 @@ if grep -q 'HALT st=' "$CAP/s220f017.log"; then nh=1; else nh=0; fi
 check coop2-f017-nohalt $nh
 grep -q 'RUN_DONE frames=' "$CAP/s220f017.log"; check coop2-f017-done $?
 
+# --- s221 F-017B: shared health (P1 avatar) fatal -> death/respawn (mirrors Win) ---
+# obj2 hittable; damage redirects to shared P1 pool FF1A3E (hit stubs h1/h2/h3 +
+# in-cut hurt/death guards hz_a024/hzd_fatal). P1 flinches/dies/respawns (single-player
+# path); obj2 own pool FF1B9E stays 5. Bigger co-op start reinit 007FD8 2->4. Probe:
+# deterministic fatal-hazard teleport => hzd_fatal 0344C0 empties pool + 0344C8 flinch
+# => P1 death => lives dec 0035DC => respawn reinit 007FD8 writes 4.
+echo '== s221 F-017B: coop2 shared health (P1 avatar) fatal -> death/respawn =='
+GENESIS_COOP2=1 GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1A3E,0266,1B9E,022E \
+  "$E" "$U" --input-script "$R/native/tools/s221-coop2-health.input" --capture-out "$CAP/s221health" --capture-to 8500 --capture-every 8500 > "$CAP/s221health.log" 2>&1
+grep -E 'COOP2' "$CAP/s221health.log" | head -8
+grep -q '\[COOP2\] obj2 ctx=' "$CAP/s221health.log"; check coop2-health-spawned $?
+grep -q 'pc=034106 a=FF1B9E v=000005' "$CAP/s221health.log"; check coop2-health-obj2-health $?
+grep -q 'pc=0344C0 a=FF1A3E v=000000' "$CAP/s221health.log"; check coop2-health-fatal-pool $?
+grep -q 'pc=0344C8 a=FF0266 v=000001' "$CAP/s221health.log"; check coop2-health-fatal-flinch $?
+grep -q 'pc=0035DC a=FF022E' "$CAP/s221health.log"; check coop2-health-lives-dec $?
+grep -q 'pc=007FD8 a=FF1A3E v=000004' "$CAP/s221health.log"; check coop2-health-respawn-start4 $?
+if grep -q 'HALT st=' "$CAP/s221health.log"; then nh=1; else nh=0; fi
+check coop2-health-nohalt $nh
+grep -q 'RUN_DONE frames=' "$CAP/s221health.log"; check coop2-health-done $?
+
 echo '== co-op ON + P2-only route: P2 edges land in the guest joy block =='
 printf '[coop]\nmode = 1\n' > "$INI"
 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E \

@@ -224,26 +224,29 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
-**CURRENT (s220, 2026-12-30):** the active initiative is guest-native 2P co-op
+**CURRENT (s221, 2026-12-30):** the active initiative is guest-native 2P co-op
 (3f). F-015 core USER-VERIFIED FIXED (s212/s213). **F-018 rope FREEZE fully FIXED +
 USER-VERIFIED** (single-rope s214/s215; multi-rope P2-only s216/s217). **F-019
 fast-slide FIXED + USER-VERIFIED s217.** **F-016 action repertoire FIXED s218 +
-USER-VERIFIED s219.** **F-017 sub-step A SHARED ABILITIES DONE s220 + F-020 fart-fly
-FIXED s220** (probe-proven + battery; visual feel awaits f5 play gate): FF0241
-(pepper/flaming) + FF0240 (item-2) UN-privatized — obj2 reads the SAME shared flags P1
-uses, so any player's pickup powers both; fart-fly works for P2 (jump + hold C in air;
-gate 009418 airborne; flight BA92/BA20, fall CC16 restored). Site count 261->246.
-**USER DESIGN DECISION (s219): (1) SHARED ABILITIES (DONE s220); (2) SHARED HEALTH
-POOL — damage to either reduces one pool, bigger co-op start, reuse single-player
-death/respawn (PENDING — sub-step B).** Ordered next: **F-017 sub-step B SHARED HEALTH
-+ hurt** (pool = P1 ctx+0x30 FF1A3E; enable obj2 hittable + redirect obj2 damage to P1
-pool + bigger start; DESIGN CONFIRMED s220: P1 IS THE HEALTH AVATAR — flinches/
-dies/respawns for either player's hit, P2 keeps acting), then **C1 items / C2 jump-pad / C3 checkpoint**
-(checkpoint handler needs a runtime capture); then the f5 user play gate closes
-F-017/F-020. Each slice: RE -> harness verify -> guest-native fix -> battery Win+Linux
--> f5 user play gate. Camera-leash CLOSED (user accepts P1-follow). **USER DECISION
-(s213): FULL PARTNER IN ONE GO — all fixed before co-op ships.** See FEEDBACK
-F-016/017/018/019/020 + 3f f6 + SESSIONS s213-s220.
+USER-VERIFIED s219.** **F-017 sub-step A SHARED ABILITIES DONE s220 + USER-VERIFIED
+s221 + F-020 fart-fly FIXED s220 + USER-VERIFIED s221** (2026-12-30 play receipt: "P2
+fart-fly, flaming fart/burp, charged flaming fart/burp are working" — f5 play gate for
+sub-step A CLOSED): FF0241 (pepper/flaming) + FF0240 (item-2) UN-privatized — obj2 reads
+the SAME shared flags P1 uses, so any player's pickup powers both; fart-fly works for P2
+(jump + hold C in air; gate 009418 airborne; flight BA92/BA20, fall CC16 restored). Site
+count 261->246. **USER DESIGN DECISION (s219): (1) SHARED ABILITIES (DONE s220 + verified
+s221); (2) SHARED HEALTH POOL — damage to either reduces one pool, bigger co-op start,
+reuse single-player death/respawn (DONE s221 — sub-step B).** DONE s221 (probe+battery;
+feel awaits f5 play gate): **F-017 sub-step B SHARED HEALTH + hurt** (pool = P1 ctx+0x30
+FF1A3E; obj2 hittable + damage redirected to P1 pool + bigger start; DESIGN CONFIRMED s220:
+P1 IS THE HEALTH AVATAR — flinches/dies/respawns for either player's hit, P2 keeps acting;
+hit stubs h1/h2/h3 034368/0343BC/034420, hazard guards hz_a024 034480 / hzd_fatal 0344C0,
+site count 246->250; fatal death/respawn probe-proven, enemy-contact feel = f5 play gate).
+Then **C1 items / C2 jump-pad / C3 checkpoint** (checkpoint handler needs a runtime
+capture); then the f5 user play gate closes F-017. Each slice: RE ->
+harness verify -> guest-native fix -> battery Win+Linux -> f5 user play gate. Camera-leash
+CLOSED (user accepts P1-follow). **USER DECISION (s213): FULL PARTNER IN ONE GO — all
+fixed before co-op ships.** See FEEDBACK F-016/017/018/019/020 + 3f f6 + SESSIONS s213-s221.
 
 **USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before
 anything else proceeds — F-011 reopen residual (missing/scattered parts on

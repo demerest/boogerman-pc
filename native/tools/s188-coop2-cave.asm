@@ -107,9 +107,13 @@ ft_ok:
     DC.W    $EB40               ; asl.w #5,d0 (*32 = VRAM dest); asm lacks imm-shift
     MOVE.W  D0,(0x52,A4)        ; private upload dest (level-1: $172/$AE40)
     MOVE.W  #$0050,(20,A4)      ; dispatch idx (legacy precedent; A6 unused)
-    MOVE.W  #$1A0E,$FF22AA.L    ; restore player hit entry FF225A[0x50]
-    MOVE.W  #0,(44,A4)          ; f2: hit gate 0 (see header — FF0266 producer)
-    MOVE.W  #$0005,(48,A4)      ; health 5 (inert while unhittable)
+    MOVE.W  #$1A0E,$FF22AA.L    ; FF225A[0x50]=FF22AA: dispatcher A6 source (obj2
+                                ; ctx+0x14=0x50 -> A6=P1 ctx). NOT a hit slot (s221:
+                                ; hit slots are first-fit 0..0x46; keep this write).
+    MOVE.W  #1,(44,A4)          ; s221 F-017B: hit gate 1 (obj2 targetable; was f2 0).
+                                ; Damage redirects to the shared P1 pool via the
+                                ; 0036BA/F4/744 hit stubs; copy states maintain +2C.
+    MOVE.W  #$0005,(48,A4)      ; obj2 own health 5 (inert: damage goes to P1 pool)
     CLR.W   $FF0504.L           ; P2 held pad = 0 (unassigned in f2)
     CLR.W   $FF050E.L           ; P2 change pad = 0
     CLR.W   $FF0270.L           ; obj2 hit flag    (FF0266 copy)

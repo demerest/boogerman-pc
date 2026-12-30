@@ -89,6 +89,18 @@ const C0 = 0x034220, C1 = 0x034250;
 const IDLE_TRAMP = 0x034270;
 const IDLE_BRANCH_SRC = 0x00a558;
 const IDLE_DISP = (IDLE_TRAMP - (IDLE_BRANCH_SRC + DELTA + 2)) & 0xffff;
+/* s221 F-017B shared health: obj2 in-cut hurt/death entries -> cave stubs that
+ * drain the shared P1 pool (FF1A3E) + set P1's flinch flag, then resume obj2.
+ * HEALTH_HAZ (0x034480) = hazard self-dmg / hurt-enter; HEALTH_FATAL (0x0344C0)
+ * = instant / fall death. BRA.W disp is computed from the COPY pc (like IDLE_DISP).
+ * 00A024/00A0EA required (reachable in-cut); 00A03A/00A156 guards (hurt-enter has
+ * direct BRA paths; fall-death entries). P1 keeps the ROM originals (site table
+ * only touches the copy). */
+const HEALTH_HAZ = 0x034480, HEALTH_FATAL = 0x0344c0;
+const braCopy = (srcOrig, target) => {
+  const d = (target - (srcOrig + DELTA + 2)) & 0xffff;
+  return [0x60, 0x00, (d >> 8) & 0xff, d & 0xff];
+};
 const OVERRIDES = {
   // s218 F-016 §3: burp held-C -> ORIGINAL B38E charge chain (was s212 stopgap
   // B264 copy, which fired the basic burp on press and skipped the charge/hold-
@@ -151,6 +163,12 @@ const OVERRIDES = {
   0x009e06: { byteOff: 2, newBytes: word4(0x00c45c), cls: CLS.CONT_OVERRIDE }, // hang
   0x009e42: { byteOff: 2, newBytes: word4(0x00c580), cls: CLS.CONT_OVERRIDE }, // rope-top/slide (no-op row)
   0x009e7c: { byteOff: 2, newBytes: word4(0x00c608), cls: CLS.CONT_OVERRIDE }, // fast-slide (F-019)
+  // s221 F-017B shared health: obj2 hurt/death entries -> shared-pool cave stubs.
+  // byteOff 0 replaces the first 4 bytes with BRA.W (remaining bytes are dead).
+  0x00a024: { byteOff: 0, newBytes: braCopy(0x00a024, HEALTH_HAZ),   cls: CLS.CONT_OVERRIDE }, // hazard self-dmg -> shared pool
+  0x00a0ea: { byteOff: 0, newBytes: braCopy(0x00a0ea, HEALTH_FATAL), cls: CLS.CONT_OVERRIDE }, // instant death -> shared pool empty
+  0x00a03a: { byteOff: 0, newBytes: braCopy(0x00a03a, HEALTH_HAZ),   cls: CLS.CONT_OVERRIDE }, // hurt-enter guard (no obj2 freeze)
+  0x00a156: { byteOff: 0, newBytes: braCopy(0x00a156, HEALTH_FATAL), cls: CLS.CONT_OVERRIDE }, // fall-death guard -> shared pool empty
 };
 
 /* ---- parse ---- */

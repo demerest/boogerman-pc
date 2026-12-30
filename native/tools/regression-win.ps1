@@ -812,6 +812,31 @@ Check 'coop2-f017-nohalt' (-not [bool](Select-String -Path "$cap\s220f017.log" -
 Check 'coop2-f017-done' ([bool](Select-String -Path "$cap\s220f017.log" -Pattern 'RUN_DONE frames='))
 ClearGenesisEnv
 
+# s221 F-017B: SHARED HEALTH (P1 = health avatar). obj2 hittable (spawn gate 1);
+# damage to obj2 redirects to the shared P1 pool FF1A3E via hit stubs h1/h2/h3
+# (0036BA/F4/744 -> 034368/0343BC/034420) and the in-cut hurt/death guards
+# (00A024/00A03A -> hz_a024 034480, 00A0EA/00A156 -> hzd_fatal 0344C0). P1 flinches/
+# dies/respawns via the single-player path; obj2 keeps acting (own pool FF1B9E stays 5).
+# Bigger co-op start: reinit 007FD8 2->4 (+ install seed), extra-cape 3->5. Probe
+# s221-coop2-health.input: deterministic fatal-hazard teleport => hzd_fatal empties the
+# shared pool + P1 flinch => P1 death => lives dec => respawn reinit writes 4. The
+# enemy-contact hit stubs are capstone-verified + byte-faithful; their feel = f5 play gate.
+echo '== s221 F-017B: coop2 shared health (P1 avatar) fatal -> death/respawn =='
+$env:GENESIS_COOP2 = '1'
+$env:GENESIS_RUN_DONE = '1'
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '1A3E,0266,1B9E,022E'
+& $E $U --input-script "$nat\tools\s221-coop2-health.input" --capture-out "$cap\s221health" --capture-to 8500 --capture-every 8500 > "$cap\s221health.log" 2>&1
+Show "$cap\s221health.log" 'COOP2' 8
+Check 'coop2-health-spawned' ([bool](Select-String -Path "$cap\s221health.log" -Pattern '\[COOP2\] obj2 ctx='))
+Check 'coop2-health-obj2-health' ([bool](Select-String -Path "$cap\s221health.log" -Pattern 'pc=034106 a=FF1B9E v=000005'))
+Check 'coop2-health-fatal-pool' ([bool](Select-String -Path "$cap\s221health.log" -Pattern 'pc=0344C0 a=FF1A3E v=000000'))
+Check 'coop2-health-fatal-flinch' ([bool](Select-String -Path "$cap\s221health.log" -Pattern 'pc=0344C8 a=FF0266 v=000001'))
+Check 'coop2-health-lives-dec' ([bool](Select-String -Path "$cap\s221health.log" -Pattern 'pc=0035DC a=FF022E'))
+Check 'coop2-health-respawn-start4' ([bool](Select-String -Path "$cap\s221health.log" -Pattern 'pc=007FD8 a=FF1A3E v=000004'))
+Check 'coop2-health-nohalt' (-not [bool](Select-String -Path "$cap\s221health.log" -Pattern 'HALT st='))
+Check 'coop2-health-done' ([bool](Select-String -Path "$cap\s221health.log" -Pattern 'RUN_DONE frames='))
+ClearGenesisEnv
+
 echo '== engine co-op ON + P2-only route: P2 edges land in the guest joy block =='
 # taps FF0504 (held) / FF050A (prev) / FF050E (rising-edge change). coop-p2.input
 # presses RIGHT@400, B@2200, C@2400, DOWN@2600, UP@2800 on P2 only.
