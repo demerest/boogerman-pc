@@ -482,6 +482,26 @@ if grep -q 'HALT st=' "$CAP/s218f016.log"; then nh=1; else nh=0; fi
 check coop2-f016-nohalt $nh
 grep -q 'RUN_DONE frames=' "$CAP/s218f016.log"; check coop2-f016-done $?
 
+# --- s220 F-017: shared abilities (pepper) + fart-fly (mirrors Win) ----------
+# obj2 reads shared FF0241 (un-privatized); S3/S4/S5 stubs compare FF0241 (flaming).
+# Fart-fly gate 009418 (airborne): jump+hold-C => flight BA92/BA20, meter drain
+# 009C5A (copy 031DAC), meter-empty fall CC16 (00916E restored). FF0241=1 staged.
+echo '== s220 F-017: coop2 shared abilities (pepper) + fart-fly =='
+GENESIS_COOP2=1 GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1BB8,0241,023E,067A,23C \
+  "$E" "$U" --input-script "$R/native/tools/s220-coop2-f017.input" --capture-out "$CAP/s220f017" --capture-to 9000 --capture-every 9000 > "$CAP/s220f017.log" 2>&1
+grep -E 'COOP2' "$CAP/s220f017.log" | head -8
+grep -q '\[COOP2\] obj2 ctx=' "$CAP/s220f017.log"; check coop2-f017-spawned $?
+grep -q 'WRITE_RAM8.*FF0241' "$CAP/s220f017.log"; check coop2-f017-pepper-shared $?
+grep -q 'a=FF1BB8 v=00BA92' "$CAP/s220f017.log"; check coop2-f017-fart-fly $?
+grep -q 'pc=031DAC a=FF023E' "$CAP/s220f017.log"; check coop2-f017-fart-fly-drain $?
+grep -q 'a=FF1BB8 v=00CC16' "$CAP/s220f017.log"; check coop2-f017-fall-pose $?
+grep -q 'a=FF1BB8 v=004280' "$CAP/s220f017.log"; check coop2-f017-strong-burp $?
+grep -q 'a=FF1BB8 v=0042E0' "$CAP/s220f017.log"; check coop2-f017-fart $?
+grep -q 'a=FF1BB8 v=004320' "$CAP/s220f017.log"; check coop2-f017-strong-fart $?
+if grep -q 'HALT st=' "$CAP/s220f017.log"; then nh=1; else nh=0; fi
+check coop2-f017-nohalt $nh
+grep -q 'RUN_DONE frames=' "$CAP/s220f017.log"; check coop2-f017-done $?
+
 echo '== co-op ON + P2-only route: P2 edges land in the guest joy block =='
 printf '[coop]\nmode = 1\n' > "$INI"
 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=504,50A,50E \

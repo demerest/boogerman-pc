@@ -3320,3 +3320,53 @@ ability; ALL P2 attacks stayed GREEN, P2 fart-fly did not work.
   single-player death/respawn on depletion. F-017 RE must confirm the pepper flag +
   health/death wiring before implementing. Fart-fly action path (fart-boost 009168/
   009180 in-cut; flight handler possibly above-cut idle-redirect) to re-check once shared.
+
+## s220 (2026-12-30) — F-017 sub-step A: FF0241 pepper flag CONFIRMED + shared + fart-fly path
+
+RE (paid worker) VERIFIED via ROM byte-scan + capstone. Sub-step A (shared abilities)
+IMPLEMENTED + probe/battery-proven; shared-health (B) pending.
+- FF0241 = SINGLE pepper/flaming flag (CONFIRMED, was s218 unresolved). Pickup grant
+  `00F036 move.b #1,FF0241` (pepper item type 7, def $003848[7]->$00EF64; coroutine
+  00EF64, overlap query 00EFC4 jsr $3A2E D0=1, consume 00F01E, score+0x100 00F028,
+  sound 00F02E inline 5005, grant 00F036, HUD 00F03E, destroy 00F044). Second granter
+  01CB50 (prize container 01CAxx, branch (0x14)==8). Other writers: 000AB8 cheat handler,
+  005642 level-commit (0055F6 clear), 09BB24 sewers-entry. Readers: 009418 FART-FLY GATE,
+  00B2B6 basic-burp type (0x1E vs 0x0A), 00B4C6/00B6AA/00B786 release types, 0064C6
+  FF150E DMA slot (0x90 vs 0x160). Hurt clears 00A050/00A110/00A176. 18-hit abs scan
+  (006F9A false positive in 006F98 andi.w; 0155D0/015EF8 data).
+- FF0240 = separate item-2 power-up (grant 00EF12; readers 008EE0/008F10/009214/009244/
+  009EC2/009EF2/009F90 alternate poses AD4A/AD90/AD04; hurt clears 00A048/00A108/00A16E).
+- FIX A: generator FLAGS removed 0x0241:0x0243 + 0x0240:0x0275 (obj2 reads shared);
+  S3/S4/S5 stub compare FF0243->FF0241; 00916E CONT_OVERRIDE -> $CC16 (fall pose).
+  COOP2_SITE_COUNT 261->246. Hurt to either clears shared pepper (single-player semantics).
+- FART-FLY PATH (measured): gate 009418 in AIRBORNE state (0092A0 neg/addi $36(a4)
+  steering; 009300 subi.w #$680,$38(a4) gravity; 009310 cmpi.l #$A97A,$48; 009374
+  jump-pad query). 00940C cmpi.b #0,FF023E (meter, shared) beq 919A; 009418 cmpi.b #0,
+  FF0241 (pepper) beq 919A; 009424 FF0502 & $20 (C held) bne 9ACE. Flight loop 009ACE
+  (in-cut): pose BA92 (009ACE) / BA20 (009B08 if ctx+36<0x200) / BA92 (009B26) — restored
+  s216; numeric compares 009AF0/009AFC/009B1A #BA92/#BA20 kept-original; steering/gravity
+  009B34-009B94; 009BF4 jsr $453E + 009BFC bne $80A8 (below-cut -> s214 rope trampoline);
+  C-held 009C4E parity FF023F / 009C5A drain FF023E (copy 031DAC) / 009C62 beq 9168 when
+  meter 0; C-release 009C6A -> AACE (in-cut). Meter-empty/DOWN-air 009168: ori #1,(8,a4);
+  00916E move.l #CC16,$48 (fall pose, object-generic; kept cmp 009440 #CC16). 009180
+  launch transition (in-cut, no fix). JUMP (B) + hold C in air => fly (NOT walk).
+- SHARED-HEALTH design (B, PENDING — worker, addresses verified): pool = P1 ctx+0x30
+  FF1A3E. Hit gate ctx+0x2C read by overlap query $003A2E (003A4A mask test; chain head
+  P1 FF1A0E, P1 returned first). Slot table FF225A (36 words; P1 slot 0). Contact-hit
+  0036BA/0036F4/003744 (entry 41F9 00FF225A lea.l $ff225a,a0, JSR-patchable): resolve
+  target via (a4)+0xA slot, sub.w d0,$30(a0) (0036E4/003734/003780) clamp 0; P1 path
+  invuln FF0248 + flag FF0266. Health reinit 007FD8 move.w #2,$30(a4) / 007FEA #3 (extra
+  cape); extra-cape item 003680 (003688 cmpi #2,FF1A3E / 003694 #2 / 0036A0 #3).
+  Hazard self-dmg 00A024 subi #1,$30(a4) -> 00A02A jsr $42F6(0x32 fatal) -> 00A0EA death.
+  Hurt 00A03A (pose C622 currently CONT_IDLE 00A08E => obj2 freeze if entered). Death
+  00A156 -> 00A234 lives==0 game-over (shared, obj2 neutered 00A14E/00A22C). Invuln blink
+  000964 P1-absolute. Plan: spawn hit-gate 0->1; 3 hit-stubs redirect obj2 damage to P1
+  pool (discriminator target resume ctx+4 in [030200,0334E0)); bigger start 007FD8 2->4 /
+  007FEA 3->5 + extra-cape imm; hazard stubs 00A024/00A03A/00A0EA. NUANCE: P1 = pool avatar.
+- JUMP-PAD (C2, pending): 009374 move.w #2,d0 jsr $3A2E (pad mask 2); 009382 cmpi.l
+  #$CC72,$48 bgt 93A4 (kept-original numeric hazard); 009396 move.l #CCCA,$48 (CONT_IDLE).
+  CCCA..CD4A object-generic (no FF refs; CD7B/CDAB bra displacements); 00CD02 jsr $36BA
+  D0=1 damages pad. Fix: restore 009396->CCCA + 009382 guard stub (copy address spaces).
+- CHECKPOINT (C3): UNRESOLVED. Respawn pos FF0A58/FF0A5A (create 002C0E reads; no gameplay
+  writer found => checkpoint not stored there). Needs runtime capture to identify the
+  checkpoint object (ctx+0x2E subtype / ctx+0x2C mask) + handler.

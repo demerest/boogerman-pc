@@ -673,6 +673,49 @@ Action-variant VISUALS are judged by the f5 user play gate (s132). Win/Linux bat
 mirrors: 10 checks each; OFF-hash contract unchanged. s212 basic crouch/burp/throw +
 s214/s216 rope rows untouched.
 
+## Co-op guest-native object 2 f6 (s220 — F-017 shared abilities + F-020 fart-fly)
+
+USER DESIGN s219: SHARED ABILITIES (any pickup powers both) + SHARED HEALTH POOL.
+s220 implements the SHARED-ABILITIES half + F-020 fart-fly (shared-health is the next
+sub-step). FF0241 is the SINGLE pepper/flaming flag (measured): pickup grant
+`00F036 move.b #1,FF0241` (pepper item type 7, coroutine 00EF64; second granter
+01CB50 prize container); it gates all 4 projectile-type selects (00B2B6 basic burp,
+00B4C6/00B6AA/00B786 releases) AND the fart-fly gate 009418 AND the FF150E DMA slot
+(0064C6). FF0240 is a separate item-2 power-up (grant 00EF12; alternate poses).
+FIX (guest-native; P1 untouched; OFF installs nothing):
+- generator FLAGS: REMOVE 0x0241:0x0243 and 0x0240:0x0275 => obj2 reads the SHARED
+  FF0241/FF0240 (15 FLAG rows drop). COOP2_SITE_COUNT 261 -> **246** (5 FF0241 rows
+  009418/00A050/00A110/00A176/00B2B6 + 10 FF0240 rows 008EE0/008F10/009214/009244/
+  009EC2/009EF2/009F90/00A048/00A108/00A16E removed; 00916E re-classed).
+- s218 release stubs S3/S4/S5: compare operand flipped FF0243 -> FF0241 (one byte
+  each: s3[0x4D], s4[0x1F], s5[0x37]); tools/s218-f016-stubs.py tail() emits FF0241.
+  Stub PCs/addresses UNCHANGED (004280/0042E0/004320) so s218 battery checks hold.
+- boogerman_coop2.c residual scan: FF0240/FF0241 removed (now legitimately shared).
+- Fart-fly fall pose: CONT_OVERRIDE 00916E -> word4($CC16) (was CONT_IDLE; CC16
+  object-generic; kept-original compare 009440 #CC16 needs the original value).
+Fart-fly path (measured): gate 009418 is in the AIRBORNE state (0092A0 gravity /
+ctx+0x38 Y-vel), NOT walk — JUMP (B) then hold C in mid-air with FF0241=1 + meter>0
+=> flight loop 009ACE (in-cut), poses BA92/BA20 (original, restored s216), meter
+drains 009C5A (copy 031DAC) / parity 009C4E, exit AACE (in-cut), landing via the
+s214 below-cut trampoline; meter-empty => 009168 fall pose CC16.
+Hurt implication (shared FF0241/FF0240): a hurt to EITHER player clears the shared
+flag (copy clears 00A050/00A110/00A176 + 00A048/00A108/00A16E now write shared) =>
+lose pepper for both on any hurt (single-player semantics applied to the shared pool).
+
+Probe `tools/s220-coop2-f017.input` (GENESIS_COOP2=1, OBJ-TL 1BB8,0241,023E,067A,23C,
+capture-to 9000 --capture-every 9000; P1 idle): WRITE_RAM8 FF0241=1 after settle, then
+regression crouch-throw/strong-burp/fart/strong-fart, then JUMP+hold-C fart-fly.
+Deterministic (RUN_DONE state f34d6b31fad0b28f):
+- `coop2-f017-spawned`: `[COOP2] obj2 ctx=`; `coop2-f017-pepper-shared`: `WRITE_RAM8.*FF0241`.
+- `coop2-f017-fart-fly`: `a=FF1BB8 v=00BA92` (flight pose, pc=031C20=009ACE copy).
+- `coop2-f017-fart-fly-drain`: `pc=031DAC a=FF023E` (meter drain 009C5A copy).
+- `coop2-f017-fall-pose`: `a=FF1BB8 v=00CC16` (meter-empty fall).
+- `coop2-f017-strong-burp/fart/strong-fart`: `a=FF1BB8 v=004280/0042E0/004320` (regression).
+- `coop2-f017-nohalt`: no `HALT st=`; `coop2-f017-done`: `RUN_DONE frames=`.
+Flaming projectile VISUALS + fart-fly feel = f5 user play gate (s132). Win/Linux
+battery mirrors: 10 checks each; OFF-hash contract unchanged. s218 action checks hold
+(stub PCs unchanged; FF0241=0 in the s218 probe => green types, same PCs).
+
 ## F-014 diagnosis + P2 device arm (s191)
 
 User play-test of the s190 build (2026-12-25): P2 unresponsive, P1 anim

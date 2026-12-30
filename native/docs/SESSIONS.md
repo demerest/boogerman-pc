@@ -7240,3 +7240,63 @@ insertion code is a no-op safety net).
     + the shared health/death wiring + jump-pad/checkpoint handlers; then guest-native fix
     -> battery Win+Linux -> f5 user play gate; re-check F-020 fart-fly once the flag is shared.
 
+## s220 — F-017 sub-step A: SHARED ABILITIES + F-020 fart-fly FIXED (shared-health next)
+  * Deep RE delegated to the paid DeepSeek worker (re-worker-paid, Agent tool, BACKGROUND;
+    privacy override => paid). Comprehensive F-017 brief (A shared abilities/fart-fly,
+    B shared health/hurt, C items/jump-pad/checkpoint). Main thread VERIFIED the report
+    via ROM byte-scan + capstone BEFORE integrating: pepper grant 00F036 move.b #1,FF0241,
+    fart-fly gate 009418, hit-routine entries 0036BA/0036F4/003744 = 41F9 00FF225A,
+    health reinit 007FD8/007FEA, jump-pad 009396/009382, CCCA object-generic — all hold.
+  * MEASURED: FF0241 is the SINGLE pepper/flaming flag — gates all 4 projectile-type
+    selects (00B2B6 basic burp / 00B4C6 / 00B6AA / 00B786 releases) AND the fart-fly gate
+    009418 AND the FF150E DMA slot (0064C6). Pickup grant 00F036 (pepper item type 7,
+    coroutine 00EF64; second granter 01CB50 prize container). FF0240 = separate item-2
+    power-up (grant 00EF12, alternate poses). 18-hit FF0241 reference map confirmed.
+  * FIX (sub-step A, guest-native; P1 untouched; OFF installs nothing):
+    (1) generator FLAGS: REMOVE 0x0241:0x0243 + 0x0240:0x0275 => obj2 reads the SHARED
+    flags (any player's pickup powers both — the s219 design). 15 FLAG rows drop.
+    (2) generator OVERRIDES: 00916E -> word4($CC16) (fart-fly meter-empty fall pose; was
+    CONT_IDLE; CC16 object-generic; kept-original compare 009440 #CC16 needs original).
+    (3) s218 release stubs S3/S4/S5 compare operand FF0243 -> FF0241 (s3[0x4D]/s4[0x1F]/
+    s5[0x37]); tools/s218-f016-stubs.py tail() emits FF0241. Stub PCs UNCHANGED
+    (004280/0042E0/004320) so s218 battery checks hold. (4) coop2.c residual scan dropped
+    FF0240/FF0241 (now legitimately shared). COOP2_SITE_COUNT 261 -> 246; 0 errors; diff
+    vs backup = ONLY the 15 FLAG removals + 00916E reclass + count. Stub arrays
+    byte-identical (stubcheck updated to FF0241, ALL MATCH).
+  * F-020 FART-FLY PATH (measured): gate 009418 is in the AIRBORNE state (0092A0 gravity /
+    ctx+0x38 Y-vel), NOT walk — JUMP (B) then hold C in mid-air with FF0241=1 + meter>0 =>
+    flight loop 009ACE (in-cut), poses BA92/BA20 (original, restored s216), meter drains
+    009C5A (copy 031DAC) / parity 009C4E, exit AACE in-cut, landing via s214 below-cut
+    trampoline; meter-empty => 009168 fall pose CC16. PITFALL: first probe used HOLD RIGHT
+    (walk) => obj2 idle, no flight; corrected to PRESS B + hold C => flight proven.
+  * PROBE PROOF (tools/s220-coop2-f017.input, WRITE_RAM8 FF0241=1 after settle, OBJ-TL
+    1BB8,0241,023E,067A,23C, capture-to 9000; log native/captures-us/s220f017.log):
+    flight BA92/BA20 (pc=031C20/031C5A), meter drain pc=031DAC, fall CC16; regression
+    C93E/004280/0042E0/004320 + FF067A=2 (pc=0342A0/03432A); no HALT; RUN_DONE frames=9001
+    state=f34d6b31fad0b28f. Flaming projectile VISUALS + fart-fly feel = f5 user play gate.
+  * BATTERY: +10 coop2-f017 checks/platform (spawned/pepper-shared/fart-fly/fart-fly-drain/
+    fall-pose/strong-burp/fart/strong-fart/nohalt/done). Win 148 checks 144 PASS + ONLY the
+    4 pre-existing hybrid-drift FAILs; Linux 134/134 ALL PASS. ALL 10 coop2-f016 regression
+    checks PASS both platforms (stub PCs unchanged; FF0241=0 in s218 probe => green types).
+    OFF f13000 hash EXACT both 85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C.
+    Logs native/captures-us/battery-win-s220.log + /tmp/battery-linux-s220.log. Linux binary
+    rebuilt BEFORE its battery (s218 stale-binary pitfall avoided).
+  * HURT IMPLICATION (shared FF0241/FF0240): a hurt to EITHER player clears the shared flag
+    (copy clears 00A050/00A110/00A176 + 00A048/00A108/00A16E now write shared) => lose pepper
+    for both on any hurt (single-player semantics applied to the shared pool).
+  * REMAINING F-017 (next sub-steps, NOT done): B SHARED HEALTH + hurt — worker design:
+    pool = P1 ctx+0x30 (FF1A3E); enable obj2 hittable (spawn stub hit-gate ctx+2C 0->1);
+    3 hit-routine entry patches (0036BA/0036F4/003744) -> cave stubs redirect obj2-target
+    damage to P1 pool (discriminator: target resume ctx+4 in [030200,0334E0)); bigger co-op
+    start (007FD8 imm 2->4, 007FEA 3->5 + extra-cape item 00368A/3696/36A2); hazard stubs
+    00A024/00A03A/00A0EA so P2 cannot freeze. DESIGN NUANCE to confirm with user: P1 becomes
+    the pool avatar (P1 flinches/dies/respawns for either player's hit). C1 items (falls out
+    of hit-gate); C2 jump-pad (restore 009396->CCCA + 009382 #CC72 guard stub); C3 checkpoint
+    UNRESOLVED (needs runtime capture to identify the object).
+  * Docs: FEEDBACK F-020 (fixed s220) + F-017 (shared-abilities done, shared-health pending),
+    ROADMAP CURRENT (s220), RAM_MAP s220, ANCHORS "f6 (s220)". Tooling: s220-coop2-f017.input.
+    playable/ refreshed.
+  * => Next: F-017 sub-step B SHARED HEALTH + hurt (confirm the P1-pool-avatar design nuance
+    with the user, then implement + probe enemy-hit/death/respawn + battery); then C1 items /
+    C2 jump-pad / C3 checkpoint; f5 user play gate closes F-017/F-020.
+

@@ -51,9 +51,14 @@ const ROPE_TRAMP = 0x034260;
 const ROPE_EXIT_TARGET = 0x80a8;
 
 const PADS = { 0x0502: 0x0504, 0x050c: 0x050e };  // s189: no 050e swap (combo quirk keeps FF050E)
+// s220 F-017 SHARED ABILITIES (user s219): FF0241 (pepper/flaming projectile-type
+// + fart-fly gate) and FF0240 (item-2 alternate poses) are UN-privatized — obj2
+// reads the SAME shared flag P1 uses, so any player's pickup powers both. Removed
+// 0x0241:0x0243 and 0x0240:0x0275 (15 FLAG rows drop; site count 261->246). The
+// s218 release stubs S3/S4/S5 now compare FF0241 (shared) instead of FF0243.
 const FLAGS = {
   0x0266: 0x0270, 0x0248: 0x0271, 0x024a: 0x0272, 0x026c: 0x0273,
-  0x026e: 0x0274, 0x0240: 0x0275, 0x0241: 0x0243, 0x0268: 0x024d,
+  0x026e: 0x0274, 0x0268: 0x024d,
 };
 const CLS = {
   PAD: 1, FLAG: 2, CONT_SHIFT: 3, CONT_IDLE: 4,
@@ -117,6 +122,12 @@ const OVERRIDES = {
   0x009abc: { byteOff: 2, newBytes: word4(0x034320), cls: CLS.CONT_OVERRIDE }, // strong-fart release -> S5
   // s218 F-016 §2: idle-sway tail branch -> cave trampoline (2-byte disp override).
   0x00a558: { byteOff: 2, newBytes: [(IDLE_DISP >> 8) & 0xff, IDLE_DISP & 0xff], cls: CLS.CONT_OVERRIDE }, // idle bra C6B4 -> tramp
+  // s220 F-017/F-020: fart-fly meter-empty fall pose. 00916E move.l #CC16 was
+  // CONT_IDLE (idle hub); CC16 (00CC16..CC6E falling anim) is object-generic and
+  // the kept-original compare 009440 cmpi.l #CC16,(72,a4) needs the ORIGINAL value.
+  // Restore it so obj2's fart-fly fall behaves like P1 (gate 009418 reads shared
+  // FF0241 after the FLAGS change above; flight loop 009ACE is in-cut).
+  0x00916e: { byteOff: 2, newBytes: word4(0x00cc16), cls: CLS.CONT_OVERRIDE }, // fart-fly fall -> CC16
   // s216 F-018 (+F-019): rope hang/climb/turn/slide handlers. The 009CD4 on-rope
   // loop exits ONLY when the handler sets ctx+4C=-1 (jsr $49AA); the idle hub never
   // does, so idle-redirecting these froze obj2 on the rope (multi-rope tip-to-tip).

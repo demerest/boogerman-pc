@@ -49,8 +49,10 @@ def check_prefix(name, start, cmp_addr):
     return pre
 
 def tail(branchA, branchB):
-    # cmpi.b #1,$ff0243 ; beq.s +6 (to B jmp) ; jmp A ; B: jmp B
-    t = bytes([0x0C, 0x39, 0x00, 0x01, 0x00, 0xFF, 0x02, 0x43])
+    # cmpi.b #1,$ff0241 ; beq.s +6 (to B jmp) ; jmp A ; B: jmp B
+    # s220 F-017: FF0241 is now SHARED (un-privatized) — obj2 reads the same
+    # pepper/flaming flag P1 uses (was obj2-private FF0243 in s218).
+    t = bytes([0x0C, 0x39, 0x00, 0x01, 0x00, 0xFF, 0x02, 0x41])
     t += bytes([0x67, 0x06])
     t += bytes([0x4E, 0xF9]) + branchA.to_bytes(4, "big")
     t += bytes([0x4E, 0xF9]) + branchB.to_bytes(4, "big")

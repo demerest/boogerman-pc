@@ -224,26 +224,26 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
-**CURRENT (s219, 2026-12-30):** the active initiative is guest-native 2P co-op
+**CURRENT (s220, 2026-12-30):** the active initiative is guest-native 2P co-op
 (3f). F-015 core USER-VERIFIED FIXED (s212/s213). **F-018 rope FREEZE fully FIXED +
 USER-VERIFIED** (single-rope s214/s215; multi-rope P2-only s216/s217). **F-019
 fast-slide FIXED + USER-VERIFIED s217.** **F-016 action repertoire FIXED s218 +
-USER-VERIFIED s219** (crouch-throw / strong burp / fart / strong fart all work;
-projectiles hurt/kill enemies; idle sway probe-proven). s219 play receipt also
-CONFIRMED the F-017/F-020 gate: P1 pepper pickup => P1 flaming burp/fart + fart-fly,
-while P2 stays green / no fart-fly — because obj2 reads a PRIVATIZED copy of the
-power-up flag FF0241 (->FF0243) that P1's pepper never sets. **USER DESIGN DECISION
-(s219): (1) SHARED ABILITIES — any player's pickup powers BOTH (obj2 reads the shared
-power-up flag; no per-P2 inventory); (2) SHARED HEALTH POOL — damage to either reduces
-one pool, start co-op with a bit more health (lives + bar FF023E already shared; share
-the per-object cape hit-counter ctx+0x30 and reuse single-player death/respawn).** Both
-fit the companion scope. Ordered next: **F-017 world interaction** (hurt / items /
-jump pad / checkpoint) implementing the shared-ability + shared-health design +
-re-check F-020 fart-fly once the flag is shared; then the f5 user play gate closes
-F-017. Each slice: RE -> harness verify -> guest-native fix -> battery Win+Linux ->
-f5 user play gate. Camera-leash CLOSED (user accepts P1-follow). **USER DECISION
+USER-VERIFIED s219.** **F-017 sub-step A SHARED ABILITIES DONE s220 + F-020 fart-fly
+FIXED s220** (probe-proven + battery; visual feel awaits f5 play gate): FF0241
+(pepper/flaming) + FF0240 (item-2) UN-privatized — obj2 reads the SAME shared flags P1
+uses, so any player's pickup powers both; fart-fly works for P2 (jump + hold C in air;
+gate 009418 airborne; flight BA92/BA20, fall CC16 restored). Site count 261->246.
+**USER DESIGN DECISION (s219): (1) SHARED ABILITIES (DONE s220); (2) SHARED HEALTH
+POOL — damage to either reduces one pool, bigger co-op start, reuse single-player
+death/respawn (PENDING — sub-step B).** Ordered next: **F-017 sub-step B SHARED HEALTH
++ hurt** (pool = P1 ctx+0x30 FF1A3E; enable obj2 hittable + redirect obj2 damage to P1
+pool + bigger start; DESIGN NUANCE to confirm: P1 becomes the pool avatar — flinches/
+dies/respawns for either player's hit), then **C1 items / C2 jump-pad / C3 checkpoint**
+(checkpoint handler needs a runtime capture); then the f5 user play gate closes
+F-017/F-020. Each slice: RE -> harness verify -> guest-native fix -> battery Win+Linux
+-> f5 user play gate. Camera-leash CLOSED (user accepts P1-follow). **USER DECISION
 (s213): FULL PARTNER IN ONE GO — all fixed before co-op ships.** See FEEDBACK
-F-016/017/018/019/020 + 3f f6 + SESSIONS s213-s219.
+F-016/017/018/019/020 + 3f f6 + SESSIONS s213-s220.
 
 **USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before
 anything else proceeds — F-011 reopen residual (missing/scattered parts on

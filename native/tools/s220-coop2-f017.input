@@ -1,0 +1,69 @@
+# s220 F-017 probe: SHARED ABILITIES (pepper FF0241) + F-020 fart-fly.
+# Env: GENESIS_COOP2=1. Prefix = s212 stable (attract -> START -> crawl -> mode 0x10
+# field); coop2 installs after 120 stable frames, stub spawns obj2. P1 IDLE whole run.
+# After settle, WRITE_RAM8 FF0241=1 grants pepper to the SHARED flag (a real pickup by
+# either player does this; staged directly). obj2 now reads FF0241 (un-privatized s220):
+#   - regression: crouch-throw / strong burp / fart / strong fart still fire (stubs
+#     S3/S4/S5 now compare shared FF0241 => flaming projectile types 0x1E/0x1F).
+#   - F-020 fart-fly: JUMP (B) + hold C in mid-air (gate 009418 in the airborne state
+#     reads shared FF0241=1, meter>0) => flight loop 009ACE, poses BA92/BA20 (original,
+#     restored s216), meter drains; meter-empty fall pose CC16 (restored s220 at 00916E).
+# Taps: GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1BB8,0241,023E,067A,23C
+#   (obj2 ctx FF1B6E => ctx+0x48 low=1BB8).
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+WAIT 500
+# grant pepper to the shared power-up flag
+WRITE_RAM8 0xFF0241 0x01
+WAIT 30
+PLAYER 2
+# regression S1 crouch-throw (FF0240=0 -> C93E crouch-flick)
+HOLD DOWN
+WAIT 40
+PRESS A 6
+WAIT 140
+RELEASE DOWN
+WAIT 60
+# regression S3 strong burp (now flaming via shared FF0241; S3 stub 004280)
+HOLD C
+WAIT 90
+RELEASE C
+WAIT 140
+# regression S4 fart tap (S4 stub 0042E0)
+HOLD DOWN
+WAIT 30
+PRESS C 6
+WAIT 140
+RELEASE DOWN
+WAIT 60
+# regression S5 strong fart (S5 stub 004320)
+HOLD DOWN
+WAIT 30
+HOLD C
+WAIT 70
+RELEASE C
+WAIT 140
+RELEASE DOWN
+WAIT 60
+# F-020 fart-fly: JUMP (B) then hold C in mid-air. The gate 009418 lives in the
+# AIRBORNE state (0092A0 gravity / ctx+0x38 Y-vel), not walk: pepper FF0241=1 +
+# meter>0 + C-held => flight loop 009ACE, poses BA92/BA20; meter drains; meter-empty
+# fall CC16. (Regression above left meter ~0x17, enough to fly.)
+PRESS B 6
+WAIT 12
+HOLD C
+WAIT 80
+RELEASE C
+WAIT 160
+# idle tail
+WAIT 200
+PLAYER 1
+WAIT 2
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints.

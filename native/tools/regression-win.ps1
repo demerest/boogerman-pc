@@ -787,6 +787,31 @@ Check 'coop2-f016-nohalt' (-not [bool](Select-String -Path "$cap\s218f016.log" -
 Check 'coop2-f016-done' ([bool](Select-String -Path "$cap\s218f016.log" -Pattern 'RUN_DONE frames='))
 ClearGenesisEnv
 
+# s220 F-017: SHARED ABILITIES (pepper FF0241 un-privatized) + F-020 fart-fly.
+# obj2 reads the SAME shared power-up flag P1 uses (any pickup powers both); the
+# s218 release stubs S3/S4/S5 now compare FF0241 (flaming types 0x1E/0x1F). Fart-fly
+# gate 009418 (AIRBORNE state) reads shared FF0241: jump (B) + hold C => flight loop
+# 009ACE poses BA92/BA20, meter drains 009C5A (copy 031DAC), meter-empty fall CC16
+# (restored 00916E). Probe s220-coop2-f017.input stages FF0241=1 (WRITE_RAM8) then
+# regression actions + fart-fly. Flaming projectile VISUALS = f5 user play gate.
+echo '== s220 F-017: coop2 shared abilities (pepper) + fart-fly =='
+$env:GENESIS_COOP2 = '1'
+$env:GENESIS_RUN_DONE = '1'
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '1BB8,0241,023E,067A,23C'
+& $E $U --input-script "$nat\tools\s220-coop2-f017.input" --capture-out "$cap\s220f017" --capture-to 9000 --capture-every 9000 > "$cap\s220f017.log" 2>&1
+Show "$cap\s220f017.log" 'COOP2' 8
+Check 'coop2-f017-spawned' ([bool](Select-String -Path "$cap\s220f017.log" -Pattern '\[COOP2\] obj2 ctx='))
+Check 'coop2-f017-pepper-shared' ([bool](Select-String -Path "$cap\s220f017.log" -Pattern 'WRITE_RAM8.*FF0241'))
+Check 'coop2-f017-fart-fly' ([bool](Select-String -Path "$cap\s220f017.log" -Pattern 'a=FF1BB8 v=00BA92'))
+Check 'coop2-f017-fart-fly-drain' ([bool](Select-String -Path "$cap\s220f017.log" -Pattern 'pc=031DAC a=FF023E'))
+Check 'coop2-f017-fall-pose' ([bool](Select-String -Path "$cap\s220f017.log" -Pattern 'a=FF1BB8 v=00CC16'))
+Check 'coop2-f017-strong-burp' ([bool](Select-String -Path "$cap\s220f017.log" -Pattern 'a=FF1BB8 v=004280'))
+Check 'coop2-f017-fart' ([bool](Select-String -Path "$cap\s220f017.log" -Pattern 'a=FF1BB8 v=0042E0'))
+Check 'coop2-f017-strong-fart' ([bool](Select-String -Path "$cap\s220f017.log" -Pattern 'a=FF1BB8 v=004320'))
+Check 'coop2-f017-nohalt' (-not [bool](Select-String -Path "$cap\s220f017.log" -Pattern 'HALT st='))
+Check 'coop2-f017-done' ([bool](Select-String -Path "$cap\s220f017.log" -Pattern 'RUN_DONE frames='))
+ClearGenesisEnv
+
 echo '== engine co-op ON + P2-only route: P2 edges land in the guest joy block =='
 # taps FF0504 (held) / FF050A (prev) / FF050E (rising-edge change). coop-p2.input
 # presses RIGHT@400, B@2200, C@2400, DOWN@2600, UP@2800 on P2 only.
