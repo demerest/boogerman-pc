@@ -7434,3 +7434,87 @@ insertion code is a no-op safety net).
     checkpoint (needs runtime capture); then the f5 user play gate closes F-017.
     LOW-PRIORITY polish queued: F-021 cape colors per health, F-022 P2 distinct look.
 
+## s223 — F-023 nose-gate P2 freeze FIXED (door handlers restored) + invisible-duplicate obj2 FIXED
+  * User report (2026-12-31, s222 build play-test): "went further into the level till big
+    nose (up key moves character to different place). P2 attempt to interract with nose
+    using up key stops P2 controls (P1 still moves)." Replay zip
+    playable/boogerman-engine-win64/logs_nose_gate_P2_hang.zip (from-boot, empty .sav,
+    15198 exec, [coop] mode=1 + [cheats] lives=1 + rewind on; user disconnected the
+    controller before closing => tail pad=0 anomaly is NOT the bug). FEEDBACK F-023 filed
+    BEFORE coding. RE done in the MAIN thread (the faithful replay made the root cause
+    directly accessible — s214 precedent; no worker needed).
+  * REPRO (saved playable exe BUILD a65a1320; live settings.ini restored into
+    GENESIS_USER_DIR; GENESIS_REPLAY_RECORD=0; --replay-diagnostic --benchmark, headless
+    dummy): ALL 15198 recorded executions MATCHED, no global HALT (P2-only stall).
+    OBJ-TL taps (obj2 ctx FF1B16 from f5299; FF1B6E was obj2 #1 f1857-5103 then guest
+    objects): obj2 worldX frozen at 0F38 from f13765; resume oscillates 0305C6/0305CC
+    (copy of the 00847A/00847E wait loop) x716 to session end; handler = idle hub 0325E4.
+    P1 worldX progresses identically to the recording (0EBF->0ECA f14213-14219).
+  * ROOT CAUSE 1 (F-023 freeze): P2 UP at the nose (f13765 pad=0001) runs the guest
+    door-entry path 00842E-0084EC. Site 00845A `move.l #$CD4E,$48` (entry-anim handler)
+    was CONT_IDLE (sites.h line 61) => the 00847A `tst +4C; bmi` wait loop never exits
+    (idle hub never writes +4C=-1; only the handler's $49AA tail does). EXACT s216 rope
+    pathology. The nose is a TWO-WAY in-level warp door (no mode change — FF0245 stayed
+    10 the whole session): entry anim CD4E ($18E->$195) -> D202 ($4AF2 park + $49AA done)
+    -> $84F0 teleport (ctx+0A door type selects door-set destination globals FF0A9A-FF0AA8)
+    -> wait FF068C/8E (camera flags, 0 when P1 idle) -> exit anim CD7E ($195->$18E) ->
+    +2C=1/+2E=14 -> bra $80AE head. Variant A (0083B8) uses D202 directly; landing/getup
+    states 008334/00837C use CF70/CEF8 (anim + $6F82 sound whose inline params live in the
+    ORIGINAL ROM => correct at the original address). ALL five handlers object-generic;
+    NO numeric cmpi targets CD4E/CD7E/D202/CF70/CEF8 anywhere in the ROM (compare-scan).
+  * ROOT CAUSE 2 (invisible duplicate): the stub's cave-only resume scan ([030200,0334E0))
+    misses obj2 while it runs ORIGINAL ROM handlers (s216-restored rope handlers) or yields
+    at the rope trampoline $034266 (above COPY_END). Proven: obj2 #3 created f9025 (ctx
+    FF1C76, spawn X=0098 far off-screen) while obj2 #2 (FF1B16) lived on — the duplicate
+    ANSWERED P2 input off-screen, masking the visible freeze. Guest objects CAN be type 5
+    (measured: P1 + several level objects) but NEVER dispatch idx $50 => type5+idx$50 is
+    obj2-unique (both stub-set at create).
+  * FIX (guest-native; P1 untouched; OFF installs nothing):
+    (1) generator OVERRIDES += 5 CONT_OVERRIDE rows restoring the ORIGINAL above-cut door
+    handlers: 008340->CF70, 00837C->CEF8, 0083E2->D202, 00845A->CD4E, 0084B4->CD7E.
+    Regenerated sites.h: count STAYS 250 (5 CONT_IDLE->CONT_OVERRIDE in place;
+    CONT_OVERRIDE 31->36), 0 errors, 0 residual. The level EXIT family 0087F8/008848
+    STAYS idle-redirected ON PURPOSE (00882A writes mode FF0244=FF0A98 + commit FF0284|=5
+    — obj2 must not trigger a global level transition; design decision recorded).
+    (2) s188-coop2-cave.asm scan_type fallback (resume-in-cave OR type==5 && ctx+0x14==$50;
+    asm displacements are DECIMAL — (20,A4)=ctx+0x14; first attempt used (14,A4)=ctx+0x0E
+    and silently missed, caught by the create census). Reassembled 330->348 B (ends
+    $03415C, clear of the $034160 inert-knob slot); s_coop2_stub[] spliced. Host hook
+    boogerman_coop2_frame mirrors the fallback (markers/row/guard stay live during ROM
+    handler windows) + emits [COOP2-DUP] count=N if >1 obj2 ever exists.
+  * HEADLESS PROOF (fixed exe + converted .input route — replay-diagnostic aborts at first
+    divergence = the f9025 duplicate-fix point BEFORE the nose, so the route is the way;
+    s216 pitfall 3): only 2 stub creates (f1857/f5299), NO duplicate at f9025; UP f13765 ->
+    handler 00CD4E -> entry anim (00CD6A x8) -> $49AA done -> warp pc=03067E wx 0F38->0F98
+    (FF0A9A) -> exit 00CD7E -> second UP f13867 warps BACK (pc=0306B2, FF0A9E=0F38) ->
+    obj2 WALKS away under P2 control (walk handlers f13969+, wx changes to f14827+). No
+    HALT; RUN_DONE frames=15199. Replay/route confidential (gitignored), NOT committed;
+    no replay-based battery check (not repo-reproducible) — s216 precedent.
+  * BATTERY +15 checks/platform: 6 static guards (5 override rows + stub scan_type/(20,A4)),
+    staged door probe s223-coop2-door.input (pokes obj2 into the entry wait loop resume
+    0305BA + handler CD4E + ground wy/zero vel — the staging MUST replicate the 008438-54
+    setup or obj2 falls through the map; deterministic RUN_DONE 9546227a8c633386):
+    entry-anim/warp/exit-anim/responsive/nohalt/nodup/done-run (the warp write IS the
+    wait-loop completion proof — a direct +4C tap is slot-fragile under arena churn), plus
+    coop2-nodup-all-probes (no [COOP2-DUP] in ANY s188-s223 coop2 probe log).
+    PITFALL: the +18-byte stub insertion shifted ALL main-stub PCs — the s221
+    coop2-health-obj2-health check (pc=034106) FAILED on the first battery run; updated
+    034106->034118 (health write), hit-gate byte index [0x103]->[0x115], idx write
+    0340F2->034104 (ANCHORS/RAM_MAP current-truth updated; SESSIONS history untouched).
+    Separate stub arrays (crouch/rope/idle/S3-S5/health at 034220-0344xx) are FIXED
+    addresses — unaffected.
+  * BATTERY RECEIPTS: Win 134 checks 130 PASS + ONLY the 4 pre-existing hybrid-drift FAILs
+    (Next Work 8); Linux 120/120 ALL PASS. All 15 s223 checks + coop2-health-obj2-health
+    PASS both. OFF f13000 hash EXACT both
+    85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C. Logs
+    native/captures-us/battery-win-s223.log + /tmp/battery-linux-s223.log (build
+    /tmp/build-linux-s223.log). Linux binary rebuilt BEFORE its battery.
+  * Docs: FEEDBACK F-023 (root cause + fix + proof; user re-test pending), ROADMAP CURRENT
+    (s223), RAM_MAP s223 (door family + scan discriminator), ANCHORS s223 block + s221
+    offset corrections. Tooling: s223-coop2-door.input; generator + asm + adapter updated.
+    playable/ refreshed this session.
+  * => Next: f5 USER PLAY RE-GATE (F-023 nose re-test: P2 UP at the nose warps and keeps
+    control; no invisible duplicate). Then F-017 remainder C2 jump-pad (009396->CCCA +
+    009382 #CC72 guard stub) / C3 checkpoint (runtime capture); F-017 closes => co-op
+    ships (f7). LOW-PRIORITY polish queued: F-021 cape colors, F-022 P2 distinct look.
+

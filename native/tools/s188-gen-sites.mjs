@@ -163,6 +163,25 @@ const OVERRIDES = {
   0x009e06: { byteOff: 2, newBytes: word4(0x00c45c), cls: CLS.CONT_OVERRIDE }, // hang
   0x009e42: { byteOff: 2, newBytes: word4(0x00c580), cls: CLS.CONT_OVERRIDE }, // rope-top/slide (no-op row)
   0x009e7c: { byteOff: 2, newBytes: word4(0x00c608), cls: CLS.CONT_OVERRIDE }, // fast-slide (F-019)
+  // s223 F-023: door/nose warp family. P2 UP at the big nose runs the guest
+  // door-entry path 00842E-0084EC; 00845A move.l #CD4E (entry anim) was
+  // CONT_IDLE, so the 00847A wait loop (+4C=-1, written only by the handler's
+  // $49AA tail) never exited => obj2 frozen forever (replay-proven f13765).
+  // Same s216 rope pathology. RESTORE THE ORIGINAL above-cut pointers: all five
+  // handlers are object-generic (CD4E/CD7E pure ctx+54 anim + $4B8C/$49B0/$49AA;
+  // D202 = $4AF2 descriptor park + $49AA done; CF70/CEF8 anim + $6F82 sound whose
+  // inline params live in the ORIGINAL ROM => correct when run at the original
+  // address; $84F0 warp teleport reads ctx+0A door type + door-set destination
+  // globals FF0A9A-FF0AA8). NO numeric cmpi targets these constants anywhere in
+  // the ROM (s223 compare-scan) => no s212 ordering hazard. The warp path ends
+  // bra $80AE (head) with NO mode commit — 0087F8/008848 (level EXIT family,
+  // 00882A writes mode FF0244 + commit FF0284) stay idle-redirected on purpose:
+  // obj2 must not trigger a global level transition.
+  0x008340: { byteOff: 2, newBytes: word4(0x00cf70), cls: CLS.CONT_OVERRIDE }, // landing recovery -> CF70
+  0x00837c: { byteOff: 2, newBytes: word4(0x00cef8), cls: CLS.CONT_OVERRIDE }, // getup -> CEF8
+  0x0083e2: { byteOff: 2, newBytes: word4(0x00d202), cls: CLS.CONT_OVERRIDE }, // door variant A completion -> D202
+  0x00845a: { byteOff: 2, newBytes: word4(0x00cd4e), cls: CLS.CONT_OVERRIDE }, // nose entry anim -> CD4E (F-023 freeze site)
+  0x0084b4: { byteOff: 2, newBytes: word4(0x00cd7e), cls: CLS.CONT_OVERRIDE }, // nose exit anim -> CD7E
   // s221 F-017B shared health: obj2 hurt/death entries -> shared-pool cave stubs.
   // byteOff 0 replaces the first 4 bytes with BRA.W (remaining bytes are dead).
   0x00a024: { byteOff: 0, newBytes: braCopy(0x00a024, HEALTH_HAZ),   cls: CLS.CONT_OVERRIDE }, // hazard self-dmg -> shared pool

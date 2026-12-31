@@ -51,10 +51,18 @@ scan:
     BMI.W   scan_next           ; bit15 set = free block, skip
     MOVE.L  (4,A4),D0           ; resume PC
     CMPI.L  #$030200,D0
-    BLT.W   scan_next           ; below the copy range (P1/legacy/etc)
+    BLT.S   scan_type           ; below the copy range -> s223 type+idx fallback
     CMPI.L  #$0334E0,D0         ; s212 F-015: copy end extended B300->B38E
-    BGE.W   scan_next           ; at/above the copy end
+    BGE.S   scan_type           ; at/above the copy end -> fallback
     RTS                         ; obj2 already exists -> back to run_dispatch
+scan_type:                      ; s223 F-023: obj2 runs ORIGINAL ROM handlers
+    MOVE.W  (2,A4),D0           ; (s216-restored rope/door handlers) or yields at
+    CMPI.W  #5,D0               ; the rope trampoline $034266 (above COPY_END) —
+    BNE.S   scan_next           ; the cave-only scan missed it and spawned an
+    MOVE.W  (20,A4),D0          ; INVISIBLE DUPLICATE (f9025 in the nose replay).
+    CMPI.W  #$50,D0             ; type 5 + dispatch idx $50 (ctx+0x14, decimal 20)
+    BNE.S   scan_next           ; are stub-set at create and obj2-unique (guest
+    RTS                         ; objects can be type 5, never idx $50) => found
 scan_next:
     MOVE.W  (0,A4),D7
     ANDI.W  #$7FFF,D7

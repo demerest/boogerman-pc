@@ -47,6 +47,58 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-023 — Co-op P2 controls stop after UP at the big-nose gate (s222 build play-test)
+- **Reported:** 2026-12-31 (user message), playable win64 refreshed at s222, US, PC.
+- **Symptoms (user words):** "during latest playtest I went further into the level
+  till big nose (up key moves character to different place). P2 attempt to interract
+  with nose using up key stops P2 controls (P1 still moves)."
+- **Evidence:** playable/boogerman-engine-win64/logs_nose_gate_P2_hang.zip (feedback
+  replay set; from-boot, .sav 0 B). User note: the controller was DISCONNECTED before
+  closing the game => expect an input-device anomaly at the replay tail (not the bug).
+  Live settings at play: [coop] mode=1, [cheats] lives=1 (infinite lives ON),
+  rewind enabled=1, P2 keyboard (IJKL) + gamepad.
+- **Context:** P2-only stall (P1 keeps moving) = the F-018 multi-rope / F-015 family
+  (obj2-local wait loop / idle-redirected or above-cut handler), at a world-interaction
+  gate: the big nose is an UP-to-enter warp/transition ("moves character to different
+  place"). F-017 world-interaction residual territory (C2/C3 class).
+- **ROOT CAUSE (s223, PROVEN via faithful replay — all 15198 recorded executions
+  matched on the saved playable exe, no global HALT):** TWO bugs.
+  (1) The nose UP path: P2 UP at f13765 runs the guest door-entry path 00842E-0084EC;
+  site `00845A move.l #$CD4E,$48` (entry-anim handler) was CONT_IDLE (-> 0325E4), so
+  the `00847A tst +4C; bmi` wait loop never exited (the idle hub never writes +4C=-1;
+  only the handler's $49AA tail does) => obj2 frozen forever (resume 0305C6/0305CC,
+  wx stuck 0F38). Same pathology as s216 rope.
+  (2) INVISIBLE DUPLICATE: the stub's cave-only resume scan ([030200,0334E0)) misses
+  obj2 while it runs ORIGINAL ROM handlers (s216-restored rope handlers) or yields at
+  the rope trampoline $034266 (above COPY_END) => the stub thinks obj2 is lost and
+  spawns a second obj2 (f9025 in this replay, ctx FF1C76, spawn X=0098 off-screen).
+  The duplicate ANSWERS P2 input off-screen, masking the visible freeze.
+- **FIX (s223, guest-native, P1 untouched, OFF installs nothing):**
+  (1) site CONT_OVERRIDE restores the ORIGINAL above-cut door handlers (object-generic
+  VERIFIED: CD4E/CD7E pure ctx+54 anim + $4B8C/$49B0/$49AA; D202 = $4AF2 park + $49AA;
+  CF70/CEF8 anim + $6F82 sound whose inline params live in the original ROM; $84F0 warp
+  reads ctx+0A door type + door-set destination globals FF0A9A-FF0AA8; NO numeric cmpi
+  targets these constants anywhere in the ROM): 008340->CF70 (landing), 00837C->CEF8
+  (getup), 0083E2->D202 (variant A completion), 00845A->CD4E (entry), 0084B4->CD7E
+  (exit). The level EXIT family 0087F8/008848 stays idle-redirected ON PURPOSE (00882A
+  writes mode FF0244 + commit FF0284 — obj2 must not trigger a global level transition).
+  (2) stub scan_type fallback: type==5 && dispatch idx==$50 (stub-set at create,
+  obj2-unique — guest objects can be type 5 but never idx $50); host hook mirrors the
+  fallback + emits [COOP2-DUP] if >1 obj2 ever exists. Site count stays 250 (5
+  CONT_IDLE->CONT_OVERRIDE in place; CONT_OVERRIDE 31->36).
+- **PROOF (s223):** converted replay route on the fixed exe: only 2 stub creates
+  (f1857/f5299), NO duplicate at f9025; UP at f13765 -> handler 00CD4E -> entry anim ->
+  $49AA done -> warp write pc=03067E wx 0F38->0F98 (FF0A9A) -> exit anim 00CD7E ->
+  second UP f13867 warps back (pc=0306B2, FF0A9E) -> obj2 WALKS away under P2 control
+  (responsive to session end f14827+). No HALT; P1 progression matches the recording.
+  Battery +15 checks/platform (5 static site guards + stub-scan guard + staged door
+  probe s223-coop2-door.input: entry anim/warp/exit anim/responsive/nohalt/nodup/done +
+  no-DUP across all coop2 probes). The full nose feel = f5 user play re-gate.
+- **Status:** FIXED s223 (replay + probe proven) — **user re-test pending** (f5 play
+  gate). Replay zip confidential/local-only (gitignored), NOT committed.
+- **Links:** F-017 (world interaction), F-018 (same P2-only stall class), ROADMAP 3f
+  f6, SESSIONS s223, RAM_MAP s223, ANCHORS "f6 (s223)".
+
 ### F-022 — Co-op P2 should look a bit different from P1 (LOW-PRIORITY polish, user s222)
 - **Requested:** 2026-12-31 (s222 receipt), US, PC. User words: "Make P2 a bit
   different-looking from P1. Example: darker skin color. Anything that's easy to

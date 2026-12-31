@@ -1,0 +1,47 @@
+# s223 F-023 probe: door/nose warp mechanism (staged entry). P1 idle throughout.
+# Prefix = s188/s189 stable (attract -> START -> crawl -> mode 0x10 field);
+# coop2 installs after 120 stable gameplay frames, obj2 spawns at FF1B6E.
+# The s223 CONT_OVERRIDE sites restore the ORIGINAL door handlers (CD4E entry
+# anim / CD7E exit anim / D202 completion / CF70 landing / CEF8 getup). This
+# probe pokes obj2 into the entry wait loop (copy of 008468 = 0305BA) with
+# handler CD4E and door type 0 (default destination FF0A9A/9C). The chain must
+# COMPLETE: CD4E anim -> D202 sets +4C=-1 -> $84F0 warp (copy 03067E writes wx)
+# -> CD7E exit anim -> head -> obj2 walks on P2 RIGHT (responsiveness).
+# Pre-fix: 00845A was CONT_IDLE => the 00847A wait loop never exited (frozen).
+# Tap suggestions (env): GENESIS_OBJ_TL_ADDRS=1BB8,1BBA,1B84,1B72,1B74.
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+# settle window: install (120f stable) + stub spawn + fall + 8f episode
+WAIT 500
+# stage the door entry on obj2 (ctx FF1B6E): door type, handler, done, resume.
+# Also replicate the entry setup the staged resume skips (008438-008454):
+# ground wy + zero vel/imp + hit gate off, so obj2 holds position during the
+# anim instead of falling through the map (fall-death would churn the arena).
+WRITE_RAM16 0xFF1B78 0x0000
+WRITE_RAM16 0xFF1B86 0x00E8
+WRITE_RAM16 0xFF1BA4 0x0000
+WRITE_RAM16 0xFF1BA6 0x0000
+WRITE_RAM16 0xFF1BA8 0x0000
+WRITE_RAM16 0xFF1B9A 0x0000
+WRITE_RAM32 0xFF1BB6 0x0000CD4E
+WRITE_RAM16 0xFF1BBA 0x0000
+WRITE_RAM32 0xFF1B72 0x000305BA
+# entry anim + warp + exit anim + fall/landing + margin
+WAIT 400
+PLAYER 2
+HOLD RIGHT
+WAIT 120
+RELEASE RIGHT
+WAIT 60
+# idle tail for resume-PC taps
+WAIT 300
+PLAYER 1
+WAIT 2
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints.

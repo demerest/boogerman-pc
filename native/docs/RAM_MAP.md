@@ -3376,7 +3376,8 @@ IMPLEMENTED + probe/battery-proven; shared-health (B) pending.
 RE (paid worker) VERIFIED via ROM disasm + read-only probe; implemented + Win battery-proven
 (fatal path); enemy-contact hit-stub feel = f5 user play gate. Sub-step A + F-020 USER-VERIFIED
 s221 (play receipt). Pool = P1 ctx+0x30 = FF1A3E; obj2 own pool FF1B9E stays 5 (inert).
-- HIT GATE ctx+0x2C: spawn stub 0->1 (s_coop2_stub[0x103]); copy maintains it as P1 does —
+- HIT GATE ctx+0x2C: spawn stub 0->1 (s_coop2_stub[0x115]; [0x103] pre-s223, +18 shift);
+  copy maintains it as P1 does —
   writes #1 vulnerable at 008286/0083A8/00841E/0084E0, #0 invuln/death (0083D6/00844E/0096C4/
   0096F4/00A186/00A1FC/00A252/00A33A). Gate=1 matches enemy masks (same code P1 runs).
 - HIT SLOT TABLE FF225A: DYNAMIC first-fit ($002E0C: lea FF225A,a0; slot byte offset 0,2,..0x46,
@@ -3384,7 +3385,8 @@ s221 (play receipt). Pool = P1 ctx+0x30 = FF1A3E; obj2 own pool FF1B9E stays 5 (
   d3,$12(a4); 002D14 move.w a4,(a0,d3.w)). MEASURED P1 slot=0 (FF225A=$1A0E), obj2 slot=0x08
   (FF2262=$1B6E). **REFUTED s220 hypothesis that obj2 slot=0x50 / FF22AA is the hit entry.**
   FF22AA (=FF225A+0x50) is OUTSIDE the 0x48 table; it is the dispatcher A6 source: $0031B2
-  lea FF225A,a0; move.w $14(a4),d2; movea.w (a0,d2.w),a6 — obj2 ctx+0x14=0x50 (stub 0340F2) =>
+  lea FF225A,a0; move.w $14(a4),d2; movea.w (a0,d2.w),a6 — obj2 ctx+0x14=0x50 (stub 034104;
+  0340F2 pre-s223) =>
   A6=P1 ctx. KEEP the stub's move.w #$1A0E,$FF22AA (not a hit redirect).
 - OVERLAP QUERY $003A2E (a4=querier, d0=mask): walks chain from FF1A0E, returns P1 FIRST;
   skips querier; link-active + ctx+2!=0 + ctx+2C & d0 + box overlap (ctx+20/22/24/26); on hit
@@ -3419,3 +3421,39 @@ s221 (play receipt). Pool = P1 ctx+0x30 = FF1A3E; obj2 own pool FF1B9E stays 5 (
   4e5fd90f1c155f06. Battery 8 checks/platform (coop2-health-*). Enemy-contact hit stubs
   capstone-verified but NOT runtime-fired by the probe (tile thorns/falls use the fatal guard;
   live enemy contact state-dependent) => feel = f5 user play gate.
+
+## s223 (2026-12-31) — F-023 door/nose warp family + obj2 scan discriminator
+
+Replay-proven (logs_nose_gate_P2_hang.zip, 15198 exec matched on the saved exe). P2 UP at
+the big nose froze obj2; an invisible duplicate obj2 masked the freeze by answering input
+off-screen.
+- DOOR ENTRY PATH (guest, in-cut): UP near a door -> 00842E (variant B, nose) / 0083B8
+  (variant A): ctx+0A = door type (d3), wx snap (d1*8+8), clear ctx+8 bit0, vel/imp=0,
+  hit gate +2C=0/+2E=0; 00845A `move.l #$CD4E,$48` (entry anim) / 0083E2 `#$D202`;
+  +4C=0; wait loop 008468-008482 (`jsr $4970; jsr $31E0; jsr $3A14; tst +4C; bmi 008486;
+  bra 008468`) exits ONLY on +4C=-1. 008486 `bsr $84F0` (warp) -> wait FF068C/FF068E==0
+  (camera/transition flags; 0 when P1 not transitioning) -> 0084B4 `#$CD7E` (exit anim) ->
+  0084BC wait +4C -> 0084E0 +2C=1/+2E=$14 -> `bra $80AE` (head; NO mode commit).
+- ENTRY/EXIT HANDLERS (above cut, object-generic): CD4E = ctx+54 $18E->$195 anim via
+  $4B8C (frame table ctx+4E) + $49B0, +4C=2, at $195 -> D202. CD7E = $195->$18E reverse,
+  at $18E -> D21C. D202 = jsr $4AF2 (park obj2 descriptor tiles bit1) + bra D21C. D21C =
+  jsr $49AA (sets +4C=-1) loop. CF70 (landing) / CEF8 (getup) = anim frames $1DB-$1DE /
+  $1C6-$1D0-$1D1-$1DE + $6F82 sound (inline params after the jsr in the ORIGINAL ROM;
+  shared sound queue FF0518/19) + $4AF2/$4B14 park/unpark + D21C done. NO numeric cmpi
+  targets CD4E/CD7E/D202/CF70/CEF8 anywhere in the ROM (compare-scan) => restore originals
+  safe (s216 pattern). $4AF2/$4B14 = pure ctx+40/42 descriptor flag loops.
+- WARP SETUP $84F0 (in-cut): reads ctx+0A door type; $2C00/$EC00 -> $8560 (FF0A9E/A0),
+  $3000/$F000 -> $8594 (FF0AA2/A4), $3400/$F400 -> $85C8 (FF0AA6/A8), default -> $852C
+  (FF0A9A/9C). Copies dest X -> ctx+16/+20/+22, dest Y -> ctx+18/+24/+26, then $85F8
+  adjusts subpixels (+/-9 X, +/-18 Y). Destination globals are DOOR-set (level data),
+  object-generic. MEASURED nose dest FF0A9A=0F98 (two-way: second entry uses FF0A9E=0F38).
+- LEVEL EXIT family 0087F8/008848 (handlers CA8C/CAD0): 00882A `addi #1,FF0258; move.w
+  FF0A98,FF0244; ori #5,FF0284` = GLOBAL mode commit. STAYS idle-redirected for obj2 —
+  P2 must not trigger a level transition (design: camera/P1-driven world).
+- OBJ2 SCAN DISCRIMINATOR: stub scan_type fallback = ctx+2==5 && ctx+0x14==$50 (stub-set
+  at create; obj2-unique — guest objects can be type 5 [measured: P1 and several level
+  objects], but NEVER idx $50). Covers obj2 running original ROM handlers (rope/door) and
+  the rope-trampoline yield resume $034266 (above COPY_END $0334E0). Host hook mirrors it
+  + [COOP2-DUP] marker. Stub 330->348 B (ends $03415C; $034160 knob slot clear).
+- SITES: 5 CONT_IDLE->CONT_OVERRIDE (008340/00837C/0083E2/00845A/0084B4); count stays 250,
+  CONT_OVERRIDE 31->36. Probe s223-coop2-door.input RUN_DONE 9546227a8c633386.

@@ -314,7 +314,8 @@ GENESIS_COOP2=1 GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1A3E,02
   "$E" "$U" --input-script "$R/native/tools/s221-coop2-health.input" --capture-out "$CAP/s221health" --capture-to 8500 --capture-every 8500 > "$CAP/s221health.log" 2>&1
 grep -E 'COOP2' "$CAP/s221health.log" | head -8
 grep -q '\[COOP2\] obj2 ctx=' "$CAP/s221health.log"; check coop2-health-spawned $?
-grep -q 'pc=034106 a=FF1B9E v=000005' "$CAP/s221health.log"; check coop2-health-obj2-health $?
+# s223: scan_type insertion shifted main-stub PCs +18 (034106 -> 034118)
+grep -q 'pc=034118 a=FF1B9E v=000005' "$CAP/s221health.log"; check coop2-health-obj2-health $?
 grep -q 'pc=0344C0 a=FF1A3E v=000000' "$CAP/s221health.log"; check coop2-health-fatal-pool $?
 grep -q 'pc=0344C8 a=FF0266 v=000001' "$CAP/s221health.log"; check coop2-health-fatal-flinch $?
 grep -q 'pc=0035DC a=FF022E' "$CAP/s221health.log"; check coop2-health-lives-dec $?
@@ -336,6 +337,44 @@ grep -q 'pc=007FD8 a=FF1A3E v=000004' "$CAP/s222menu.log"; check coop2-menu-resp
 if grep -q 'HALT st=' "$CAP/s222menu.log"; then nh=1; else nh=0; fi
 check coop2-menu-nohalt $nh
 rm -f "$INI"
+
+# --- s223 F-023: door/nose warp family restored + no duplicate obj2 (mirrors Win) ---
+# 00845A move.l #CD4E (nose entry anim) was CONT_IDLE => the 00847A wait loop
+# (+4C=-1) never exited => obj2 frozen on UP at the nose. s223 restores the
+# original object-generic handlers at 008340/00837C/0083E2/00845A/0084B4
+# (CF70/CEF8/D202/CD4E/CD7E); level EXIT family 0087F8/008848 stays idle.
+# Stub scan_type fallback (type 5 + idx $50) stops the invisible-duplicate spawn
+# when obj2 runs original ROM handlers; host hook emits [COOP2-DUP] if ever >1.
+echo '== s223 F-023: coop2 door warp: static site guards =='
+grep -q '0x008340, 2, 4, {0x00,0x00,0xcf,0x70}, COOP2_CLS_CONT_OVERRIDE' "$R/native/engine/boogerman_coop2_sites.h"; check coop2-door-site-8340 $?
+grep -q '0x00837c, 2, 4, {0x00,0x00,0xce,0xf8}, COOP2_CLS_CONT_OVERRIDE' "$R/native/engine/boogerman_coop2_sites.h"; check coop2-door-site-837c $?
+grep -q '0x0083e2, 2, 4, {0x00,0x00,0xd2,0x02}, COOP2_CLS_CONT_OVERRIDE' "$R/native/engine/boogerman_coop2_sites.h"; check coop2-door-site-83e2 $?
+grep -q '0x00845a, 2, 4, {0x00,0x00,0xcd,0x4e}, COOP2_CLS_CONT_OVERRIDE' "$R/native/engine/boogerman_coop2_sites.h"; check coop2-door-site-845a $?
+grep -q '0x0084b4, 2, 4, {0x00,0x00,0xcd,0x7e}, COOP2_CLS_CONT_OVERRIDE' "$R/native/engine/boogerman_coop2_sites.h"; check coop2-door-site-84b4 $?
+grep -q 'scan_type' "$R/native/tools/s188-coop2-cave.asm" && grep -q '(20,A4)' "$R/native/tools/s188-coop2-cave.asm"; check coop2-door-stub-scan-fallback $?
+
+echo '== s223 F-023: coop2 door warp: staged entry completes + responsive =='
+GENESIS_COOP2=1 GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1BB8,1BBA,1B84,1B72,1B74 \
+  "$E" "$U" --input-script "$R/native/tools/s223-coop2-door.input" --capture-out "$CAP/s223door" --capture-to 8600 --capture-every 8600 > "$CAP/s223door.log" 2>&1
+grep -E 'COOP2' "$CAP/s223door.log" | head -8
+grep -q '\[COOP2\] obj2 ctx=' "$CAP/s223door.log"; check coop2-door-spawned $?
+grep -q 'a=FF1BB8 v=00CD6A' "$CAP/s223door.log"; check coop2-door-entry-anim $?
+# warp write = wait-loop completion proof (00847A exits only on +4C=-1)
+grep -q 'pc=03067E a=FF1B84' "$CAP/s223door.log"; check coop2-door-warp $?
+grep -q 'a=FF1BB8 v=00CD7E' "$CAP/s223door.log"; check coop2-door-exit-anim $?
+grep -q '\[COOP2-XMOVE\] dir=+1' "$CAP/s223door.log"; check coop2-door-responsive $?
+if grep -q 'HALT st=' "$CAP/s223door.log"; then nh=1; else nh=0; fi
+check coop2-door-nohalt $nh
+if grep -q '\[COOP2-DUP\]' "$CAP/s223door.log"; then nd=1; else nd=0; fi
+check coop2-door-nodup $nd
+grep -q 'RUN_DONE frames=' "$CAP/s223door.log"; check coop2-door-done-run $?
+
+echo '== s223 F-023: no duplicate obj2 in any coop2 probe =='
+dup=0
+for lg in "$CAP/s188lcg.log" "$CAP/s188lcp.log" "$CAP/s189loco.log" "$CAP/s190anim.log" "$CAP/s212act.log" "$CAP/s218f016.log" "$CAP/s220f017.log" "$CAP/s221health.log" "$CAP/s222menu.log" "$CAP/s223door.log"; do
+  grep -q '\[COOP2-DUP\]' "$lg" && dup=1
+done
+[ "$dup" = "0" ]; check coop2-nodup-all-probes $?
 
 echo '== co-op ON + P2-only route: P2 edges land in the guest joy block =='
 printf '[coop]\nmode = 1\n' > "$INI"

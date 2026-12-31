@@ -731,7 +731,8 @@ P1 ctx+0x30 (FF1A3E); P1 flinches/dies/respawns via the EXISTING single-player p
 obj2 keeps acting (never its own hurt/death). Bigger co-op start. Sub-step A (shared
 abilities) + F-020 were USER-VERIFIED s221 (play receipt: P2 fart-fly + flaming/charged
 fart/burp work). FIX (guest-native; P1 untouched; OFF installs nothing):
-- obj2 hittable: spawn stub hit-gate ctx+0x2C 0->1 (s_coop2_stub[0x103]); the copy's
+- obj2 hittable: spawn stub hit-gate ctx+0x2C 0->1 (s_coop2_stub[0x115]; [0x103]
+  pre-s223 — the s223 scan_type insertion shifted main-stub PCs/indices +18); the copy's
   states maintain it exactly as P1's (writes #1 vulnerable at 008286/0083A8/00841E/
   0084E0, #0 invuln/death). Hit slot is DYNAMIC first-fit (measured obj2=0x08, P1=0);
   FF22AA=$1A0E is the dispatcher A6 source (obj2 ctx+0x14=0x50), NOT a hit slot — KEEP.
@@ -756,7 +757,7 @@ capture-to 8500 --capture-every 8500; P1 idle): deterministic fatal-hazard telep
 death => lives dec => respawn reinit writes 4. Deterministic (RUN_DONE state
 4e5fd90f1c155f06):
 - `coop2-health-spawned`: `[COOP2] obj2 ctx=`; `coop2-health-obj2-health`:
-  `pc=034106 a=FF1B9E v=000005` (obj2 own pool 5, untouched by damage).
+  `pc=034118 a=FF1B9E v=000005` (obj2 own pool 5, untouched by damage; 034106 pre-s223).
 - `coop2-health-fatal-pool`: `pc=0344C0 a=FF1A3E v=000000`; `coop2-health-fatal-flinch`:
   `pc=0344C8 a=FF0266 v=000001`.
 - `coop2-health-lives-dec`: `pc=0035DC a=FF022E`; `coop2-health-respawn-start4`:
@@ -775,6 +776,54 @@ run with `[coop] mode=1` + NO env => same deterministic RUN_DONE 4e5fd90f1c155f0
 env path. Battery `coop2-menu-spawned` / `-fatal-pool` / `-respawn-start4` / `-nohalt`
 (Win+Linux, 4 checks each). Trimmed battery: Win 119 checks 115 PASS + 4 hybrid-drift;
 Linux 105/105. OFF-hash contract unchanged.
+
+## Co-op guest-native object 2 f6 (s223 — F-023 door/nose warp + no duplicate obj2)
+
+User play-test of the s222 build (2026-12-31): P2 UP at the big nose freezes P2 controls
+(P1 still moves). Faithful replay (logs_nose_gate_P2_hang.zip, from-boot, 15198 exec,
+[coop] mode=1 + [cheats] lives=1) matched ALL executions on the saved exe; obj2 frozen
+from f13765 (resume 0305C6/0305CC = copy of the 00847A wait loop, wx stuck 0F38).
+ROOT CAUSE: (1) site 00845A `move.l #$CD4E,$48` (nose entry-anim handler) was CONT_IDLE
+=> the 00847A `tst +4C; bmi` wait loop never exited (idle hub never writes +4C=-1).
+(2) The stub's cave-only resume scan missed obj2 while it ran ORIGINAL ROM handlers
+(s216 rope) or yielded at the rope trampoline $034266 => spawned an INVISIBLE DUPLICATE
+(f9025, ctx FF1C76) that answered P2 input off-screen, masking the freeze.
+FIX (guest-native; P1 untouched; OFF installs nothing):
+- 5 CONT_OVERRIDE rows restore the ORIGINAL above-cut door handlers (object-generic;
+  NO numeric cmpi targets them anywhere in the ROM — s223 compare-scan):
+  008340->CF70 (landing), 00837C->CEF8 (getup), 0083E2->D202 (variant A completion),
+  00845A->CD4E (entry anim), 0084B4->CD7E (exit anim). CD4E/CD7E = pure ctx+54 anim +
+  $4B8C/$49B0/$49AA; D202 = $4AF2 park + $49AA done; CF70/CEF8 = anim + $6F82 sound
+  (inline params in the ORIGINAL ROM => correct at the original address); $84F0 warp
+  reads ctx+0A door type + door-set destination globals FF0A9A-FF0AA8 (object-generic).
+  The level EXIT family 0087F8/008848 STAYS idle-redirected (00882A writes mode FF0244
+  + commit FF0284 — obj2 must not trigger a global level transition).
+- Stub scan_type fallback (s188-coop2-cave.asm, 348 B, ends $03415C < $034160 knob slot):
+  resume-in-cave OR (type==5 && ctx+0x14==$50) — stub-set at create, obj2-unique (guest
+  objects can be type 5, never idx $50 — measured). Host hook mirrors the fallback and
+  emits `[COOP2-DUP] count=N` if >1 obj2 ever exists. COOP2_SITE_COUNT stays **250**
+  (5 CONT_IDLE->CONT_OVERRIDE in place; CONT_OVERRIDE 31->36).
+Replay proof (fixed exe, converted .input route — confidential, NOT committed): only 2
+stub creates (f1857/f5299), NO duplicate at f9025; UP f13765 -> handler 00CD4E -> entry
+anim -> $49AA done -> warp pc=03067E wx 0F38->0F98 (FF0A9A) -> exit 00CD7E -> second UP
+f13867 warps back (pc=0306B2, FF0A9E) -> obj2 walks away under P2 control to session end.
+No HALT; P1 progression matches the recording. Full nose feel = f5 user play re-gate.
+Probe `tools/s223-coop2-door.input` (GENESIS_COOP2=1, OBJ-TL 1BB8,1BBA,1B84,1B72,1B74,
+capture-to 8600; P1 idle): stages obj2 into the entry wait loop (resume 0305BA = copy of
+008468, handler CD4E, door type 0, ground wy + zero vel/imp) => the restored chain runs
+to completion. Deterministic (RUN_DONE state 9546227a8c633386):
+- `coop2-door-spawned`: `[COOP2] obj2 ctx=`; `coop2-door-entry-anim`: `a=FF1BB8 v=00CD6A`.
+- `coop2-door-warp`: `pc=03067E a=FF1B84` (the warp write IS the wait-loop completion
+  proof: 00847A exits only on +4C=-1; a direct +4C tap is slot-fragile under arena churn).
+- `coop2-door-exit-anim`: `a=FF1BB8 v=00CD7E`; `coop2-door-responsive`: `[COOP2-XMOVE] dir=+1`.
+- `coop2-door-nohalt` / `coop2-door-nodup` (no `[COOP2-DUP]`) / `coop2-door-done-run`.
+Static guards (Win+Linux): `coop2-door-site-8340/837c/83e2/845a/84b4` (the 5 override rows
+in boogerman_coop2_sites.h) + `coop2-door-stub-scan-fallback` (scan_type + (20,A4) in the
+asm). `coop2-nodup-all-probes`: no `[COOP2-DUP]` in ANY coop2 probe log (s188-s223).
+Battery +15 checks/platform (Win 119->134, Linux 105->120). The s223 scan_type insertion
+shifted main-stub PCs +18: the s221 `coop2-health-obj2-health` check updated 034106->034118
+(health write), hit-gate index [0x103]->[0x115], idx write 0340F2->034104. OFF-hash contract
+unchanged (install inert without coop2).
 
 ## F-014 diagnosis + P2 device arm (s191)
 

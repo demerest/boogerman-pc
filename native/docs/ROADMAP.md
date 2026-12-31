@@ -224,8 +224,16 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
-**CURRENT (s222, 2026-12-31):** the active initiative is guest-native 2P co-op
-(3f). F-015 core USER-VERIFIED FIXED (s212/s213). **F-018 rope FREEZE fully FIXED +
+**CURRENT (s223, 2026-12-31):** the active initiative is guest-native 2P co-op
+(3f). **F-023 nose-gate P2 freeze FIXED s223 (replay + probe proven; user re-test
+pending):** the door-entry handler 00845A #CD4E was CONT_IDLE => obj2 stuck in the
+00847A +4C wait loop on UP at the nose; restored the 5 object-generic door handlers
+(008340/00837C/0083E2/00845A/0084B4 -> CF70/CEF8/D202/CD4E/CD7E; level EXIT family
+0087F8/008848 stays idle — obj2 must not commit a global mode change). ALSO fixed the
+invisible-duplicate obj2: the stub's cave-only resume scan missed obj2 running original
+ROM handlers (rope/door) / trampoline yield => scan_type fallback type5+idx$50 + host
+[COOP2-DUP] marker. Site count stays 250 (CONT_OVERRIDE 31->36). Battery +15/platform.
+F-015 core USER-VERIFIED FIXED (s212/s213). **F-018 rope FREEZE fully FIXED +
 USER-VERIFIED** (single-rope s214/s215; multi-rope P2-only s216/s217). **F-019
 fast-slide FIXED + USER-VERIFIED s217.** **F-016 action repertoire FIXED s218 +
 USER-VERIFIED s219.** **F-017 sub-step A SHARED ABILITIES DONE s220 + USER-VERIFIED
@@ -250,8 +258,10 @@ GO — all fixed before co-op ships.** **s222 MAINTENANCE: legacy host companion
 (boogerman_coop.c removed, adapter hooks + battery suite + fixtures removed); coop2 is THE
 co-op mode, armed by the launcher CO-OP toggle ([coop] mode=1); ~70GB historical captures
 cleaned (site-generator inputs kept). LOW-PRIORITY polish queued: F-021 cape colors per
-health, F-022 P2 distinct look.** See FEEDBACK F-016/017/018/019/020/021/022 + 3f f6 +
-SESSIONS s213-s222.
+health, F-022 P2 distinct look.** **NEXT after s223: f5 user play re-gate (F-023 nose
+re-test) + F-017 remainder C2 jump-pad (restore 009396->CCCA + 009382 #CC72 guard stub) /
+C3 checkpoint (needs runtime capture); then F-017 closes and co-op ships (f7).** See
+FEEDBACK F-016/017/018/019/020/021/022/023 + 3f f6 + SESSIONS s213-s223.
 
 **USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before
 anything else proceeds — F-011 reopen residual (missing/scattered parts on

@@ -580,7 +580,8 @@ $env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '1A3E,0266,1B9E,022E'
 & $E $U --input-script "$nat\tools\s221-coop2-health.input" --capture-out "$cap\s221health" --capture-to 8500 --capture-every 8500 > "$cap\s221health.log" 2>&1
 Show "$cap\s221health.log" 'COOP2' 8
 Check 'coop2-health-spawned' ([bool](Select-String -Path "$cap\s221health.log" -Pattern '\[COOP2\] obj2 ctx='))
-Check 'coop2-health-obj2-health' ([bool](Select-String -Path "$cap\s221health.log" -Pattern 'pc=034106 a=FF1B9E v=000005'))
+# s223: the scan_type insertion shifted main-stub PCs +18 (034106 -> 034118).
+Check 'coop2-health-obj2-health' ([bool](Select-String -Path "$cap\s221health.log" -Pattern 'pc=034118 a=FF1B9E v=000005'))
 Check 'coop2-health-fatal-pool' ([bool](Select-String -Path "$cap\s221health.log" -Pattern 'pc=0344C0 a=FF1A3E v=000000'))
 Check 'coop2-health-fatal-flinch' ([bool](Select-String -Path "$cap\s221health.log" -Pattern 'pc=0344C8 a=FF0266 v=000001'))
 Check 'coop2-health-lives-dec' ([bool](Select-String -Path "$cap\s221health.log" -Pattern 'pc=0035DC a=FF022E'))
@@ -603,6 +604,53 @@ Check 'coop2-menu-respawn-start4' ([bool](Select-String -Path "$cap\s222menu.log
 Check 'coop2-menu-nohalt' (-not [bool](Select-String -Path "$cap\s222menu.log" -Pattern 'HALT st='))
 Remove-Item $ini -ErrorAction SilentlyContinue
 ClearGenesisEnv
+
+# s223 F-023: door/nose warp family. P2 UP at the big nose ran the guest door
+# entry path 00842E-0084EC; 00845A move.l #CD4E (entry anim) was CONT_IDLE, so
+# the 00847A wait loop (+4C=-1, written only by the handler's $49AA tail) never
+# exited => obj2 frozen (replay-proven f13765). s223 restores the ORIGINAL
+# above-cut handlers at 008340/00837C/0083E2/00845A/0084B4 (CF70/CEF8/D202/
+# CD4E/CD7E — all object-generic; no numeric cmpi targets them; the level EXIT
+# family 0087F8/008848 stays idle: obj2 must not commit a global mode change).
+# Also: the stub's cave-only scan missed obj2 while it ran original ROM handlers
+# (rope/door) or yielded at the rope trampoline $034266 and spawned an INVISIBLE
+# DUPLICATE (f9025 in the replay). scan_type fallback = type 5 + dispatch idx
+# $50 (stub-set, obj2-unique); the host hook mirrors it + emits [COOP2-DUP].
+echo '== s223 F-023: coop2 door warp: static site guards =='
+$st = Get-Content "$nat\engine\boogerman_coop2_sites.h" -Raw
+Check 'coop2-door-site-8340' ($st -match '0x008340, 2, 4, \{0x00,0x00,0xcf,0x70\}, COOP2_CLS_CONT_OVERRIDE')
+Check 'coop2-door-site-837c' ($st -match '0x00837c, 2, 4, \{0x00,0x00,0xce,0xf8\}, COOP2_CLS_CONT_OVERRIDE')
+Check 'coop2-door-site-83e2' ($st -match '0x0083e2, 2, 4, \{0x00,0x00,0xd2,0x02\}, COOP2_CLS_CONT_OVERRIDE')
+Check 'coop2-door-site-845a' ($st -match '0x00845a, 2, 4, \{0x00,0x00,0xcd,0x4e\}, COOP2_CLS_CONT_OVERRIDE')
+Check 'coop2-door-site-84b4' ($st -match '0x0084b4, 2, 4, \{0x00,0x00,0xcd,0x7e\}, COOP2_CLS_CONT_OVERRIDE')
+$asm = Get-Content "$nat\tools\s188-coop2-cave.asm" -Raw
+Check 'coop2-door-stub-scan-fallback' (($asm -match 'scan_type') -and ($asm -match '\(20,A4\)'))
+
+echo '== s223 F-023: coop2 door warp: staged entry completes + responsive =='
+$env:GENESIS_COOP2 = '1'
+$env:GENESIS_RUN_DONE = '1'
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '1BB8,1BBA,1B84,1B72,1B74'
+& $E $U --input-script "$nat\tools\s223-coop2-door.input" --capture-out "$cap\s223door" --capture-to 8600 --capture-every 8600 > "$cap\s223door.log" 2>&1
+Show "$cap\s223door.log" 'COOP2' 8
+Check 'coop2-door-spawned' ([bool](Select-String -Path "$cap\s223door.log" -Pattern '\[COOP2\] obj2 ctx='))
+Check 'coop2-door-entry-anim' ([bool](Select-String -Path "$cap\s223door.log" -Pattern 'a=FF1BB8 v=00CD6A'))
+# the warp write IS the wait-loop completion proof: 00847A exits only on +4C=-1
+# (the handler's $49AA tail), so 03067E firing means the restored chain ran to
+# the end. (A direct +4C tap is slot-fragile: arena churn can move obj2.)
+Check 'coop2-door-warp' ([bool](Select-String -Path "$cap\s223door.log" -Pattern 'pc=03067E a=FF1B84'))
+Check 'coop2-door-exit-anim' ([bool](Select-String -Path "$cap\s223door.log" -Pattern 'a=FF1BB8 v=00CD7E'))
+Check 'coop2-door-responsive' ([bool](Select-String -Path "$cap\s223door.log" -Pattern '\[COOP2-XMOVE\] dir=\+1'))
+Check 'coop2-door-nohalt' (-not [bool](Select-String -Path "$cap\s223door.log" -Pattern 'HALT st='))
+Check 'coop2-door-nodup' (-not [bool](Select-String -Path "$cap\s223door.log" -Pattern '\[COOP2-DUP\]'))
+Check 'coop2-door-done-run' ([bool](Select-String -Path "$cap\s223door.log" -Pattern 'RUN_DONE frames='))
+ClearGenesisEnv
+
+echo '== s223 F-023: no duplicate obj2 in any coop2 probe =='
+$dupany = $false
+foreach ($lg in @("$cap\s188cg.log","$cap\s188cp.log","$cap\s189lo.log","$cap\s190anim.log","$cap\s212act.log","$cap\s218f016.log","$cap\s220f017.log","$cap\s221health.log","$cap\s222menu.log","$cap\s223door.log")) {
+    if (Select-String -Path $lg -Pattern '\[COOP2-DUP\]') { $dupany = $true }
+}
+Check 'coop2-nodup-all-probes' (-not $dupany)
 
 echo '== engine co-op ON + P2-only route: P2 edges land in the guest joy block =='
 # taps FF0504 (held) / FF050A (prev) / FF050E (rising-edge change). coop-p2.input
