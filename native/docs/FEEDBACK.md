@@ -47,6 +47,26 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-022 — Co-op P2 should look a bit different from P1 (LOW-PRIORITY polish, user s222)
+- **Requested:** 2026-12-31 (s222 receipt), US, PC. User words: "Make P2 a bit
+  different-looking from P1. Example: darker skin color. Anything that's easy to
+  implement. If not possible without breaking animations — then skip this item."
+- **Scope:** a palette/tint distinction for obj2 only (P1 untouched). Must NOT break
+  obj2's animation (the guest-native copy shares P1's tile art; a palette-row remap or
+  per-object palette swap is the candidate). If it risks the animation parity, SKIP.
+- **Status:** new — LOW-PRIORITY later work (after C2/C3 + co-op ships). Not started.
+- **Links:** F-017 (coop2), ROADMAP low-priority polish.
+
+### F-021 — Cape color should reflect hits-to-die (LOW-PRIORITY polish, user s222)
+- **Requested:** 2026-12-31 (s222 receipt), US, PC. User words: "Make cape colors
+  distinct to number of hits to die. Any colors work. Example: blinking, purple, red,
+  orange, yellow."
+- **Context:** the s221 bigger co-op start (4/5 hits) has no distinct cape visual above
+  the 3-hit tier (the cape/HUD only draws up to 3). This asks for a per-health-level
+  cape color so the shared pool's remaining hits are readable.
+- **Status:** new — LOW-PRIORITY later work (after C2/C3 + co-op ships). Not started.
+- **Links:** F-017 sub-step B (bigger start caveat), ROADMAP low-priority polish.
+
 ### F-020 — Co-op P2 fart-fly (pepper power-up) does not work (s216 build play-test)
 - **Reported:** 2026-12-29 (s217 play receipt), playable win64 refreshed at s216,
   US, PC.
@@ -178,17 +198,21 @@ Keep ROMs out of report zips.
   HEALTH + hurt DONE s221** (probe+battery; pool = P1 ctx+0x30 FF1A3E; obj2 hittable +
   damage redirected to P1 pool + bigger co-op start + reuse single-player death/respawn;
   DESIGN CONFIRMED user s220: **P1 IS THE HEALTH AVATAR** — P1 flinches/dies/respawns for
-  either player's hit, P2 keeps acting; fatal death/respawn probe-proven, enemy-contact
-  feel = f5 play gate; site count 246->250). **REMAINING:** C1 items (falls out of
-  hit-gate); C2 jump-pad (restore 009396->CCCA + 009382 #CC72 guard stub); C3 checkpoint
-  (handler unresolved, needs runtime capture).
-- **Status:** in progress (sub-step A shared abilities + F-020 DONE s220 + USER-VERIFIED
-  s221; sub-step B shared-health/hurt DONE s221 probe+battery — P1-avatar pool, fatal
-  death/respawn proven, enemy-contact feel awaits f5 play gate; items/jump-pad/checkpoint
-  pending).
+  either player's hit, P2 keeps acting; fatal death/respawn probe-proven; site count
+  246->250). **C1 items DONE** (side effect of the hit-gate, as predicted). **REMAINING:**
+  C2 jump-pad (restore 009396->CCCA + 009382 #CC72 guard stub); C3 checkpoint (handler
+  unresolved, needs runtime capture).
+- **s222 play receipt (2026-12-31):** user CONFIRMS sub-step B + C1 items: "P2 can take
+  damage from enemies"; "Number of hits to die is 4 which is correct"; "P2 can pick up
+  items ... everything at early level 1 was picked up correctly"; "After death P2 spawns
+  correctly". => the enemy-contact hit-redirect (the s221 open item) WORKS in play.
+- **Status:** sub-step A shared abilities + F-020 DONE s220 + USER-VERIFIED s221;
+  sub-step B shared-health/hurt DONE s221 + **USER-VERIFIED s222**; C1 items DONE +
+  **USER-VERIFIED s222**. REMAINING: C2 jump-pad / C3 checkpoint. Low-priority polish
+  split to F-021 (cape colors per health) + F-022 (P2 distinct look).
 - **Links:** F-015, F-016 (fixed s218), F-020 (fart-fly, fixed s220 + verified s221),
-  ROADMAP f6 (damage/invuln d3 equiv), SESSIONS s213/s219/s220/s221, RAM_MAP
-  s218/s219/s220/s221, ANCHORS "f6 (s221)".
+  F-021/F-022 (polish), ROADMAP f6 (damage/invuln d3 equiv), SESSIONS
+  s213/s219/s220/s221/s222, RAM_MAP s218/s219/s220/s221, ANCHORS "f6 (s221)".
 
 ### F-016 — Co-op P2 action repertoire incomplete: crouch-throw / idle / strong burp / fart (s212 play-test)
 - **Reported:** 2026-12-28 (s213 play receipt), playable win64 s212, US, PC.

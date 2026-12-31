@@ -205,7 +205,7 @@ int app_config_load(const char *path)
 
     /* s161 M7d d1: [coop] mode is the master gate for P2. Keep it consistent
      * with the persisted P2 device regardless of section order in the file:
-     * COMPANION with no device falls back to keyboard+gamepad; OFF forces the
+     * CO-OP with no device falls back to keyboard+gamepad; OFF forces the
      * P2 device NONE so a stray [input.p2] device can never arm P2 alone. */
     if (g_app_config.coop_mode) {
         if (g_input_map.p[1].device == INPUT_DEV_NONE)
@@ -275,7 +275,7 @@ int app_config_save(const char *path)
     fprintf(f, "[cheats]\nlives = %d\nhealth = %d\nammo = %d\nburps = %d\n\n",
             g_app_config.cheat_lives, g_app_config.cheat_health,
             g_app_config.cheat_ammo, g_app_config.cheat_burps);
-    fprintf(f, "[coop]\nmode = %d        ; 0 off, 1 companion (P2 enabled)\n\n",
+    fprintf(f, "[coop]\nmode = %d        ; 0 off, 1 co-op (P2 enabled)\n\n",
             g_app_config.coop_mode);
 
     for (int p = 0; p < INPUT_MAX_PLAYERS; ++p) write_player(f, p);

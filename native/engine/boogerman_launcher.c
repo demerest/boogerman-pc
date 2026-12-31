@@ -296,12 +296,13 @@ static void draw_menu(void)
     ui_text(16, 66, s_msg[0] ? s_msg :
             (s_rom[0] ? s_rom_info : "PICK YOUR OWN BOOGERMAN DUMP (.GEN/.BIN/.MD)"),
             s_msg[0] ? C_YEL : C_DIM, 1);
-    /* s161 M7d d1: CO-OP row (idx7) toggles OFF / COMPANION; QUIT moved 7->8. */
+    /* s161 M7d d1: CO-OP row (idx7) toggles OFF / ON; QUIT moved 7->8.
+     * s222: ON arms guest-native coop2 (P2); the legacy COMPANION was retired. */
     static const char *rows[] = { "PLAY", "CHOOSE ROM", "CONTROLS", "SETTINGS",
                                   "SAVES", "CHEATS", "LEVEL SELECT", NULL, "QUIT" };
     char coop[40];
     snprintf(coop, sizeof coop, "CO-OP: %s",
-             g_app_config.coop_mode ? "COMPANION" : "OFF");
+             g_app_config.coop_mode ? "ON" : "OFF");
     for (int i = 0; i < 9; i++)
         draw_row(100 + i * 26, i == s_menu_sel, i == 7 ? coop : rows[i]);
     draw_footer("UP/DOWN MOVE  A/ENTER/START SELECT  B/ESC BACK");

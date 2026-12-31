@@ -10,9 +10,9 @@
  * table) makes the guest run the SAME coroutine against a second ctx — real
  * guest physics (gravity, ground clamp, state machine), no host emulation.
  *
- * OFF (no GENESIS_COOP2) => install never runs => zero writes => byte-identical
- * guest (f13000 hash contract). Legacy coop ON => coop2 refuses (shared
- * $000776 patch site; both-on chain is f5). */
+ * OFF (co-op menu OFF and no GENESIS_COOP2) => install never runs => zero writes
+ * => byte-identical guest (f13000 hash contract). s222: coop2 is THE co-op mode
+ * (launcher CO-OP toggle); the legacy host companion was retired. */
 #include "boogerman_coop2.h"
 #include "boogerman_coop2_sites.h"
 #include "genesis_runtime.h"
@@ -204,9 +204,13 @@ static const uint8_t s_coop2_health[] = {
 static int s_installed;
 
 int boogerman_coop2_active(void) {
-    static int s_on = -1;
-    if (s_on < 0) s_on = getenv("GENESIS_COOP2") ? 1 : 0;
-    return s_on && !g_genesis_pal && g_app_config.coop_mode != 1;
+    static int s_env = -1;
+    if (s_env < 0) s_env = getenv("GENESIS_COOP2") ? 1 : 0;
+    /* s222: coop2 is THE co-op mode — armed by the launcher CO-OP toggle
+     * ([coop] mode=1) or the GENESIS_COOP2 env override (probes/battery).
+     * The legacy host companion (boogerman_coop.c) is retired. coop_mode is
+     * read live (the launcher sets it before boot); only the env is cached. */
+    return (g_app_config.coop_mode == 1 || s_env) && !g_genesis_pal;
 }
 
 void boogerman_coop2_install(void) {

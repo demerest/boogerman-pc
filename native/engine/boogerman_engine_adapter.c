@@ -15,7 +15,6 @@
 #include "m68k_interp.h"
 #include "native_call_frame.h"
 #include "boogerman_video.h"
-#include "boogerman_coop.h"
 #include "boogerman_coop2.h"
 #include <stdio.h>
 
@@ -37,41 +36,13 @@
  * left-clamp move is emulated in the hook with its 16-cycle/census accounting
  * charged manually and PC advanced past the 6-byte abs.L move. */
 static int engine_ws_hook(uint32_t pc) {
-    /* s163 M7d d2: co-op companion per-frame logic at the shared main-loop
-     * object-sweep site ($000776). Fires before the patched JSR to the cave;
-     * host-side only (glue_peek/poke), so it adds no guest instructions. */
-    if (pc == 0x000776 && boogerman_coop_active()) {
-        boogerman_coop_frame();
-        return 0;
-    }
-    /* s188 f2: guest-native object 2 shares the $000776 seam; the gates are
-     * mutually exclusive (coop2 requires legacy coop OFF — f5 chains them). */
+    /* s188 f2 / s222: guest-native object 2 (coop2) per-frame logic at the
+     * main-loop object-sweep site ($000776). Fires before the patched JSR to
+     * the cave; host-side only (glue_peek/poke), adds no guest instructions.
+     * The legacy host companion (boogerman_coop.c) and its render/unpark/
+     * relink/destroy-trace hooks were retired in s222. */
     if (pc == 0x000776 && boogerman_coop2_active()) {
         boogerman_coop2_frame();
-        return 0;
-    }
-    if (pc == 0x000782 && boogerman_coop_active()) {
-        boogerman_coop_render();
-        return 0;
-    }
-    /* s177 F-013: the guest park sweep ($004882, JSR $000796/$0007D6 — after
-     * the render seam) re-parks the clone slots' Y word every frame; $0048D6
-     * is the park loop's per-entry advance right after the Y store. */
-    if (pc == 0x0048D6 && boogerman_coop_active()) {
-        boogerman_coop_unpark(g_cpu.A[1]);
-        return 0;
-    }
-    /* s177 F-013: sweep-tail chain re-link (last host write before upload). */
-    if (pc == 0x0048DE && boogerman_coop_active()) {
-        boogerman_coop_relink();
-        return 0;
-    }
-    /* s165 d3 RE diagnostic: attribute the contact-destroy kill. Fires at the
-     * destroy utility entry AND at the zero-fill loop top BEFORE they run;
-     * returns 0 (normal execution). */
-    if ((pc == 0x0032D8 || pc == 0x0032F6) && boogerman_coop_active() &&
-        boogerman_coop_trace_on()) {
-        boogerman_coop_destroy_trace(pc);
         return 0;
     }
     if (!g_ws_margin) return 0;
@@ -212,14 +183,7 @@ void recomp_call_addr(uint32_t addr) { engine_interp(addr); }
 int game_dispatch_table_size(void) { return 0; }
 uint32_t game_dispatch_table_addr(int i) { (void)i; return 0; }
 int game_instruction_hook_site(uint32_t pc) {
-    if (pc == 0x000776 && (boogerman_coop_active() ||
-                           boogerman_coop2_active())) return 1;   /* s163 d2 / s188 f2 */
-    if (pc == 0x000782 && boogerman_coop_active()) return 1;   /* s163 d2 render */
-    if (pc == 0x0048D6 && boogerman_coop_active()) return 1;   /* s177 F-013 unpark */
-    if (pc == 0x0048DE && boogerman_coop_active()) return 1;   /* s177 F-013 relink */
-    /* s165 d3 destroy-trace diagnostic (env-gated; coop ON only) */
-    if ((pc == 0x0032D8 || pc == 0x0032F6) && boogerman_coop_active() &&
-        boogerman_coop_trace_on()) return 1;
+    if (pc == 0x000776 && boogerman_coop2_active()) return 1;   /* s188 f2 / s222 coop2 */
     if (!g_ws_margin) return 0;
     switch (pc) {
     case 0x002A80: case 0x002A96: case 0x002ADC: case 0x002AF2:

@@ -177,6 +177,14 @@ follow-up (captures in captures-us/s152cards).
 
 ## Co-op P2 liveness (s161 M7d d1 — host-side only, NO guest mod)
 
+> **RETIRED s222.** The legacy host companion (`boogerman_coop.c`, s161–s180
+> suite) was REMOVED; coop2 (guest-native) is THE co-op mode, armed by the
+> launcher CO-OP toggle (`[coop] mode=1`). The companion checks below are no
+> longer in the battery — kept here as historical record only. The P2-device
+> master gate (`[coop] mode`) now arms coop2; the live co-op anchors are the
+> coop2 f6 sections (s188+) and the s222 menu-wiring check. The s161 "co-op ON
+> no-P2-input census/hash unchanged" premise is INVALID for coop2 (a guest mod).
+
 `logical_players = 2` in the engine adapter opens both host pad slots; the
 `[coop]` section in settings.ini (`mode = 0` OFF / `1` COMPANION) is the master
 gate for the P2 device. `app_config_load` forces P2 device NONE when OFF, and
@@ -755,10 +763,18 @@ death => lives dec => respawn reinit writes 4. Deterministic (RUN_DONE state
   `pc=007FD8 a=FF1A3E v=000004`.
 - `coop2-health-nohalt`: no `HALT st=`; `coop2-health-done`: `RUN_DONE frames=`.
 Win/Linux battery mirrors: 8 checks each; OFF-hash contract unchanged. s212/s214/s216/
-s218/s220 coop2 checks hold. NOTE: enemy-contact hit stubs h1/h2/h3 + hz_a024 are
-capstone-verified + byte-faithful but were NOT runtime-fired by the probe (tile thorns/
-falls use the fatal guard, not the hit routines; live enemy contact is state-dependent);
-their in-play feel = f5 user play gate (s132). Fatal-hazard death/respawn IS probe-proven.
+s218/s220 coop2 checks hold. NOTE: enemy-contact hit stubs h1/h2/h3 + hz_a024 were not
+runtime-fired by the s221 probe (tile thorns/falls use the fatal guard, not the hit
+routines), but **s222 USER-VERIFIED in play**: P2 takes enemy damage, 4 hits to die,
+P2 picks up items, P2 respawns correctly. Fatal-hazard death/respawn IS probe-proven.
+
+s222 menu-wiring + legacy retirement: coop2 is THE co-op mode, armed by the launcher
+CO-OP toggle (`[coop] mode=1`) OR the GENESIS_COOP2 env override. The legacy host
+companion (boogerman_coop.c, s161-s180 suite) was REMOVED. Probe s221-coop2-health.input
+run with `[coop] mode=1` + NO env => same deterministic RUN_DONE 4e5fd90f1c155f06 as the
+env path. Battery `coop2-menu-spawned` / `-fatal-pool` / `-respawn-start4` / `-nohalt`
+(Win+Linux, 4 checks each). Trimmed battery: Win 119 checks 115 PASS + 4 hybrid-drift;
+Linux 105/105. OFF-hash contract unchanged.
 
 ## F-014 diagnosis + P2 device arm (s191)
 

@@ -31,19 +31,16 @@ interpreter runs your own cartridge dump at runtime.
    CHEATS (all OFF by default): infinite lives, infinite health (cape
    hits), infinite throws (A attack), infinite burps (C attack). Opt-in
    mods applied by the engine; with everything off the game is untouched.
-   CO-OP (OFF by default): local co-op, built in stages. Set CO-OP to
-   COMPANION and a second player (P2 keyboard or a second gamepad, bound in
-   CONTROLS -> PLAYER row -> P2) drives a companion Boogerman: he walks and
-   jumps on the real level terrain, takes enemy damage (his cape flashes
-   when hit; at 0 hits he is knocked out briefly and respawns beside you at
-   no life cost), and he stays leashed to the screen (dragged along at the
-   screen edge instead of walking off). He animates with his OWN motion now -
-   his own walk/jump/fall/crouch poses, not a copy of yours (his pose set is
-   learned from your character's animations, so a pose you have not
-   performed yet briefly borrows your current frame).
-   Lives, throws, burps and score are shared party resources; health is
-   per character. Toggle CO-OP on the menu's CO-OP row. With CO-OP off the
-   game is untouched (pixel-identical). US dump first.
+   CO-OP (OFF by default): local co-op. Set CO-OP to ON and a second player
+   (P2 keyboard or a second gamepad, bound in CONTROLS -> PLAYER row -> P2)
+   drives a second Boogerman running the game's own player code: he walks,
+   jumps, crouches, throws and burps on the real level terrain, picks up
+   items, and takes enemy damage. Health is ONE shared pool (a bit bigger
+   than single-player): a hit to EITHER character drains it, and P1 flinches,
+   dies and respawns for the party while P2 keeps acting. Any power-up pickup
+   powers BOTH players. Lives, throws, burps and score are shared party
+   resources; the camera follows P1. Toggle CO-OP on the menu's CO-OP row.
+   With CO-OP off the game is untouched (pixel-identical). US dump first.
    LEVEL SELECT: the game's own password resume points (25 stages). Pick a
    stage and press A or START to boot straight into that level in a few
    seconds, skipping the boot/title/intro. Stages are labelled with their

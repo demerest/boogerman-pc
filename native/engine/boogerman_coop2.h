@@ -9,9 +9,10 @@
  * own ctx. No dispatcher patch, no host settle gate — the guest copy settles
  * itself (RAM_MAP s188).
  *
- * Gate: GENESIS_COOP2 env (inert default; OFF => no writes at all =>
- * byte-identical guest) + US only + legacy coop OFF (f2 standalone; the
- * both-on chain at the shared $000776 patch site is f5).
+ * Gate (s222): coop2 is THE co-op mode — armed by the launcher CO-OP toggle
+ * ([coop] mode=1) or the GENESIS_COOP2 env override (probes/battery), US only.
+ * OFF => no writes at all => byte-identical guest. The legacy host companion
+ * (boogerman_coop.c) was retired in s222; coop2 is the only co-op path.
  * f2 deviations from the s188 card (recorded in SESSIONS s188):
  *  - spawn X/Y come from cave data words $034200/$034202 (engine-poked;
  *    defaults P1 config X+$18 / Y-$20, env GENESIS_COOP2_SPAWN_X/Y override)
@@ -20,10 +21,10 @@
  *    is unverified (card f3 item); hittability returns with f6. */
 
 /* Install the copy + sites + stub + patch + spawn words once (idempotent;
- * self-checks every site's written bytes; refuses on mismatch or legacy ON). */
+ * self-checks every site's written bytes; refuses on mismatch). */
 void boogerman_coop2_install(void);
-/* Non-zero when coop2 is armed (GENESIS_COOP2 + US + legacy OFF); keys the
- * $000776 hook site alongside boogerman_coop_active(). */
+/* Non-zero when coop2 is armed (launcher CO-OP mode=1 or GENESIS_COOP2 env,
+ * US only); keys the $000776 hook site. */
 int  boogerman_coop2_active(void);
 /* Per-frame host logic at the $000776 hook: lazy install behind the 120-frame
  * settled-arena gate (s163 lesson), obj2 ctx location, and the markers —

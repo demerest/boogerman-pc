@@ -148,207 +148,8 @@ echo '== level select OFF: seam inert (no injection log) =='
 "$E" "$U" --input-script "$INP" --capture-out "$CAP/s152llv0" --capture-to 3200 --capture-every 3200 > "$CAP/s152llv0.log" 2>&1
 grep -q 'BOOGERMAN-LEVEL' "$CAP/s152llv0.log"; [ $? -ne 0 ]; check level-select-off-inert $?
 
-# --- s161 M7d d1: co-op P2 liveness (host-side only, NO guest mod) ----------
-# logical_players=2 opens both pad slots; [coop] mode gates the P2 device. The
-# guest already polls port B every VBlank, so ON-with-no-P2-input keeps the
-# census + f13000 hash. A P2-only .input then proves the edges land. (Launcher
-# CO-OP / CONTROLS-P2 UI persist checks are Windows-only, like the other UI tests.)
-echo '== co-op ON (no P2 input): census + route + sha unchanged =='
-printf '[coop]\nmode = 1\n' > "$INI"
-GENESIS_CYCLE_STATS=1 "$E" "$U" --capture-out "$CAP/s161lcc" --capture-to 99 --capture-every 99 > "$CAP/s161lcc.log" 2>&1
-grep -E 'CYC-STATS' "$CAP/s161lcc.log"
-grep -q "$CENSUS_ENG" "$CAP/s161lcc.log"; check engine-coop-on-census $?
-# --- s163 M7d d2: co-op ON in gameplay is a MOD (companion guest object); the
-# s161 full-route ON hash-identity anchor is RETIRED. Single settled level proof
-# (no transitions; those are d3/d4): object spawns, P2 drives world X, no halt.
-echo '== s163 d2: co-op ON single-level companion proof (P2 moves guest object) =='
-GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1B84,504 GENESIS_RUN_DONE=1 \
-  "$E" "$U" --input-script "$R/native/tools/coop-companion-stable.input" --capture-out "$CAP/s163lcp" --capture-to 6900 --capture-every 6900 > "$CAP/s163lcp.log" 2>&1
-grep -E 'RUN_DONE' "$CAP/s163lcp.log"
-grep -q '\[COOP\] companion ctx=' "$CAP/s163lcp.log"; check engine-coop-companion-spawned $?
-if grep -q 'HALT' "$CAP/s163lcp.log"; then nh=1; else nh=0; fi
-check engine-coop-companion-nohalt $nh
-WXV=$(grep -oE 'f=6[2-8][0-9][0-9] pc=00279C a=FF1B84 v=[0-9A-Fa-f]{6}' "$CAP/s163lcp.log" \
-      | grep -oE 'v=[0-9A-Fa-f]{6}' | cut -d= -f2 | sort)
-WMIN=$(echo "$WXV" | head -1); WMAX=$(echo "$WXV" | tail -1)
-if [ -n "$WMIN" ] && [ -n "$WMAX" ]; then
-  range=$(( 16#$WMAX - 16#$WMIN ))
-  echo "companion-worldX-range=$range (expect >= 32)"
-  [ "$range" -ge 32 ]; check engine-coop-companion-moves $?
-else
-  check engine-coop-companion-moves 1
-fi
-grep -q 'RUN_DONE frames=' "$CAP/s163lcp.log"; check engine-coop-companion-done $?
-rm -f "$INI"
-
-# --- s166 M7d d3b: co-op companion host-side damage reaction (Option A) ----
-# Guest hit system is P1-addressed end to end (gate $3A2E hardcodes FF1A0E;
-# hit routines take the victim from FF225A[type*4]) => the host replicates the
-# contact test (boogerman_coop.c). Probe: stable prefix (no walk), spawn gate,
-# worldX sweep, health poke to 1 forcing KO -> respawn. Gated: positive damage,
-# KO/respawn, no halt, done.
-echo '== s166 d3b: co-op companion damage reaction (host-side, Option A) =='
-printf '[coop]\nmode = 1\n' > "$INI"
-GENESIS_RUN_DONE=1 \
-  "$E" "$U" --input-script "$R/native/tools/s166-d3b-damage.input" --capture-out "$CAP/s166dmg" --capture-to 7200 --capture-every 7200 > "$CAP/s166dmg.log" 2>&1
-grep -E 'RUN_DONE' "$CAP/s166dmg.log"
-grep -q '\[COOP\] companion hit' "$CAP/s166dmg.log"; check engine-coop-damage-hit $?
-grep -q 'KO -> respawn' "$CAP/s166dmg.log"; check engine-coop-damage-ko-respawn $?
-if grep -q 'HALT st=' "$CAP/s166dmg.log"; then nh=1; else nh=0; fi
-check engine-coop-damage-nohalt $nh
-grep -q 'RUN_DONE frames=' "$CAP/s166dmg.log"; check engine-coop-damage-done $?
-rm -f "$INI"
-
-# --- s168 M7d d4(1): co-op companion tile collision (F-009) ----------------
-# Cave yield_cont JSRs the guest ground clamp $00453E (a4 = companion ctx);
-# host pokes dy=0 ($4744 safe-skip), refreshes y1=wy+$18, jump gated on the
-# clamp-zeroed vy. Probe input: settle on flat ground row 16, walk, jump,
-# walk, then walk the slope staircase (map cols 36-43) onto the row-12
-# platform (cols 44-65). s170: PHASE 3 walks P1 in sync (the leash window
-# follows the camera; a P2-only walk is clamped at the spawn edge). Gated via
-# wy taps (FF1B86, field frames 6400-8399):
-# rest $E8 = surface $100 - feet $18 (d2 invisible floor was $E0), apex <
-# $E0 (measured $B3), platform rest $A8 >= 8 (the climb; surface $C0 - $18),
-# no fall-through (max <= $F0), no halt, done.
-echo '== s168 d4: co-op companion tile collision (guest clamp $453E) =='
-printf '[coop]\nmode = 1\n' > "$INI"
-GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1B84,1B86 GENESIS_RUN_DONE=1 \
-  "$E" "$U" --input-script "$R/native/tools/s168-coop-collision.input" --capture-out "$CAP/s168lcol" --capture-to 8300 --capture-every 8300 > "$CAP/s168lcol.log" 2>&1
-grep -E 'RUN_DONE' "$CAP/s168lcol.log"
-grep -q '\[COOP\] companion ctx=' "$CAP/s168lcol.log"; check engine-coop-collision-spawned $?
-WYV=$(grep -oE 'f=(6[4-9][0-9][0-9]|7[0-9][0-9][0-9]|8[0-3][0-9][0-9]) pc=[0-9A-Fa-f]{6} a=FF1B86 v=[0-9A-Fa-f]{6}' "$CAP/s168lcol.log" \
-      | grep -oE 'v=[0-9A-Fa-f]{6}' | cut -d= -f2 | sort)
-WMIN=$(echo "$WYV" | head -1); WMAX=$(echo "$WYV" | tail -1)
-REST=$(echo "$WYV" | grep -c '0000E8')
-RESTA8=$(echo "$WYV" | grep -c '0000A8')
-if [ -n "$WMIN" ] && [ -n "$WMAX" ]; then
-  echo "companion-wy min=$WMIN max=$WMAX rest-e8=$REST rest-a8=$RESTA8 (expect min<E0, max<=F0, rest>=8, a8>=8)"
-  [ $((16#$WMIN)) -lt $((16#E0)) ]; check engine-coop-collision-jumps $?
-  [ $((16#$WMAX)) -le $((16#F0)) ]; check engine-coop-collision-nofall $?
-  [ "$REST" -ge 8 ]; check engine-coop-collision-settles $?
-  [ "$RESTA8" -ge 8 ]; check engine-coop-collision-climbs $?
-else
-  check engine-coop-collision-jumps 1
-  check engine-coop-collision-nofall 1
-  check engine-coop-collision-settles 1
-  check engine-coop-collision-climbs 1
-fi
-if grep -q 'HALT st=' "$CAP/s168lcol.log"; then nh=1; else nh=0; fi
-check engine-coop-collision-nohalt $nh
-grep -q 'RUN_DONE frames=' "$CAP/s168lcol.log"; check engine-coop-collision-done $?
-rm -f "$INI"
-
-# --- s169 M7d d4(2): co-op companion dedicated art (F-008) ----------------
-# Clone of the player's live SAT entries (21-28 pose subset; RE s169) into the
-# unused slots 76-79, translated by the companion-player world delta; replaces
-# the s163 placeholder that borrowed the first live entry (a HUD tile). The
-# GENESIS_COOP_ART_CHECK gate line is a one-shot read-back self-check.
-# s169-coop-art.input: stable prefix + one P1 jump.
-echo '== s169 d4: co-op companion art = clone of the player SAT entries =='
-printf '[coop]\nmode = 1\n' > "$INI"
-GENESIS_COOP_ART_CHECK=1 GENESIS_RUN_DONE=1 \
-  "$E" "$U" --input-script "$R/native/tools/s169-coop-art.input" --capture-out "$CAP/s169lart" --capture-to 6900 --capture-every 6900 > "$CAP/s169lart.log" 2>&1
-grep -E 'COOP-ART' "$CAP/s169lart.log"
-grep -qE '\[COOP-ART\] n=[2-9] src=[2-9] match=1' "$CAP/s169lart.log"; check engine-coop-art-clones $?
-if grep -q 'HALT st=' "$CAP/s169lart.log"; then nh=1; else nh=0; fi
-check engine-coop-art-nohalt $nh
-grep -q 'RUN_DONE frames=' "$CAP/s169lart.log"; check engine-coop-art-done $?
-rm -f "$INI"
-
-# --- s170 M7d d4(3): co-op companion camera-window leash --------------------
-# The single camera ($FF0698) keeps following P1; the s165 cull-pin keeps a
-# lagging companion ALIVE off-view. RE s170 (captures-us/s170/cal-a):
-# screenX = worldX - camX + $74 (player tile 21 and companion clone tile 76
-# agree exactly). The leash clamps the companion's worldX into
-# [camX-$74+16, camX-$74+320-16] every frame. Probe: P1 sprints right (lag =>
-# left-edge clamps), P2 catches up, P1 walks left (right-edge tracking); HP
-# pokes keep both alive (P1 death => arena churn wipes the companion = d4(4)
-# hazard; companion KO => respawn confounds the window). Gated: clamps >= 8
-# && viol == 0 (the +-8px tolerance absorbs the ~3px camera scroll phase),
-# no halt, done.
-echo '== s170 d4: co-op companion camera-window leash (G=$74) =='
-printf '[coop]\nmode = 1\n' > "$INI"
-GENESIS_COOP_LEASH_CHECK=1 GENESIS_RUN_DONE=1 \
-  "$E" "$U" --input-script "$R/native/tools/s170-coop-leash.input" --capture-out "$CAP/s170lsh" --capture-to 7800 --capture-every 7800 > "$CAP/s170lsh.log" 2>&1
-grep -E 'COOP-LEASH' "$CAP/s170lsh.log"
-grep -q '\[COOP\] companion ctx=' "$CAP/s170lsh.log"; check engine-coop-leash-spawned $?
-LAST=$(grep -oE '\[COOP-LEASH\] fc=[0-9]+ f=[0-9]+ frames=[0-9]+ clamps=[0-9]+ viol=[0-9]+' "$CAP/s170lsh.log" | tail -1)
-CL=$(echo "$LAST" | grep -oE 'clamps=[0-9]+' | cut -d= -f2)
-VI=$(echo "$LAST" | grep -oE 'viol=[0-9]+' | cut -d= -f2)
-echo "leash: ${LAST:-NONE} (expect clamps>=8, viol=0)"
-[ "${CL:-0}" -ge 8 ]; check engine-coop-leash-fired $?
-[ "${VI:-1}" -eq 0 ]; check engine-coop-leash-clean $?
-if grep -q 'HALT st=' "$CAP/s170lsh.log"; then nh=1; else nh=0; fi
-check engine-coop-leash-nohalt $nh
-grep -q 'RUN_DONE frames=' "$CAP/s170lsh.log"; check engine-coop-leash-done $?
-rm -f "$INI"
-
-# --- s172 M7d d4(4): companion-driven animation (F-010) ---------------------
-# RE s172: the guest keeps NO animation state for the companion — poses are
-# materialised by the guest into the player's SAT entries only, per (state,
-# facing) (05xx right / 0Dxx left families). The host learns those renders
-# into per-(state,facing) rings and drives the companion from ITS OWN motion
-# state. Probe: PHASE A teaches all 8 keys (P1 sweep), PHASE B companion
-# jumps while P1 stands (6x PRESS B — the jump gate is a 1-guest-frame pulse,
-# a single press is probabilistic). Gates: INDEP present, SUMMARY keys >= 5,
-# COOP-ART match=1, no halt, done. HP pokes keep P1 alive (P1 death => arena
-# churn wipes the companion = d4(5) hazard) and the companion out of KO.
-echo '== s172 d4: companion-driven animation (learned pose rings) =='
-printf '[coop]\nmode = 1\n' > "$INI"
-GENESIS_COOP_ART_CHECK=1 GENESIS_RUN_DONE=1 \
-  "$E" "$U" --input-script "$R/native/tools/s172-coop-anim.input" --capture-out "$CAP/s172lanim" --capture-to 7600 --capture-every 7600 > "$CAP/s172lanim.log" 2>&1
-grep -E 'COOP-ANIM' "$CAP/s172lanim.log"
-grep -q '\[COOP\] companion ctx=' "$CAP/s172lanim.log"; check engine-coop-anim-spawned $?
-grep -q '\[COOP-ANIM\] INDEP ' "$CAP/s172lanim.log"; check engine-coop-anim-indep $?
-LAST=$(grep -oE '\[COOP-ANIM\] SUMMARY f=[0-9]+ keys=[0-9]+ indep=[0-9]+' "$CAP/s172lanim.log" | tail -1)
-KY=$(echo "$LAST" | grep -oE 'keys=[0-9]+' | cut -d= -f2)
-echo "anim-summary: ${LAST:-NONE} (expect keys>=5)"
-[ "${KY:-0}" -ge 5 ]; check engine-coop-anim-keys $?
-grep -qE '\[COOP-ART\] n=[2-9] src=[2-9] match=1' "$CAP/s172lanim.log"; check engine-coop-anim-art $?
-# s174 F-011 shatter-catchers: walk frames store+insert UNCLIPPED (5-7 tiles)
-# and every insert matches its source (a torn/mixed pose reads as match=0).
-grep -qE '\[COOP-ART\] n=[5-7] src=[5-7] match=1' "$CAP/s172lanim.log"; check engine-coop-anim-art-src5-7 $?
-if grep -q 'match=0' "$CAP/s172lanim.log"; then nm=1; else nm=0; fi
-check engine-coop-anim-art-no-miss $nm
-if grep -q 'HALT st=' "$CAP/s172lanim.log"; then nh=1; else nh=0; fi
-check engine-coop-anim-nohalt $nh
-grep -q 'RUN_DONE frames=' "$CAP/s172lanim.log"; check engine-coop-anim-done $?
-rm -f "$INI"
-
-# --- s180 M7d d4: chaotic-input ring acceptance (F-011/F-012 reopen fix) ----
-# s179 root cause: the freeze budget counted REJECTED learn attempts and the
-# s174 multiset-equality gate cannot learn a cycle whose art advances between
-# the hook's ~2-frame samples => rings froze EMPTY under chaotic input =>
-# permanent live-mirror. s180: episode-skip learn gate (skip the first 3
-# in-range attempts of each (state,face) episode = the builder's torn frames
-# at episode starts), acceptance-based freeze (never freeze n<2), CROUCH key
-# (P1 DOWN bit tags learn, P2 DOWN grounded+still picks; crouch pose = 2
-# tiles => per-state floor). Probe: chaotic P1 from spawn (both facings
-# taught for every state, HP pokes), then discrete P2 actions facing LEFT
-# (the facing the chaos taught). Gates mirror the Win section.
-echo '== s180 d4: chaotic-input ring acceptance (episode-skip + crouch key) =='
-printf '[coop]\nmode = 1\n' > "$INI"
-GENESIS_COOP_ART_CHECK=1 GENESIS_RUN_DONE=1 \
-  "$E" "$U" --input-script "$R/native/tools/s180-coop-chaos.input" --capture-out "$CAP/s180lchaos" --capture-to 7600 --capture-every 7600 > "$CAP/s180lchaos.log" 2>&1
-grep -E 'COOP-ANIM' "$CAP/s180lchaos.log"
-grep -q '\[COOP\] companion ctx=' "$CAP/s180lchaos.log"; check engine-coop-chaos-spawned $?
-grep -qE '\[COOP-ANIM\] f=[0-9]+ st=walk face=-1 src=learned' "$CAP/s180lchaos.log"; check engine-coop-chaos-walk $?
-grep -qE '\[COOP-ANIM\] f=[0-9]+ st=crouch face=-1 src=learned' "$CAP/s180lchaos.log"; check engine-coop-chaos-crouch $?
-grep -q '\[COOP-ANIM\] INDEP ' "$CAP/s180lchaos.log"; check engine-coop-chaos-indep $?
-# s182: pick-time shatter catcher must stay silent (a torn ring snapshot
-# replaying every 8 frames IS the user-visible F-011 symptom).
-if grep -q '\[COOP-TEAR\]' "$CAP/s180lchaos.log"; then nt=1; else nt=0; fi
-check engine-coop-chaos-no-tear $nt
-LAST=$(grep -oE '\[COOP-ANIM\] SUMMARY f=[0-9]+ keys=[0-9]+ indep=[0-9]+' "$CAP/s180lchaos.log" | tail -1)
-KY=$(echo "$LAST" | grep -oE 'keys=[0-9]+' | cut -d= -f2)
-echo "chaos-summary: ${LAST:-NONE} (expect keys>=5)"
-[ "${KY:-0}" -ge 5 ]; check engine-coop-chaos-keys $?
-if grep -q 'match=0' "$CAP/s180lchaos.log"; then nm=1; else nm=0; fi
-check engine-coop-chaos-art-no-miss $nm
-if grep -q 'HALT st=' "$CAP/s180lchaos.log"; then nh=1; else nh=0; fi
-check engine-coop-chaos-nohalt $nh
-grep -q 'RUN_DONE frames=' "$CAP/s180lchaos.log"; check engine-coop-chaos-done $?
-rm -f "$INI"
+# --- s222: legacy host companion (boogerman_coop.c, s161-s180 suite) RETIRED.
+# coop2 (guest-native) is THE co-op mode; its checks are the s188+ sections below.
 
 # --- s188 f2: guest-native object 2 (coop2) physics markers -----------------
 # Mirrors the Win section (same probe input, same anchors): the player
@@ -521,6 +322,20 @@ grep -q 'pc=007FD8 a=FF1A3E v=000004' "$CAP/s221health.log"; check coop2-health-
 if grep -q 'HALT st=' "$CAP/s221health.log"; then nh=1; else nh=0; fi
 check coop2-health-nohalt $nh
 grep -q 'RUN_DONE frames=' "$CAP/s221health.log"; check coop2-health-done $?
+
+# s222: coop2 must arm from the launcher CO-OP menu ([coop] mode=1) with NO
+# GENESIS_COOP2 env — the user-facing path (legacy companion retired). Same
+# deterministic fatal probe; digest must match the env-armed run above.
+echo '== s222: coop2 arms from CO-OP menu (mode=1, no env) =='
+printf '[coop]\nmode = 1\n' > "$INI"
+GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1A3E,0266,1B9E,022E \
+  "$E" "$U" --input-script "$R/native/tools/s221-coop2-health.input" --capture-out "$CAP/s222menu" --capture-to 8500 --capture-every 8500 > "$CAP/s222menu.log" 2>&1
+grep -q '\[COOP2\] obj2 ctx=' "$CAP/s222menu.log"; check coop2-menu-spawned $?
+grep -q 'pc=0344C0 a=FF1A3E v=000000' "$CAP/s222menu.log"; check coop2-menu-fatal-pool $?
+grep -q 'pc=007FD8 a=FF1A3E v=000004' "$CAP/s222menu.log"; check coop2-menu-respawn-start4 $?
+if grep -q 'HALT st=' "$CAP/s222menu.log"; then nh=1; else nh=0; fi
+check coop2-menu-nohalt $nh
+rm -f "$INI"
 
 echo '== co-op ON + P2-only route: P2 edges land in the guest joy block =='
 printf '[coop]\nmode = 1\n' > "$INI"

@@ -7381,3 +7381,56 @@ insertion code is a no-op safety net).
     checkpoint (needs runtime capture); then the f5 user play gate closes F-017 (shared
     health + hurt feel, enemy-contact redirect) and confirms sub-step B in play.
 
+## s222 — Feedback & maintenance: sub-step B + C1 items USER-VERIFIED; legacy coop RETIRED (coop2 = menu co-op); ~70GB captures cleaned
+
+  * PLAY RECEIPT (2026-12-31): user CONFIRMS F-017 sub-step B shared health + C1 items:
+    "P2 can take damage from enemies"; "Number of hits to die is 4 which is correct";
+    "P2 can pick up items ... everything at early level 1 was picked up correctly";
+    "After death P2 spawns correctly". => the s221 open item (enemy-contact hit-redirect)
+    WORKS in play; C1 item pickup works (side effect of the hit-gate, as predicted).
+    FEEDBACK F-017 updated. LOW-PRIORITY polish requests filed: F-021 (cape color per
+    remaining hit — any colors, e.g. blinking/purple/red/orange/yellow) + F-022 (P2 a bit
+    different-looking from P1, e.g. darker skin; SKIP if it risks breaking animation).
+  * MAINTENANCE 1 — captures cleanup: root captures-us (47GB, s190 dump/proof/seq/tap) +
+    native/captures-us (23GB, hundreds of s52-s221 session dirs/logs/PNGs/RAM dumps)
+    deleted => ~70GB reclaimed. KEPT only native/captures-us/s187d1-disasm.txt +
+    s188d1-disasm.txt (the s188-gen-sites.mjs inputs — load-bearing; verified the only
+    committed tool that READS captures). All deleted content is historical evidence
+    already recorded in SESSIONS/ANCHORS (regenerable from the ROM). Script
+    .qwen/tmp/s222-cleanup.ps1 (aborts if a keep-file is missing).
+  * MAINTENANCE 2 — legacy coop RETIRED (user agreed; abandoned since s185): coop2
+    (guest-native) is THE co-op mode, armed by the launcher CO-OP toggle. Changes:
+    - boogerman_coop.c/.h REMOVED (git rm; host companion ring/learn/render/leash).
+    - boogerman_engine_adapter.c: legacy hooks removed (0x000782 render, 0x0048D6
+      unpark, 0x0048DE relink, 0x0032D8/F6 destroy-trace, legacy 0x000776 branch);
+      only the coop2 0x000776 seam remains (+ its hook-site predicate).
+    - boogerman_coop2.c active(): (coop_mode==1 || GENESIS_COOP2 env) && !pal — the
+      menu toggle arms coop2; env kept as the probe/battery override. coop_mode read
+      live (launcher sets it pre-boot); only the env cached.
+    - CMakeLists engine source list dropped boogerman_coop.c. Launcher CO-OP label
+      COMPANION->ON; app_config [coop] comment + master-gate comment updated (the
+      master gate already enables the P2 device when mode=1, so no functional change).
+    - Battery: legacy companion suite (s161/s163/s166/s168/s169/s170/s172/s180) removed
+      Win+Linux (it tested boogerman_coop.c behavior coop2 does not use); 8 orphaned
+      legacy .input fixtures git-rm'd. coop-p2.input P2-plumbing test KEPT (coop2 uses
+      it). ANCHORS legacy section marked RETIRED (kept as historical record).
+    - PLAY-public.txt CO-OP paragraph rewritten (shared pool / P1 avatar / shared
+      abilities / camera follows P1). ROADMAP CURRENT -> s222.
+  * MENU WIRING VERIFIED: probe with [coop] mode=1 + NO GENESIS_COOP2 env => obj2
+    spawns (ctx FF1B6E) + fatal death/respawn, RUN_DONE state 4e5fd90f1c155f06 — the
+    SAME deterministic digest as the env-armed s221 run. Added coop2-menu-* battery
+    check (spawned/fatal-pool/respawn-start4/nohalt) Win+Linux.
+  * BATTERY (trimmed): Win 119 checks 115 PASS + ONLY the 4 pre-existing hybrid-drift
+    FAILs; Linux 105/105 ALL PASS. All coop2-health (8) + coop2-menu (4) + coop-p2 +
+    launcher-coop checks PASS both. OFF f13000 hash EXACT both
+    85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C. Logs
+    native/captures-us/battery-win-s222.log + /tmp/battery-linux-s222.log. Linux binary
+    rebuilt BEFORE its battery. Win+Linux engines both compile clean with the retirement.
+  * PITFALL: the s161 "co-op ON no-P2-input census/hash unchanged" premise is INVALID
+    for coop2 (a guest mod) — retired with the legacy suite. Battery .ps1 spliced via
+    .NET WriteAllLines (CRLF) but git autocrlf normalizes => clean diff; the .sh MUST
+    stay LF (.gitattributes eol=lf) — spliced with explicit "`n" join, no BOM.
+  * => Next: C2 jump-pad (restore 009396->CCCA + 009382 #CC72 guard stub) / C3
+    checkpoint (needs runtime capture); then the f5 user play gate closes F-017.
+    LOW-PRIORITY polish queued: F-021 cape colors per health, F-022 P2 distinct look.
+
