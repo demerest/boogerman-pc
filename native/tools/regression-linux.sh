@@ -342,7 +342,9 @@ rm -f "$INI"
 # 00845A move.l #CD4E (nose entry anim) was CONT_IDLE => the 00847A wait loop
 # (+4C=-1) never exited => obj2 frozen on UP at the nose. s223 restores the
 # original object-generic handlers at 008340/00837C/0083E2/00845A/0084B4
-# (CF70/CEF8/D202/CD4E/CD7E); level EXIT family 0087F8/008848 stays idle.
+# (CF70/CEF8/D202/CD4E/CD7E); level EXIT family 0087F8/008848 was left idle in
+# s223 as a conservative default — s224 F-024 RESTORES it (the toilet IS a level
+# exit, see the s224 block below).
 # Stub scan_type fallback (type 5 + idx $50) stops the invisible-duplicate spawn
 # when obj2 runs original ROM handlers; host hook emits [COOP2-DUP] if ever >1.
 echo '== s223 F-023: coop2 door warp: static site guards =='
@@ -369,9 +371,35 @@ if grep -q '\[COOP2-DUP\]' "$CAP/s223door.log"; then nd=1; else nd=0; fi
 check coop2-door-nodup $nd
 grep -q 'RUN_DONE frames=' "$CAP/s223door.log"; check coop2-door-done-run $?
 
+# s224 F-024: toilet / level-EXIT family (mirrors Win). P2 DOWN at the toilet runs
+# 0087F8 move.l #CA8C; s223 left it CONT_IDLE => the 008806 wait loop (+4C=-1, only
+# CA8C's $49AA tail) never exited => obj2 frozen (replay f14575). s224 restores the
+# original object-generic exit handlers 0087F8->CA8C / 008848->CAD0. DESIGN REVERSAL
+# of s223: the toilet IS a level exit => obj2 completes it, the 00882A mode commit
+# advances BOTH players, and the arena-reset hardening re-creates obj2 (ctx REFOUND).
+echo '== s224 F-024: coop2 toilet/level exit: static site guards =='
+grep -q '0x0087f8, 2, 4, {0x00,0x00,0xca,0x8c}, COOP2_CLS_CONT_OVERRIDE' "$R/native/engine/boogerman_coop2_sites.h"; check coop2-exit-site-87f8 $?
+grep -q '0x008848, 2, 4, {0x00,0x00,0xca,0xd0}, COOP2_CLS_CONT_OVERRIDE' "$R/native/engine/boogerman_coop2_sites.h"; check coop2-exit-site-8848 $?
+
+echo '== s224 F-024: coop2 toilet/level exit: staged flush completes + transition + responsive =='
+GENESIS_COOP2=1 GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1BB8,1BBA,1B84,0244,0258,0284 \
+  "$E" "$U" --input-script "$R/native/tools/s224-coop2-exit.input" --capture-out "$CAP/s224exit" --capture-to 8600 --capture-every 8600 > "$CAP/s224exit.log" 2>&1
+grep -E 'COOP2' "$CAP/s224exit.log" | head -8
+grep -q '\[COOP2\] obj2 ctx=' "$CAP/s224exit.log"; check coop2-exit-spawned $?
+# mode commit = wait-loop completion proof (00881E exits only on +4C=-1)
+grep -q 'pc=03097C a=FF0258 v=000001' "$CAP/s224exit.log"; check coop2-exit-commit $?
+grep -q 'pc=030984 a=FF0244 v=001024' "$CAP/s224exit.log"; check coop2-exit-mode $?
+grep -q '\[COOP2\] ctx REFOUND' "$CAP/s224exit.log"; check coop2-exit-refound $?
+grep -q '\[COOP2-XMOVE\] dir=+1' "$CAP/s224exit.log"; check coop2-exit-responsive $?
+if grep -q 'HALT st=' "$CAP/s224exit.log"; then nh=1; else nh=0; fi
+check coop2-exit-nohalt $nh
+if grep -q '\[COOP2-DUP\]' "$CAP/s224exit.log"; then nd=1; else nd=0; fi
+check coop2-exit-nodup $nd
+grep -q 'RUN_DONE frames=' "$CAP/s224exit.log"; check coop2-exit-done-run $?
+
 echo '== s223 F-023: no duplicate obj2 in any coop2 probe =='
 dup=0
-for lg in "$CAP/s188lcg.log" "$CAP/s188lcp.log" "$CAP/s189loco.log" "$CAP/s190anim.log" "$CAP/s212act.log" "$CAP/s218f016.log" "$CAP/s220f017.log" "$CAP/s221health.log" "$CAP/s222menu.log" "$CAP/s223door.log"; do
+for lg in "$CAP/s188lcg.log" "$CAP/s188lcp.log" "$CAP/s189loco.log" "$CAP/s190anim.log" "$CAP/s212act.log" "$CAP/s218f016.log" "$CAP/s220f017.log" "$CAP/s221health.log" "$CAP/s222menu.log" "$CAP/s223door.log" "$CAP/s224exit.log"; do
   grep -q '\[COOP2-DUP\]' "$lg" && dup=1
 done
 [ "$dup" = "0" ]; check coop2-nodup-all-probes $?

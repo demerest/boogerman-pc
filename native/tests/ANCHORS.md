@@ -796,8 +796,9 @@ FIX (guest-native; P1 untouched; OFF installs nothing):
   $4B8C/$49B0/$49AA; D202 = $4AF2 park + $49AA done; CF70/CEF8 = anim + $6F82 sound
   (inline params in the ORIGINAL ROM => correct at the original address); $84F0 warp
   reads ctx+0A door type + door-set destination globals FF0A9A-FF0AA8 (object-generic).
-  The level EXIT family 0087F8/008848 STAYS idle-redirected (00882A writes mode FF0244
-  + commit FF0284 — obj2 must not trigger a global level transition).
+  The level EXIT family 0087F8/008848 was left idle-redirected in s223 as a conservative
+  default (00882A writes mode FF0244 + commit FF0284) — REVERSED by s224 F-024 (the
+  toilet IS a level exit; see the s224 block below).
 - Stub scan_type fallback (s188-coop2-cave.asm, 348 B, ends $03415C < $034160 knob slot):
   resume-in-cave OR (type==5 && ctx+0x14==$50) — stub-set at create, obj2-unique (guest
   objects can be type 5, never idx $50 — measured). Host hook mirrors the fallback and
@@ -824,6 +825,46 @@ Battery +15 checks/platform (Win 119->134, Linux 105->120). The s223 scan_type i
 shifted main-stub PCs +18: the s221 `coop2-health-obj2-health` check updated 034106->034118
 (health write), hit-gate index [0x103]->[0x115], idx write 0340F2->034104. OFF-hash contract
 unchanged (install inert without coop2).
+
+## Co-op guest-native object 2 f6 (s224 — F-024 toilet/level exit + obj2 transition survival)
+
+User play-test of the s223 build (2027-01-01): nose warp CONFIRMED working (F-023 closed);
+P2 DOWN at the toilet (flush) freezes P2 controls. Faithful replay
+(logs_toilet_warp_P2_hang.zip, from-boot, 15254 exec, [coop] mode=1 + [cheats] lives=1)
+matched ALL executions on the saved s223 exe (BUILD fd670a18); obj2 frozen from f14575
+(resume 030964/030970 = copy of the 008812/00881E exit wait loop, wx stuck 11A8).
+ROOT CAUSE: the toilet flush routes obj2 into the LEVEL-EXIT family s223 left CONT_IDLE.
+Site 0087F8 `move.l #$CA8C,$48` (exit anim) idle-redirected => the 008806-008826 wait loop
+(jsr $4970 runs the handler; `tst +4C; bmi $882A`) never exited (idle hub never writes
++4C=-1; only CA8C's $49AA tail does). Same s216 rope / s223 nose pathology.
+FIX (guest-native; P1 untouched; OFF installs nothing) — DESIGN REVERSAL of s223:
+- 2 CONT_OVERRIDE rows restore the ORIGINAL above-cut exit handlers (object-generic; NO
+  numeric cmpi targets CA8C/CAD0 anywhere — s224 compare-scan): 0087F8->CA8C (toilet/level
+  exit anim), 008848->CAD0 (exit variant). CA8C = ctx+54 anim + $4B8C/$49B0/$4AF2/$49AA +
+  $6F82 sound (inline params in ORIGINAL ROM); CAD0 -> AA90 ($49AA done-loop). The toilet
+  IS a level exit, so obj2 completes it => the 00882A mode commit (FF0258++, FF0244:=FF0A98,
+  FF0284|=5) advances BOTH players (natural co-op: either partner triggers the exit). The
+  s209/s210 arena-reset hardening re-creates obj2 in the new level. COOP2_SITE_COUNT stays
+  **250** (2 CONT_IDLE->CONT_OVERRIDE in place; CONT_IDLE 13->11, CONT_OVERRIDE 36->38).
+- Host hook emits `[COOP2] ctx REFOUND ctx=... resume=...` when obj2 is re-detected after a
+  transition wipe (ctx LOST), proving transition survival.
+Replay proof (fixed exe, converted .input route — confidential, NOT committed): flush f14575
+-> handler CA8C -> $49AA done -> mode commit f14653 (pc 03097C FF0258 0->1, 030984 FF0244:=1024,
+03098E FF0284|=5) -> mode 0x24 -> ctx LOST -> REFOUND ctx=FF1C1E -> obj2 walks on P2 LEFT/RIGHT
+(121 distinct wx). No HALT, no DUP. Full toilet feel = f5 user play re-gate.
+Probe `tools/s224-coop2-exit.input` (GENESIS_COOP2=1, OBJ-TL 1BB8,1BBA,1B84,0244,0258,0284,
+capture-to 8600; P1 idle): stages obj2 into the exit wait loop (resume 030958 = copy of 008806,
+handler CA8C, destination FF0A98=1024, ground wy + zero vel/imp) => the restored exit runs to
+completion + transition + obj2 re-create + responsive. Deterministic (RUN_DONE state 8bd48530472cc890):
+- `coop2-exit-spawned`: `[COOP2] obj2 ctx=`.
+- `coop2-exit-commit`: `pc=03097C a=FF0258 v=000001` (the mode commit IS the wait-loop
+  completion proof: 00881E exits only on +4C=-1). `coop2-exit-mode`: `pc=030984 a=FF0244 v=001024`.
+- `coop2-exit-refound`: `[COOP2] ctx REFOUND`; `coop2-exit-responsive`: `[COOP2-XMOVE] dir=+1`.
+- `coop2-exit-nohalt` / `coop2-exit-nodup` / `coop2-exit-done-run`.
+Static guards (Win+Linux): `coop2-exit-site-87f8/8848` (the 2 override rows in
+boogerman_coop2_sites.h). `coop2-nodup-all-probes` now includes s224exit.log (s188-s224).
+Battery +10 checks/platform (Win 134->144, Linux 120->130). No stub PC shift (site overrides
+only + host C marker); the s221/s223 stub anchors unchanged. OFF-hash contract unchanged.
 
 ## F-014 diagnosis + P2 device arm (s191)
 

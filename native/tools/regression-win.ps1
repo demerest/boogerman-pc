@@ -611,7 +611,8 @@ ClearGenesisEnv
 # exited => obj2 frozen (replay-proven f13765). s223 restores the ORIGINAL
 # above-cut handlers at 008340/00837C/0083E2/00845A/0084B4 (CF70/CEF8/D202/
 # CD4E/CD7E — all object-generic; no numeric cmpi targets them; the level EXIT
-# family 0087F8/008848 stays idle: obj2 must not commit a global mode change).
+# family 0087F8/008848 was left idle in s223 as a conservative default — s224
+# F-024 RESTORES it: the toilet flush IS a level exit, see the s224 block below).
 # Also: the stub's cave-only scan missed obj2 while it ran original ROM handlers
 # (rope/door) or yielded at the rope trampoline $034266 and spawned an INVISIBLE
 # DUPLICATE (f9025 in the replay). scan_type fallback = type 5 + dispatch idx
@@ -645,9 +646,42 @@ Check 'coop2-door-nodup' (-not [bool](Select-String -Path "$cap\s223door.log" -P
 Check 'coop2-door-done-run' ([bool](Select-String -Path "$cap\s223door.log" -Pattern 'RUN_DONE frames='))
 ClearGenesisEnv
 
+# s224 F-024: toilet / level-EXIT family. P2 DOWN at the toilet runs the guest
+# exit path 0087F8 move.l #CA8C (exit anim); s223 left it CONT_IDLE, so the
+# 008806-008826 wait loop (+4C=-1, written only by CA8C's $49AA tail) never
+# exited => obj2 frozen (replay-proven f14575, wx stuck 11A8). s224 restores the
+# ORIGINAL above-cut exit handlers 0087F8->CA8C / 008848->CAD0 (object-generic;
+# no numeric cmpi targets them). DESIGN REVERSAL of s223: the toilet IS a level
+# exit, so obj2 completes it => the 00882A mode commit (FF0258++, FF0244:=FF0A98,
+# FF0284|=5) advances BOTH players (natural co-op); the s209/s210 arena-reset
+# hardening re-creates obj2 in the new level ([COOP2] ctx REFOUND).
+echo '== s224 F-024: coop2 toilet/level exit: static site guards =='
+$st = Get-Content "$nat\engine\boogerman_coop2_sites.h" -Raw
+Check 'coop2-exit-site-87f8' ($st -match '0x0087f8, 2, 4, \{0x00,0x00,0xca,0x8c\}, COOP2_CLS_CONT_OVERRIDE')
+Check 'coop2-exit-site-8848' ($st -match '0x008848, 2, 4, \{0x00,0x00,0xca,0xd0\}, COOP2_CLS_CONT_OVERRIDE')
+
+echo '== s224 F-024: coop2 toilet/level exit: staged flush completes + transition + responsive =='
+$env:GENESIS_COOP2 = '1'
+$env:GENESIS_RUN_DONE = '1'
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '1BB8,1BBA,1B84,0244,0258,0284'
+& $E $U --input-script "$nat\tools\s224-coop2-exit.input" --capture-out "$cap\s224exit" --capture-to 8600 --capture-every 8600 > "$cap\s224exit.log" 2>&1
+Show "$cap\s224exit.log" 'COOP2' 8
+Check 'coop2-exit-spawned' ([bool](Select-String -Path "$cap\s224exit.log" -Pattern '\[COOP2\] obj2 ctx='))
+# the mode commit IS the wait-loop completion proof: 00881E exits only on +4C=-1
+# (CA8C's $49AA tail), so 03097C (copy of 00882A) firing means the restored exit
+# handler ran to the end and committed the level transition.
+Check 'coop2-exit-commit' ([bool](Select-String -Path "$cap\s224exit.log" -Pattern 'pc=03097C a=FF0258 v=000001'))
+Check 'coop2-exit-mode' ([bool](Select-String -Path "$cap\s224exit.log" -Pattern 'pc=030984 a=FF0244 v=001024'))
+Check 'coop2-exit-refound' ([bool](Select-String -Path "$cap\s224exit.log" -Pattern '\[COOP2\] ctx REFOUND'))
+Check 'coop2-exit-responsive' ([bool](Select-String -Path "$cap\s224exit.log" -Pattern '\[COOP2-XMOVE\] dir=\+1'))
+Check 'coop2-exit-nohalt' (-not [bool](Select-String -Path "$cap\s224exit.log" -Pattern 'HALT st='))
+Check 'coop2-exit-nodup' (-not [bool](Select-String -Path "$cap\s224exit.log" -Pattern '\[COOP2-DUP\]'))
+Check 'coop2-exit-done-run' ([bool](Select-String -Path "$cap\s224exit.log" -Pattern 'RUN_DONE frames='))
+ClearGenesisEnv
+
 echo '== s223 F-023: no duplicate obj2 in any coop2 probe =='
 $dupany = $false
-foreach ($lg in @("$cap\s188cg.log","$cap\s188cp.log","$cap\s189lo.log","$cap\s190anim.log","$cap\s212act.log","$cap\s218f016.log","$cap\s220f017.log","$cap\s221health.log","$cap\s222menu.log","$cap\s223door.log")) {
+foreach ($lg in @("$cap\s188cg.log","$cap\s188cp.log","$cap\s189lo.log","$cap\s190anim.log","$cap\s212act.log","$cap\s218f016.log","$cap\s220f017.log","$cap\s221health.log","$cap\s222menu.log","$cap\s223door.log","$cap\s224exit.log")) {
     if (Select-String -Path $lg -Pattern '\[COOP2-DUP\]') { $dupany = $true }
 }
 Check 'coop2-nodup-all-probes' (-not $dupany)

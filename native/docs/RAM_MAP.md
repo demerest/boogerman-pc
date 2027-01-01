@@ -3448,8 +3448,9 @@ off-screen.
   adjusts subpixels (+/-9 X, +/-18 Y). Destination globals are DOOR-set (level data),
   object-generic. MEASURED nose dest FF0A9A=0F98 (two-way: second entry uses FF0A9E=0F38).
 - LEVEL EXIT family 0087F8/008848 (handlers CA8C/CAD0): 00882A `addi #1,FF0258; move.w
-  FF0A98,FF0244; ori #5,FF0284` = GLOBAL mode commit. STAYS idle-redirected for obj2 —
-  P2 must not trigger a level transition (design: camera/P1-driven world).
+  FF0A98,FF0244; ori #5,FF0284` = GLOBAL mode commit. Left idle-redirected in s223 as a
+  conservative default — REVERSED by s224 F-024 (the toilet IS a level exit; obj2 completes
+  it and both players advance; see the s224 section below).
 - OBJ2 SCAN DISCRIMINATOR: stub scan_type fallback = ctx+2==5 && ctx+0x14==$50 (stub-set
   at create; obj2-unique — guest objects can be type 5 [measured: P1 and several level
   objects], but NEVER idx $50). Covers obj2 running original ROM handlers (rope/door) and
@@ -3457,3 +3458,31 @@ off-screen.
   + [COOP2-DUP] marker. Stub 330->348 B (ends $03415C; $034160 knob slot clear).
 - SITES: 5 CONT_IDLE->CONT_OVERRIDE (008340/00837C/0083E2/00845A/0084B4); count stays 250,
   CONT_OVERRIDE 31->36. Probe s223-coop2-door.input RUN_DONE 9546227a8c633386.
+
+## s224 (2027-01-01) — F-024 toilet/level exit family restored + obj2 transition survival
+
+Replay-proven (logs_toilet_warp_P2_hang.zip, 15254 exec matched on the saved s223 exe
+BUILD fd670a18). P2 DOWN at the toilet (flush) froze obj2 at wx=11A8 from f14575.
+- TOILET FLUSH PATH (guest): obj2 enters the toilet state (00959C handler AA5A entry anim,
+  completes via $49AA), then DOWN routes to the LEVEL-EXIT path 0087F8 `move.l #$CA8C,$48`
+  + 008800 +4C=0, then the exit wait loop 008806-008826 (`jsr $4970 [run handler]; jsr
+  $31E0; jsr $453E; jsr $3A14 [yield]; tst +4C; bmi 00882A; bra 008806`). Exits ONLY on
+  +4C=-1 (CA8C's $49AA tail). s223 left 0087F8 CONT_IDLE => idle hub never sets +4C=-1 =>
+  obj2 frozen (resume 030964/030970 = copy of 008812/00881E). Same s216/s223 pathology.
+- EXIT HANDLERS (above cut, object-generic): CA8C = jsr $6F82 (sound, inline params in
+  ORIGINAL ROM) + ctx+54 $115->$128 anim via $4B8C/$49B0 (+4C=1) -> $4AF2 park -> $49AA
+  (+4C=-1) -> bra D20C. CAD0 = ctx+54 $1EF->$214 anim -> bra AA90 ($49AA done-loop). NO
+  numeric cmpi targets CA8C/CAD0/A4A8 anywhere in the ROM (s224 compare-scan) => restore
+  originals safe (s216 pattern). 008848/CAD0's wait loop (00886E) exits to in-cut 008274
+  (a reset/respawn continuation: +8 bit0, vel=0, +2C=1/+2E=$14, handler A4A8, bra 8156 —
+  NO mode commit).
+- MODE COMMIT 00882A (in-cut, shared globals kept): `addi #1,FF0258; move.w FF0A98,FF0244;
+  ori #5,FF0284`. MEASURED toilet dest FF0A98=1024 -> mode 0x24 (FF0258 0->1). DESIGN
+  REVERSAL of s223: the toilet IS a level exit, so obj2 completes it => the global commit
+  advances BOTH players (natural co-op). The s209/s210 arena-reset hardening re-creates
+  obj2 in the new level (measured: ctx LOST FF1B6E -> REFOUND FF1C1E, resume 0312BA).
+- OBJ2 TRANSITION SURVIVAL: host hook [COOP2] ctx REFOUND marker (re-detection after the
+  mode-commit arena wipe). Converted-route proof: obj2 re-created wx=0098, walks on P2
+  LEFT/RIGHT (121 distinct wx), no HALT, no DUP.
+- SITES: 2 CONT_IDLE->CONT_OVERRIDE (0087F8->CA8C, 008848->CAD0); count stays 250,
+  CONT_IDLE 13->11, CONT_OVERRIDE 36->38. Probe s224-coop2-exit.input RUN_DONE 8bd48530472cc890.

@@ -1,0 +1,48 @@
+# s224 F-024 probe: toilet / level-EXIT mechanism (staged entry). P1 idle throughout.
+# Prefix = s188/s189 stable (attract -> START -> crawl -> mode 0x10 field);
+# coop2 installs after 120 stable gameplay frames, obj2 spawns at FF1B6E.
+# The s224 CONT_OVERRIDE sites restore the ORIGINAL exit handlers (0087F8->CA8C,
+# 008848->CAD0). This probe pokes obj2 into the exit wait loop (copy of 008806 =
+# 030958) with handler CA8C and the toilet destination mode FF0A98=1024. The chain
+# must COMPLETE: CA8C anim -> $49AA sets +4C=-1 -> wait loop 00881E bmi -> 00882A
+# mode commit (FF0258++, FF0244:=FF0A98, FF0284|=5) -> level transition -> arena
+# reset wipes obj2 (ctx LOST) -> stub re-creates it (ctx REFOUND) -> obj2 walks on
+# P2 RIGHT (responsiveness in the new level).
+# Pre-fix: 0087F8 was CONT_IDLE => the 008806 wait loop never exited (frozen).
+# Tap suggestions (env): GENESIS_OBJ_TL_ADDRS=1BB8,1BBA,1B84,0244,0258,0284.
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+# settle window: install (120f stable) + stub spawn + fall + 8f episode
+WAIT 500
+# stage the level exit on obj2 (ctx FF1B6E): destination mode, ground wy + zero
+# vel/imp + hit gate off (hold position during the anim instead of falling through
+# the map), handler CA8C, done=0, resume = exit wait loop head.
+WRITE_RAM16 0xFF0A98 0x1024
+WRITE_RAM16 0xFF1B86 0x00E8
+WRITE_RAM16 0xFF1BA4 0x0000
+WRITE_RAM16 0xFF1BA6 0x0000
+WRITE_RAM16 0xFF1BA8 0x0000
+WRITE_RAM16 0xFF1B9A 0x0000
+WRITE_RAM32 0xFF1BB6 0x0000CA8C
+WRITE_RAM16 0xFF1BBA 0x0000
+WRITE_RAM32 0xFF1B72 0x00030958
+# exit anim + mode commit + transition + 120f stable + obj2 re-create + margin
+WAIT 900
+# responsiveness in the new level
+PLAYER 2
+HOLD RIGHT
+WAIT 120
+RELEASE RIGHT
+WAIT 60
+# idle tail for resume-PC taps
+WAIT 300
+PLAYER 1
+WAIT 2
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints.

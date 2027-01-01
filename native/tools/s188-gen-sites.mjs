@@ -174,14 +174,32 @@ const OVERRIDES = {
   // address; $84F0 warp teleport reads ctx+0A door type + door-set destination
   // globals FF0A9A-FF0AA8). NO numeric cmpi targets these constants anywhere in
   // the ROM (s223 compare-scan) => no s212 ordering hazard. The warp path ends
-  // bra $80AE (head) with NO mode commit — 0087F8/008848 (level EXIT family,
-  // 00882A writes mode FF0244 + commit FF0284) stay idle-redirected on purpose:
-  // obj2 must not trigger a global level transition.
+  // bra $80AE (head) with NO mode commit. (s223 left the level EXIT family
+  // 0087F8/008848 idle-redirected as a conservative default; s224 F-024 reverses
+  // that — see the exit-family block below.)
   0x008340: { byteOff: 2, newBytes: word4(0x00cf70), cls: CLS.CONT_OVERRIDE }, // landing recovery -> CF70
   0x00837c: { byteOff: 2, newBytes: word4(0x00cef8), cls: CLS.CONT_OVERRIDE }, // getup -> CEF8
   0x0083e2: { byteOff: 2, newBytes: word4(0x00d202), cls: CLS.CONT_OVERRIDE }, // door variant A completion -> D202
   0x00845a: { byteOff: 2, newBytes: word4(0x00cd4e), cls: CLS.CONT_OVERRIDE }, // nose entry anim -> CD4E (F-023 freeze site)
   0x0084b4: { byteOff: 2, newBytes: word4(0x00cd7e), cls: CLS.CONT_OVERRIDE }, // nose exit anim -> CD7E
+  // s224 F-024: toilet flush / level EXIT family. P2 UP at the toilet enters the
+  // exit path 0087F8 move.l #CA8C (exit anim); s223 left it CONT_IDLE, so the
+  // 008806-008826 wait loop (jsr $4970 runs the handler; tst +4C; bmi $882A) never
+  // exited — the idle hub never writes +4C=-1 (only CA8C's $49AA tail does) =>
+  // obj2 frozen at wx=11A8 (replay-proven f14575, resume 030964/030970). Same s216
+  // rope / s223 nose pathology. RESTORE THE ORIGINAL above-cut pointers: CA8C
+  // (0087F8) and CAD0 (008848) are object-generic (pure ctx+54 anim + $4B8C/$49B0/
+  // $4AF2/$49AA; CA8C also $6F82 sound whose inline params live in the ORIGINAL
+  // ROM). NO numeric cmpi targets CA8C/CAD0 anywhere (s224 compare-scan) => no
+  // s212 ordering hazard. DESIGN REVERSAL of s223: the toilet IS a level exit, so
+  // obj2 must be allowed to complete it. CA8C's wait loop commits the mode
+  // (00882A: FF0258++, FF0244:=FF0A98, FF0284|=5) => a GLOBAL level transition that
+  // advances BOTH players (natural co-op: either partner can trigger the exit; the
+  // s209/s210 arena-reset hardening re-creates obj2 in the new level). CAD0's wait
+  // loop (00886E) exits to in-cut 008274 (a reset/respawn continuation, no mode
+  // commit). Both restored so no exit variant can freeze obj2.
+  0x0087f8: { byteOff: 2, newBytes: word4(0x00ca8c), cls: CLS.CONT_OVERRIDE }, // toilet/level exit anim -> CA8C (F-024 freeze site)
+  0x008848: { byteOff: 2, newBytes: word4(0x00cad0), cls: CLS.CONT_OVERRIDE }, // exit variant -> CAD0
   // s221 F-017B shared health: obj2 hurt/death entries -> shared-pool cave stubs.
   // byteOff 0 replaces the first 4 bytes with BRA.W (remaining bytes are dead).
   0x00a024: { byteOff: 0, newBytes: braCopy(0x00a024, HEALTH_HAZ),   cls: CLS.CONT_OVERRIDE }, // hazard self-dmg -> shared pool

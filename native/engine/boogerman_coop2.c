@@ -544,6 +544,13 @@ void boogerman_coop2_frame(void) {
         s_logged = 1;
         fprintf(stderr, "[COOP2] obj2 ctx=%06X resume=%06X\n", ctx, glue_peek32(ctx + 4));
     }
+    /* s224 F-024: the toilet/level exit commits a global mode change whose arena
+     * reset wipes obj2 (ctx LOST); the stub re-creates it in the new level. Log
+     * the re-detection (new ctx) so a transition's obj2 survival is provable. */
+    if (s_lost) {
+        s_lost = 0;
+        fprintf(stderr, "[COOP2] ctx REFOUND ctx=%06X resume=%06X\n", ctx, glue_peek32(ctx + 4));
+    }
 
     /* s209 f6 hardening (s210 worker): the mode-commit arena reset $002F38 wipes
      * obj2; the stub re-create can copy a null frame table (1-frame race vs P1's

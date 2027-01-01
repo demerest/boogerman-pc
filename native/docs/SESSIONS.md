@@ -7518,3 +7518,75 @@ insertion code is a no-op safety net).
     009382 #CC72 guard stub) / C3 checkpoint (runtime capture); F-017 closes => co-op
     ships (f7). LOW-PRIORITY polish queued: F-021 cape colors, F-022 P2 distinct look.
 
+## s224 — F-024 toilet-warp P2 freeze FIXED (level-exit handlers restored; obj2 transition survival) + F-023 nose USER-VERIFIED
+
+  * User report (2027-01-01, s223 build play-test): "Tested and confirming that nose warp
+    is working. Found one more case where P2 controls stop working - P2 attempt to toilet
+    warp (flush)." => F-023 nose fix USER-VERIFIED (f5 play gate CLOSED); F-024 filed
+    BEFORE coding. Replay zip playable/boogerman-engine-win64/logs_toilet_warp_P2_hang.zip
+    (from-boot, empty .sav, 15254 exec, complete session; [coop] mode=1 + [cheats] lives=1,
+    rewind enabled=1 with 2543 periodic snapshots / 0 restores). RE done in the MAIN thread
+    (the faithful replay made the root cause directly accessible — s214/s223 precedent; no
+    worker needed).
+  * REPRO (saved s223 playable exe BUILD fd670a18; live settings restored into
+    GENESIS_USER_DIR; GENESIS_REPLAY_RECORD=0; --replay-diagnostic --benchmark, headless
+    dummy): ALL 15254 recorded executions MATCHED, no global HALT, no [COOP2-DUP] (P2-only
+    stall). OBJ-TL taps (obj2 ctx FF1B6E): obj2 walks to wx=11A8; P2 DOWN at the toilet
+    f14573-14587 (the flush); from f14575 resume oscillates 030964/030970 (= copy of the
+    008812/00881E exit wait loop) to session end; wx stuck 11A8; handler = idle hub 0325E4.
+    Mode FF0244 stayed 10 (the 00882A commit never ran). P1 keeps moving.
+  * ROOT CAUSE (F-024): the toilet flush routes obj2 into the LEVEL-EXIT handler family
+    that s223 left CONT_IDLE on purpose. P2 DOWN runs site 0087F8 `move.l #$CA8C,$48`
+    (exit anim) — CONT_IDLE => idle hub 0325E4. The exit wait loop 008806-008826 (jsr $4970
+    runs the handler; jsr $31E0/$453E; yield $3A14; `tst +4C; bmi $882A; bra $8806`) never
+    exits because the idle hub never writes +4C=-1 (only CA8C's $49AA tail does). EXACT
+    s216 rope / s223 nose pathology, in the exit family (0087F8 CA8C / 008848 CAD0).
+  * FIX (guest-native; P1 untouched; OFF installs nothing) — DESIGN REVERSAL of s223:
+    generator OVERRIDES += 2 CONT_OVERRIDE rows restoring the ORIGINAL above-cut exit
+    handlers: 0087F8->CA8C (toilet/level exit anim), 008848->CAD0 (exit variant). Both
+    object-generic VERIFIED (CA8C = ctx+54 $115->$128 anim + $4B8C/$49B0/$4AF2/$49AA +
+    $6F82 sound whose inline params live in the ORIGINAL ROM; CAD0 = $1EF->$214 anim ->
+    AA90 $49AA done-loop; 008848's wait loop 00886E exits to in-cut 008274 reset/respawn,
+    NO mode commit). NO numeric cmpi targets CA8C/CAD0/A4A8 anywhere in the ROM (s224
+    compare-scan) => no s212 ordering hazard. The toilet IS a level exit, so obj2 must
+    complete it: the 00882A mode commit (FF0258++, FF0244:=FF0A98, FF0284|=5) advances BOTH
+    players (natural co-op: either partner triggers the exit); the s209/s210 arena-reset
+    hardening re-creates obj2 in the new level. Regenerated sites.h: count STAYS 250 (2
+    CONT_IDLE->CONT_OVERRIDE in place; CONT_IDLE 13->11, CONT_OVERRIDE 36->38), 0 errors,
+    0 residual. Host hook boogerman_coop2.c adds [COOP2] ctx REFOUND (re-detection after the
+    transition wipe) so obj2 transition survival is provable.
+  * HEADLESS PROOF (fixed exe + converted .input route — replay-diagnostic aborts at first
+    divergence = the f14575 fix point, so the route is the way; s216/s223 pitfall): flush
+    f14575 -> handler CA8C -> $49AA done -> mode commit f14653 (pc 03097C FF0258 0->1,
+    030984 FF0244:=1024, 03098E FF0284|=5) -> mode 0x24 (f14683) -> ctx LOST (arena reset)
+    -> REFOUND ctx=FF1C1E resume=0312BA -> obj2 re-created wx=0098 (f14745) and WALKS on P2
+    LEFT (0096->0071) / RIGHT (0074->0094), 121 distinct wx to session end. No HALT, no DUP;
+    RUN_DONE 16001. Replay/route confidential (gitignored), NOT committed; no replay-based
+    battery check (not repo-reproducible) — s216/s223 precedent.
+  * STAGED PROBE tools/s224-coop2-exit.input (repo-reproducible; GENESIS_COOP2=1, OBJ-TL
+    1BB8,1BBA,1B84,0244,0258,0284, capture-to 8600; P1 idle): stages obj2 into the exit wait
+    loop (resume 030958 = copy of 008806, handler CA8C, destination FF0A98=1024, ground wy +
+    zero vel/imp) => the restored exit runs to completion + transition + obj2 re-create +
+    responsive. Deterministic RUN_DONE 8bd48530472cc890. PITFALL: the intro cutscene runs to
+    f6033 before mode 0x10 — capture-to 6000 exits BEFORE gameplay (prefix stuck at 0x03);
+    use 8600 like s223. The mode commit IS the wait-loop completion proof (00881E exits only
+    on +4C=-1; a direct +4C tap is slot-fragile under arena churn).
+  * BATTERY +10 checks/platform: 2 static site guards (coop2-exit-site-87f8/8848) + 8 staged
+    probe checks (spawned/commit/mode/refound/responsive/nohalt/nodup/done-run);
+    coop2-nodup-all-probes now includes s224exit.log (s188-s224). NO stub PC shift (site
+    overrides only + host C marker) — the s221/s223 stub anchors unchanged (coop2-health-
+    obj2-health / coop2-door-warp / coop2-door-done-run all still PASS).
+  * BATTERY RECEIPTS: Win 144 checks 140 PASS + ONLY the 4 pre-existing hybrid-drift FAILs
+    (Next Work 8); Linux 130/130 ALL PASS. All 10 s224 checks PASS both. OFF f13000 hash
+    EXACT both 85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C. Logs
+    native/captures-us/battery-win-s224.log + /tmp/battery-linux-s224.log (build
+    /tmp/build-linux-s224.log). Linux binary rebuilt BEFORE its battery.
+  * Docs: FEEDBACK F-024 (root cause + fix + proof; user re-test pending) + F-023
+    USER-VERIFIED, ROADMAP CURRENT (s224), RAM_MAP s224 (exit family + transition survival),
+    ANCHORS s224 block. Tooling: s224-coop2-exit.input; generator + adapter updated.
+    playable/ refreshed this session.
+  * => Next: f5 USER PLAY RE-GATE (F-024 toilet re-test: P2 DOWN flush warps BOTH players
+    and P2 keeps control in the new level). Then F-017 remainder C2 jump-pad (009396->CCCA +
+    009382 #CC72 guard stub) / C3 checkpoint (runtime capture); F-017 closes => co-op ships
+    (f7). LOW-PRIORITY polish queued: F-021 cape colors, F-022 P2 distinct look.
+

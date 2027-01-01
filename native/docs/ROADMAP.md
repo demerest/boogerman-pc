@@ -224,12 +224,19 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
-**CURRENT (s223, 2026-12-31):** the active initiative is guest-native 2P co-op
-(3f). **F-023 nose-gate P2 freeze FIXED s223 (replay + probe proven; user re-test
-pending):** the door-entry handler 00845A #CD4E was CONT_IDLE => obj2 stuck in the
-00847A +4C wait loop on UP at the nose; restored the 5 object-generic door handlers
-(008340/00837C/0083E2/00845A/0084B4 -> CF70/CEF8/D202/CD4E/CD7E; level EXIT family
-0087F8/008848 stays idle — obj2 must not commit a global mode change). ALSO fixed the
+**CURRENT (s224, 2027-01-01):** the active initiative is guest-native 2P co-op
+(3f). **F-024 toilet-warp P2 freeze FIXED s224 (replay + probe proven; user re-test
+pending):** the toilet flush (P2 DOWN) routes obj2 into the LEVEL-EXIT family s223 left
+CONT_IDLE; 0087F8 #CA8C idle-redirected => obj2 stuck in the 008806 +4C wait loop; restored
+the 2 object-generic exit handlers (0087F8->CA8C, 008848->CAD0). DESIGN REVERSAL of s223:
+the toilet IS a level exit, so obj2 completes it => the 00882A mode commit advances BOTH
+players (natural co-op); the s209/s210 arena-reset hardening re-creates obj2 in the new
+level ([COOP2] ctx REFOUND marker added). Site count stays 250 (CONT_IDLE 13->11,
+CONT_OVERRIDE 36->38). Battery +10/platform. **F-023 nose-gate USER-VERIFIED FIXED s223**
+(2026-12-31 play receipt: "nose warp is working"): the door-entry handler 00845A #CD4E was
+CONT_IDLE => obj2 stuck in the 00847A +4C wait loop on UP at the nose; restored the 5
+object-generic door handlers (008340/00837C/0083E2/00845A/0084B4 -> CF70/CEF8/D202/CD4E/CD7E).
+ALSO fixed the
 invisible-duplicate obj2: the stub's cave-only resume scan missed obj2 running original
 ROM handlers (rope/door) / trampoline yield => scan_type fallback type5+idx$50 + host
 [COOP2-DUP] marker. Site count stays 250 (CONT_OVERRIDE 31->36). Battery +15/platform.
@@ -258,10 +265,11 @@ GO — all fixed before co-op ships.** **s222 MAINTENANCE: legacy host companion
 (boogerman_coop.c removed, adapter hooks + battery suite + fixtures removed); coop2 is THE
 co-op mode, armed by the launcher CO-OP toggle ([coop] mode=1); ~70GB historical captures
 cleaned (site-generator inputs kept). LOW-PRIORITY polish queued: F-021 cape colors per
-health, F-022 P2 distinct look.** **NEXT after s223: f5 user play re-gate (F-023 nose
-re-test) + F-017 remainder C2 jump-pad (restore 009396->CCCA + 009382 #CC72 guard stub) /
-C3 checkpoint (needs runtime capture); then F-017 closes and co-op ships (f7).** See
-FEEDBACK F-016/017/018/019/020/021/022/023 + 3f f6 + SESSIONS s213-s223.
+health, F-022 P2 distinct look.** **NEXT after s224: f5 user play re-gate (F-024 toilet
+re-test: P2 DOWN flush warps both players and P2 keeps control in the new level) + F-017
+remainder C2 jump-pad (restore 009396->CCCA + 009382 #CC72 guard stub) / C3 checkpoint
+(needs runtime capture); then F-017 closes and co-op ships (f7).** See
+FEEDBACK F-016/017/018/019/020/021/022/023/024 + 3f f6 + SESSIONS s213-s224.
 
 **USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before
 anything else proceeds — F-011 reopen residual (missing/scattered parts on

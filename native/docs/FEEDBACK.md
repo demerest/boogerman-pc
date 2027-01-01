@@ -47,6 +47,48 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-024 — Co-op P2 controls stop after toilet warp / flush (s223 build play-test)
+- **Reported:** 2027-01-01 (user message), playable win64 refreshed at s223, US, PC.
+- **Symptoms (user words):** "Tested and confirming that nose warp is working. Found one
+  more case where P2 controls stop working - P2 attempt to toilet warp (flush)."
+  => F-023 nose fix USER-VERIFIED; the toilet flush is the next world-interaction gate.
+- **Evidence:** playable/boogerman-engine-win64/logs_toilet_warp_P2_hang.zip (feedback
+  replay set; from-boot, .sav 0 B, 15254 exec, complete session). Live settings at play:
+  [coop] mode=1, [cheats] lives=1, rewind enabled=1 (2543 periodic snapshots, 0 restores).
+- **ROOT CAUSE (s224, PROVEN via faithful replay — all 15254 recorded executions matched
+  on the saved s223 playable exe BUILD fd670a18, no global HALT, no duplicate obj2):**
+  the toilet flush routes obj2 into the LEVEL-EXIT handler family that s223 left
+  CONT_IDLE on purpose. P2 walks to wx=11A8, UP at f14549 enters the toilet state
+  (00959C handler AA5A entry anim, completes f14553), then the flush at f14575 runs
+  site 0087F8 `move.l #$CA8C,$48` — CONT_IDLE => idle hub 0325E4. The exit wait loop
+  008806-008826 (jsr $4970/$31E0/$453E, yield $3A14, `tst +4C; bmi $882A`) never exits
+  because the idle hub never sets +4C=-1 (only the CA8C handler's $49AA tail does).
+  obj2 resume oscillates 030964/030970 (=008812/00881E) to session end; wx stuck 11A8.
+  Mode FF0244 stayed 10 (the 00882A commit `FF0244:=FF0A98; FF0284|=5` never ran).
+  EXACT s216 rope / s223 nose pathology, in the exit family (0087F8 CA8C / 008848 CAD0).
+- **FIX (s224, guest-native, P1 untouched, OFF installs nothing):** site CONT_OVERRIDE
+  restores the ORIGINAL above-cut exit handlers 0087F8->CA8C + 008848->CAD0 (object-generic
+  VERIFIED: CA8C = ctx+54 anim + $4B8C/$49B0/$4AF2/$49AA + $6F82 sound whose inline params
+  live in the ORIGINAL ROM; CAD0 -> AA90 $49AA done-loop; NO numeric cmpi targets
+  CA8C/CAD0 anywhere in the ROM — compare-scan). **DESIGN REVERSAL of s223** ("exit family
+  stays idle"): the toilet IS a level exit, so obj2 must complete it — the 00882A mode
+  commit (FF0258++, FF0244:=FF0A98, FF0284|=5) advances BOTH players (natural co-op: either
+  partner can trigger the exit); the s209/s210 arena-reset hardening re-creates obj2 in the
+  new level. Host hook adds [COOP2] ctx REFOUND (re-detection after the transition wipe).
+  Site count stays 250 (2 CONT_IDLE->CONT_OVERRIDE in place; CONT_IDLE 13->11,
+  CONT_OVERRIDE 36->38).
+- **PROOF (s224):** converted replay route on the fixed exe: flush f14575 -> handler CA8C ->
+  $49AA done -> mode commit f14653 (pc 03097C FF0258 0->1, 030984 FF0244:=1024, 03098E
+  FF0284|=5) -> mode 0x24 -> ctx LOST -> REFOUND ctx=FF1C1E -> obj2 WALKS on P2 LEFT/RIGHT
+  in the new level (121 distinct wx). No HALT, no DUP. Staged probe s224-coop2-exit.input
+  (exit wait loop resume 030958 + handler CA8C + dest FF0A98=1024): commit/mode/refound/
+  responsive/nohalt/nodup/done-run (RUN_DONE 8bd48530472cc890). Battery +10/platform. The
+  full toilet feel = f5 user play re-gate.
+- **Status:** FIXED s224 (replay + probe proven) — **user re-test pending** (f5 play
+  gate). Replay zip confidential/local-only (gitignored), NOT committed.
+- **Links:** F-023 (nose, same family, USER-VERIFIED), F-017 (world interaction),
+  ROADMAP 3f f6, SESSIONS s224, RAM_MAP s224, ANCHORS "f6 (s224)".
+
 ### F-023 — Co-op P2 controls stop after UP at the big-nose gate (s222 build play-test)
 - **Reported:** 2026-12-31 (user message), playable win64 refreshed at s222, US, PC.
 - **Symptoms (user words):** "during latest playtest I went further into the level
@@ -94,10 +136,11 @@ Keep ROMs out of report zips.
   Battery +15 checks/platform (5 static site guards + stub-scan guard + staged door
   probe s223-coop2-door.input: entry anim/warp/exit anim/responsive/nohalt/nodup/done +
   no-DUP across all coop2 probes). The full nose feel = f5 user play re-gate.
-- **Status:** FIXED s223 (replay + probe proven) — **user re-test pending** (f5 play
-  gate). Replay zip confidential/local-only (gitignored), NOT committed.
-- **Links:** F-017 (world interaction), F-018 (same P2-only stall class), ROADMAP 3f
-  f6, SESSIONS s223, RAM_MAP s223, ANCHORS "f6 (s223)".
+- **Status:** FIXED s223 + **USER-VERIFIED s224** (2027-01-01 play receipt: "Tested and
+  confirming that nose warp is working"). The f5 play gate for the nose is CLOSED.
+  Replay zip confidential/local-only (gitignored), NOT committed.
+- **Links:** F-017 (world interaction), F-018 (same P2-only stall class), F-024 (toilet,
+  same exit-family class), ROADMAP 3f f6, SESSIONS s223/s224, RAM_MAP s223, ANCHORS "f6 (s223)".
 
 ### F-022 — Co-op P2 should look a bit different from P1 (LOW-PRIORITY polish, user s222)
 - **Requested:** 2026-12-31 (s222 receipt), US, PC. User words: "Make P2 a bit
