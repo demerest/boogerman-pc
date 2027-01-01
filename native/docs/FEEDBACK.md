@@ -115,15 +115,17 @@ Keep ROMs out of report zips.
   spawn instead of tracking P1's actual spawn position.
 - **Status:** new — root cause proven (s225, docs-only analysis); FIX = next work (spawn
   obj2 at/near P1's post-transition spawn so it is on-screen after ANY transition).
-- **Companion safety request (s226, user):** ALSO add a far-distance safety net — when P2
-  is more than 1.5x the visible-area width away from P1, teleport P2 to P1. This is an
-  EXTRA guard against P2 getting lost off-screen, **NOT the F-025 fix** (the spawn-position
-  remedy is the correct/intended one; do not substitute the teleport for it). Distinct from
-  the rejected continuous leash (s219 camera-follows-P1 accepted): a one-shot reposition
-  only when P2 is very far, not a constant tether. Implement alongside F-025 if feasible;
-  env/config-gated, OFF-safe. ("visible area length" read as the horizontal visible width.)
+- **Companion safety request (s226, user; dimensions clarified s227):** ALSO add a
+  far-distance safety net — teleport P2 to P1 when P2 is more than 1.5x the visible-area
+  WIDTH away horizontally OR more than 1.5x the visible-area HEIGHT away vertically. BOTH
+  dimensions must count (s227 user: "There are some levels that are too vertical. 1.5 x
+  both dimensions should be considered."). This is an EXTRA guard against P2 getting lost
+  off-screen, **NOT the F-025 fix** (the spawn-position remedy is the correct/intended one;
+  do not substitute the teleport for it). Distinct from the rejected continuous leash
+  (s219 camera-follows-P1 accepted): a one-shot reposition only when P2 is very far, not a
+  constant tether. Implement alongside F-025 if feasible; env/config-gated, OFF-safe.
 - **Links:** F-024 (toilet/level exit, forward user-verified), F-017 (world interaction),
-  ROADMAP 3f f6, SESSIONS s225/s226.
+  ROADMAP 3f f6, SESSIONS s225/s226/s227.
 
 ### F-024 — Co-op P2 controls stop after toilet warp / flush (s223 build play-test)
 - **Reported:** 2027-01-01 (user message), playable win64 refreshed at s223, US, PC.

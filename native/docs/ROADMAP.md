@@ -228,8 +228,9 @@ Anticipated, in order. Closed items kept as one-line history.
 (3f). **s226 feedback batch filed (docs-only):** F-026 dig garbage pile, F-027
 stomp-breakable, F-028 stomp-enemies (all: faithful replay matched, obj2 alive but the
 interaction has no effect; mechanism to pin at fix time) + fresh C2/C3 replay evidence;
-user also requests a far-distance P2->P1 teleport safety (1.5x visible width) to implement
-WITH F-025 as an extra guard, not as the F-025 fix. **F-025 RETURN-transition P2 off-screen
+user also requests a far-distance P2->P1 teleport safety (>1.5x visible width OR height —
+BOTH dimensions, s227 clarification for vertical levels) to implement WITH F-025 as an
+extra guard, not as the F-025 fix. **F-025 RETURN-transition P2 off-screen
 = NEXT WORK (root cause PROVEN s225, docs-only analysis; fix next session):** after the sewers->Level 1 return flush obj2 IS
 re-created (ctx REFOUND) but the stub re-spawns it at the level DEFAULT start (wx=0098)
 while P1 spawns at the transition RETURN POINT (wx=1378) => obj2 ~4832px OFF-SCREEN left
@@ -281,8 +282,10 @@ health, F-022 P2 distinct look.** **NEXT after s226: (1) FIX F-025 — spawn obj
 P1's actual post-transition spawn (the stub re-creation currently uses the level default
 start, so a RETURN transition leaves obj2 off-screen while P1 is at the return point);
 ALSO add the user's far-distance safety net (teleport P2 to P1 when > 1.5x the visible
-width apart) as an EXTRA guard, NOT as the F-025 fix; harness-verify with a
-return-transition probe + battery Win+Linux, then f5 user play re-gate (flush to sewers
+WIDTH apart horizontally OR > 1.5x the visible HEIGHT apart vertically — BOTH dimensions,
+s227 clarification for vertical levels) as an EXTRA guard, NOT as the F-025 fix;
+harness-verify with a return-transition probe + battery Win+Linux, then f5 user play
+re-gate (flush to sewers
 AND back, P2 visible both ways). (2) the s226 interaction backlog: F-026 dig garbage pile,
 F-027 stomp-breakable, F-028 stomp-enemies (F-027/028 may share a landing/contact root
 cause) + F-017 remainder C2 jump-pad (009396->CCCA + 009382 #CC72 guard stub) / C3

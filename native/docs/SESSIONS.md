@@ -7666,3 +7666,20 @@ insertion code is a no-op safety net).
     F-026/027/028 + C2 jump-pad / C3 checkpoint via their faithful replays => F-017 closes
     => co-op ships (f7). Polish queued: F-021 cape colors, F-022 P2 distinct look.
 
+## s227 — F-025 teleport-safety dimensions clarified: BOTH width and height — DOCS ONLY
+
+  * User clarification (2027-01-01) of the s226 far-distance safety request: "There are
+    some levels that are too vertical. 1.5 x both dimensions should be considered. Just
+    correct the feedback now." => the s226 wording ("1.5x the visible-area width", which I
+    had read as horizontal-only) is SUPERSEDED: the teleport triggers when P2 is > 1.5x the
+    visible-area WIDTH away horizontally OR > 1.5x the visible-area HEIGHT away vertically.
+    Both dimensions count because some levels are very vertical (P2 can be lost above/below
+    P1 even when horizontally close). Still an EXTRA guard, NOT the F-025 spawn fix; still
+    one-shot / env-gated / OFF-safe / distinct from the rejected continuous leash.
+  * Docs corrected: FEEDBACK F-025 safety bullet (both dimensions + user quote), ROADMAP
+    CURRENT + Next Work. No code/site/battery/ANCHORS change; no battery / make-playable
+    (docs-only). F-025 + safety remains next work.
+  * => Next: unchanged from s226 — implement F-025 (obj2 spawn tracks P1) + the
+    both-dimension far-distance teleport safety, battery Win+Linux, f5 re-gate; then
+    F-026/027/028 + C2/C3 => co-op ships (f7).
+
