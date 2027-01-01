@@ -3524,3 +3524,20 @@ start while P1 spawns at the return point => obj2 off-screen.
   s228-coop2-teleport.input ON (TELEPORT=1) RUN_DONE f0a7fbb44c910e58 (dx=560 horiz + dy=384
   vert fires, XMOVE from=0098 to=0177), OFF (TELEPORT=0) RUN_DONE 88a5e5891b5a3d84 (no teleport).
   Battery +18/platform. Feel = f5 user play re-gate (both directions).
+
+## s229 (2027-01-01) — play receipt: F-025 verified; F-029 teleport placement + F-030 mode-gate too narrow (DOCS ONLY)
+
+- F-025 RETURN-transition spawn fix USER-VERIFIED ("Toilet warp back to Level 1 works").
+- F-030 ROOT CAUSE (from s96 RE above + s188/s228 code): the coop2 GAMEPLAY-MODE GATE is too
+  narrow. Stub entry (s188-coop2-cave.asm) `cmpi #$10` / `#$24` and host boogerman_coop2_frame
+  `gameplay = (mode==0x10 || mode==0x24)` accept ONLY Level-1 field ($10) + sewers ($24).
+  Level 2 gameplay = mode **$11** (s96: "level-2 gameplay 0x11 @10980"; L2 load $14). At L2
+  the stub never re-creates obj2 after the transition wipe (mode gate fails) and the host
+  hook does no tracking/teleport => P2 absent. The teleport guard needs an EXISTING obj2 ctx
+  (cannot recover a missing one). FIX = widen both gates to the full field-gameplay mode set
+  (password table 005EC4 census; enumerate at fix time). Stub edit => byte regen + PC shift
+  => update s221/s223 stub-PC battery anchors.
+- F-029 (teleport placement): s228 guard sets obj2 wy = P1 wy (same row) + wx = P1+$18 =>
+  under-ground/death on varied terrain. FIX (user) = teleport ABOVE P1 (wy-$20, the install
+  offset) so the ground clamp settles obj2; keep position-only/state-preserving.
+- No code/site/battery change (docs-only). FEEDBACK F-029/F-030; SESSIONS s229.

@@ -47,6 +47,54 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-030 — Co-op P2 does not spawn at Level 2 (and later levels): gameplay-mode gate too narrow
+- **Reported:** 2027-01-01 (user message), playable win64 s228 build, US, PC.
+- **Symptoms (user words):** "P2 does not spawn at Level 2. I tried to move further to
+  trigger teleport but no luck." ALSO positive: "P2 correctly exits level 1 and proper
+  cutscene triggers" (the level-exit family works; P2 triggers the L1->L2 transition).
+- **Evidence:** playable/boogerman-engine-win64/logs_till_early_level2.zip (from-boot,
+  .sav 0 B, complete; .replay 2206280 B). Confidential/local-only (gitignored), NOT committed.
+- **ROOT CAUSE (PINNED s229 from s96 RE + s188/s228 code, no new run needed):** the coop2
+  stub (`s188-coop2-cave.asm` entry) and the host frame hook (`boogerman_coop2_frame`) only
+  treat mode **$10** (Level 1 field) and **$24** (sewers) as gameplay. Level 2 gameplay is
+  mode **$11** (RAM_MAP s96: "level-2 gameplay 0x11 @10980"; L2 load mode $14). At L2 the
+  stub's mode gate (`cmpi #$10` / `#$24`) never passes => obj2 is NOT re-created after the
+  L1->L2 transition arena wipe; the host hook's `gameplay = (mode==0x10 || mode==0x24)` is
+  also false => no spawn-tracking / teleport. The teleport guard CANNOT recover a MISSING
+  obj2 (it repositions an existing ctx; "move further to trigger teleport" = no obj2 to
+  teleport). Distinct from F-025 (which fixed the spawn POSITION; this is spawn ABSENCE in
+  non-$10/$24 levels).
+- **FIX direction:** widen the gameplay-mode gate (stub + host) to the FULL field-gameplay
+  mode set (password-table 005EC4 census: $10 L1, $11 L2, ... $24 sewers, etc. — enumerate
+  at fix time). Stub edit => regenerate stub bytes + stub PC shift => update the s221/s223
+  stub-PC battery anchors. Verify with an L2 (mode $11) transition probe + battery Win+Linux
+  + f5 user re-gate. OFF-safe (co-op OFF => stub never patched).
+- **Status:** new — filed s229; user-reported (ground truth); root cause pinned from s96 RE;
+  fix + headless repro next.
+- **Links:** F-025 (transition spawn position, fixed s228), F-024 (level exit), F-029
+  (teleport cannot recover a missing obj2), ROADMAP 3f f6, SESSIONS s229, RAM_MAP s96 (mode
+  $11) / s188 (stub gate) / s228.
+
+### F-029 — Co-op teleport safety guard places P2 under the ground / kills him (teleport ABOVE P1)
+- **Reported:** 2027-01-01 (user message), playable win64 s228 build, US, PC.
+- **Symptoms (user words):** "Teleport works but spawns P2 lower and he appears under the
+  ground or even dies ... Better to always teleport P2 above P1."
+- **Evidence:** playable/boogerman-engine-win64/logs_teleport_P2_death.zip (from-boot,
+  .sav 0 B, complete; current .replay 225027 B). Confidential/local-only, NOT committed.
+- **Mechanism (PINNED s229 from s228 code):** the guard repositions obj2 to (P1 wx + $18,
+  P1 wy) — the SAME ground row as P1. The +$18 X offset can land obj2 on higher terrain
+  (embedded => "under the ground") or over a pit/hazard (fall/contact death); placing at
+  P1's exact wy does not let the guest ground clamp re-settle him onto the surface.
+- **FIX direction (user prescription):** always teleport P2 ABOVE P1 — use the install
+  spawn Y offset (wy - $20) so obj2 DROPS and the guest ground clamp settles him onto the
+  surface (the install spawn is proven safe: ground settle wy=00E8). Consider P1's exact X
+  (avoid the +$18 offset landing on hazard terrain). Keep position-only / preserve state
+  words (s228 diag: zeroing motion/state words stalled idle->walk).
+- **Status:** new — filed s229; user-reported (ground truth); mechanism pinned from s228
+  code; fix + headless repro next.
+- **Links:** F-025 (s228 far-distance guard), F-030 (teleport needs an existing obj2),
+  ROADMAP 3f f6, SESSIONS s228/s229, RAM_MAP s228.
+
 ### F-026 — Co-op P2 can't dig garbage piles (hold DOWN on a garbage heap)
 - **Reported:** 2027-01-01 (user message), playable win64 s224 build, US, PC.
 - **Expected (user words):** "By holding DOWN while standing on garbage heap player should
@@ -129,8 +177,10 @@ Keep ROMs out of report zips.
   Pre-fix obj2 re-created at the frozen 0098 (~4832px off-screen). Battery +18/platform
   (return + teleport ON/OFF). The full return feel = f5 user play re-gate (flush to sewers
   AND back, P2 visible both ways).
-- **Status:** FIXED s228 (harness-proven staged return probe + battery); awaiting f5 user
-  play re-gate (both directions). Root cause proven s225.
+- **Status:** FIXED s228 + **USER-VERIFIED s229** (2027-01-01 play receipt: "Toilet warp
+  back to Level 1 works"). The f5 play gate for the RETURN transition is CLOSED. The
+  teleport safety-guard placement refinement is split to **F-029**; the Level-2
+  missing-spawn (gameplay-mode gate too narrow) to **F-030**. Root cause proven s225.
 - **Companion safety request (s226, user; dimensions clarified s227) — IMPLEMENTED s228:**
   ALSO added a far-distance safety net — teleport P2 to P1 when P2 is more than 1.5x the
   visible-area WIDTH away horizontally OR more than 1.5x the visible-area HEIGHT away
@@ -146,7 +196,9 @@ Keep ROMs out of report zips.
   mode=1); env-armed probes inert unless GENESIS_COOP2_TELEPORT=1 (=0 forces off, used to
   isolate the s222 menu fatal-hazard probe). Marker [COOP2-TELEPORT]. Probe
   s228-coop2-teleport.input: ON fires dx=560 (horizontal) + dy=384 (vertical), obj2 walks
-  after; OFF (same probe) no teleport. OFF-safe (co-op OFF => never runs).
+  after; OFF (same probe) no teleport. OFF-safe (co-op OFF => never runs). **s229 play
+  receipt: the guard fires but places P2 under the ground / kills him => placement
+  refinement split to F-029 (teleport ABOVE P1, wy-$20, so the ground clamp settles him).**
 - **Links:** F-024 (toilet/level exit, forward user-verified), F-017 (world interaction),
   ROADMAP 3f f6, SESSIONS s225/s226/s227/s228, RAM_MAP s228, ANCHORS "f6 (s228)".
 

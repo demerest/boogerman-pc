@@ -7758,3 +7758,45 @@ insertion code is a no-op safety net).
     capture); root-cause each via its faithful replay, fix, battery, f5 re-gate => F-017
     closes => co-op ships (f7). Polish queued: F-021 cape colors, F-022 P2 distinct look.
 
+## s229 — s228 play receipt: F-025 RETURN fix USER-VERIFIED; F-029 teleport placement + F-030 Level-2 missing spawn filed — DOCS ONLY
+
+  * User play-test of the s228 build (2027-01-01). Scope: "Feedback/docs/next work plan
+    only." => NO code change, NO battery, NO make-playable (docs-only house rule);
+    mechanisms pinned from existing code/RE (no new headless run — token-bounded).
+  * RECEIPT:
+    + "Toilet warp back to Level 1 works" => F-025 RETURN-transition spawn fix
+      USER-VERIFIED; the f5 play gate for the return is CLOSED.
+    + "P2 correctly exits level 1 and proper cutscene triggers" => the level-exit family
+      (F-024) works for P2; P2 triggers the L1->L2 transition.
+    +/- "Teleport works but spawns P2 lower and he appears under the ground or even dies
+      ... Better to always teleport P2 above P1." => F-029 filed.
+    - "P2 does not spawn at Level 2. I tried to move further to trigger teleport but no
+      luck." => F-030 filed.
+  * F-029 (teleport placement, mechanism PINNED from s228 code): the guard repositions obj2
+    to (P1 wx+$18, P1 wy) — the SAME ground row. The +$18 X offset can embed obj2 in higher
+    terrain ("under ground") or drop him over a pit/hazard (death); placing at P1's exact
+    wy does not let the ground clamp re-settle him. FIX (user prescription) = teleport
+    ABOVE P1 (wy-$20, the install offset) so obj2 drops and the guest ground clamp settles
+    him (install spawn proven safe: settle wy=00E8); consider P1's exact X; keep
+    position-only/state-preserving (s228 diag: zeroing stalls idle->walk).
+    logs_teleport_P2_death.zip (from-boot, complete, .replay 225027 B).
+  * F-030 (Level-2 missing spawn, ROOT CAUSE PINNED from s96 RE + s188/s228 code): the
+    coop2 stub entry (s188-coop2-cave.asm: cmpi #$10 / #$24) AND the host frame hook
+    (gameplay = mode==0x10 || mode==0x24) only accept Level-1 field ($10) + sewers ($24).
+    Level 2 gameplay = mode $11 (RAM_MAP s96: "level-2 gameplay 0x11 @10980"; L2 load $14).
+    At L2 the stub mode gate never passes => obj2 NOT re-created after the L1->L2 wipe; the
+    host gate is also false => no tracking/teleport. The teleport guard cannot recover a
+    MISSING obj2 (it repositions an existing ctx) — explains "move further to trigger
+    teleport but no luck". DISTINCT from F-025 (spawn POSITION; this is spawn ABSENCE in
+    non-$10/$24 levels). FIX = widen the gameplay-mode gate (stub + host) to the full
+    field-mode set (password table 005EC4 census); stub edit => byte regen + PC shift =>
+    update s221/s223 stub-PC anchors; L2 mode-$11 transition probe + battery + f5 re-gate.
+    logs_till_early_level2.zip (from-boot, complete, .replay 2206280 B).
+  * Docs: FEEDBACK F-025 -> USER-VERIFIED s229 (+ guard refinement split to F-029) + F-029/
+    F-030 filed; ROADMAP CURRENT (s229) + Next Work (F-030 widen mode gate + F-029 teleport
+    above P1, then the s226 backlog + C2/C3 => co-op ships f7). No code/site/battery/ANCHORS
+    change (docs-only). Replay zips confidential/local-only (gitignored), NOT committed.
+  * => Next: implement F-030 (widen gameplay-mode gate; L2=$11) + F-029 (teleport above P1),
+    battery Win+Linux, f5 re-gate. Then F-026/027/028 + C2 jump-pad / C3 checkpoint => F-017
+    closes => co-op ships (f7). Polish queued: F-021 cape colors, F-022 P2 distinct look.
+

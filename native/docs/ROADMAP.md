@@ -224,9 +224,17 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
-**CURRENT (s228, 2027-01-01):** the active initiative is guest-native 2P co-op
-(3f). **s228 F-025 RETURN-transition P2 off-screen FIXED (host-side, harness-proven;
-f5 user play re-gate pending) + the far-distance teleport safety guard IMPLEMENTED:**
+**CURRENT (s229, 2027-01-01):** the active initiative is guest-native 2P co-op
+(3f). **s229 play receipt (docs-only batch): F-025 RETURN-transition fix USER-VERIFIED
+("Toilet warp back to Level 1 works") + P2 correctly exits Level 1 with the proper
+cutscene. Two NEW items filed: F-029 the teleport guard places P2 under the ground / kills
+him (user fix = always teleport P2 ABOVE P1, wy-$20, so the ground clamp settles him) and
+F-030 P2 does NOT spawn at Level 2+ (root cause PINNED from s96 RE: the stub + host
+gameplay-mode gate is only $10/$24, but Level 2 gameplay = mode $11; the teleport cannot
+recover a MISSING obj2). NEXT = fix F-030 (widen the gameplay-mode gate to the full
+field-mode set) + F-029 (teleport above P1), then the s226 interaction backlog.**
+**s228 F-025 RETURN-transition P2 off-screen FIXED (host-side, harness-proven;
+USER-VERIFIED s229) + the far-distance teleport safety guard IMPLEMENTED:**
 boogerman_coop2_frame now tracks P1's LIVE worldX/worldY (FF1A24/FF1A26) into the stub
 spawn words $034200/02 (= P1+$18 / P1-$20) EVERY gameplay frame at the $000776 hook
 (immediately before the stub scan; FF1A5C!=0 = the stub's create gate), so obj2 re-creates
@@ -286,14 +294,19 @@ GO — all fixed before co-op ships.** **s222 MAINTENANCE: legacy host companion
 (boogerman_coop.c removed, adapter hooks + battery suite + fixtures removed); coop2 is THE
 co-op mode, armed by the launcher CO-OP toggle ([coop] mode=1); ~70GB historical captures
 cleaned (site-generator inputs kept). LOW-PRIORITY polish queued: F-021 cape colors per
-health, F-022 P2 distinct look.** **NEXT after s228: (1) f5 user play re-gate for F-025
-(flush to sewers AND back, P2 visible both ways) + the teleport safety feel. (2) the s226
-interaction backlog: F-026 dig garbage pile, F-027 stomp-breakable, F-028 stomp-enemies
-(F-027/028 may share a landing/contact root cause) + F-017 remainder C2 jump-pad
-(009396->CCCA + 009382 #CC72 guard stub) / C3 checkpoint (needs runtime capture);
-root-cause each via its faithful replay, fix, battery, f5 re-gate; then F-017 closes and
-co-op ships (f7).** See
-FEEDBACK F-016/017/018/019/020/021/022/023/024/025/026/027/028 + 3f f6 + SESSIONS s213-s228.
+health, F-022 P2 distinct look.** **NEXT after s229: (1) FIX F-030 — widen the coop2
+gameplay-mode gate (stub s188-coop2-cave.asm entry + host boogerman_coop2_frame) from
+$10/$24 to the FULL field-gameplay mode set (password-table 005EC4 census; L2 = $11 per
+s96) so obj2 re-creates in Level 2+; stub edit => regenerate bytes + PC shift => update
+s221/s223 stub-PC anchors; verify with an L2 mode-$11 transition probe + battery Win+Linux.
+(2) FIX F-029 — teleport P2 ABOVE P1 (wy-$20, the install offset) so the ground clamp
+settles him (no under-ground/death); keep position-only/state-preserving; teleport probe +
+battery. f5 user re-gate for both. (3) the s226 interaction backlog: F-026 dig garbage
+pile, F-027 stomp-breakable, F-028 stomp-enemies (F-027/028 may share a landing/contact
+root cause) + F-017 remainder C2 jump-pad (009396->CCCA + 009382 #CC72 guard stub) / C3
+checkpoint (needs runtime capture); root-cause each via its faithful replay, fix, battery,
+f5 re-gate; then F-017 closes and co-op ships (f7).** See
+FEEDBACK F-016/017/018/019/020/021/022/023/024/025/026/027/028/029/030 + 3f f6 + SESSIONS s213-s229.
 
 **USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before
 anything else proceeds — F-011 reopen residual (missing/scattered parts on
