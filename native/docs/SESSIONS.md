@@ -7631,3 +7631,38 @@ insertion code is a no-op safety net).
     user play re-gate (both directions). Then F-017 C2 jump-pad / C3 checkpoint => co-op
     ships (f7). Polish queued: F-021 cape colors, F-022 P2 distinct look.
 
+## s226 — feedback batch filed: F-026 dig / F-027 stomp-breakable / F-028 stomp-enemies + far-distance teleport safety request — DOCS ONLY
+
+  * User (2027-01-01): "Don't start fixing F-025 yet. More feedback before that." Five
+    play-test replay zips dropped in playable/boogerman-engine-win64, each showing P2 fail
+    then P1 succeed. Scope: FILE feedback + next-work decision only => NO code change, NO
+    battery, NO make-playable (docs-only house rule); bounded read-only replay analysis.
+  * NEW items filed (all faithful-replayed on the saved s224 exe BUILD 7b56b114, ALL
+    executions matched, obj2 alive — no HALT/freeze/DUP, ctx FF1B6E — but the interaction
+    has no effect; mechanism INFERRED, to pin at fix time):
+    - F-026 dig garbage pile (hold DOWN on a garbage heap => dig until item found/picked):
+      logs_dig_garbage_pile.zip, 3615 exec. Likely F-017 world-interaction / idle-redirect
+      class (dig trigger/handler P1-scoped or CONT_IDLE). NOT yet root-caused.
+    - F-027 stomp-breakable (jump on objects to destroy them): logs_jump_on_breakable_obj.zip,
+      3774 exec. Landing/stomp contact response; may share root cause with F-028.
+    - F-028 stomp-enemies (jump on enemies to hurt/kill): logs_jump_on_enemies.zip, 4127
+      exec. DISTINCT from burp/throw projectile damage (confirmed working s222). Landing/
+      stomp contact response; may share root cause with F-027.
+  * ALREADY-REPORTED items got fresh evidence (no new F-ID): logs_jump_on_jumppad.zip (4300
+    exec) + logs_jump_on_checkpoint.zip (8565 exec) => F-017 C2 jump-pad / C3 checkpoint
+    (both complete on the same s224 build; inspected, not re-run this session).
+  * SAFETY REQUEST (user, to implement WITH F-025, NOT as the F-025 fix): when P2 is more
+    than 1.5x the visible-area width from P1, teleport P2 to P1. An EXTRA far-distance guard
+    against P2 getting lost off-screen; the F-025 spawn-position remedy stays the
+    correct/intended fix (do not substitute the teleport). Distinct from the rejected
+    continuous leash (s219 camera-follows-P1): one-shot reposition only when very far.
+    Env/config-gated, OFF-safe. Recorded in F-025 + ROADMAP Next Work.
+  * Docs: FEEDBACK F-026/027/028 filed + F-025 safety-request bullet + F-017 C2/C3 fresh
+    evidence; ROADMAP CURRENT (s226) + Next Work (F-025 + safety first, then the s226
+    interaction backlog + C2/C3). No code/site/battery/ANCHORS change. Replay zips
+    confidential/local-only (gitignored), NOT committed.
+  * => Next: implement F-025 (obj2 post-transition spawn tracks P1) + the far-distance
+    teleport safety, battery Win+Linux, f5 re-gate (both directions). Then root-cause + fix
+    F-026/027/028 + C2 jump-pad / C3 checkpoint via their faithful replays => F-017 closes
+    => co-op ships (f7). Polish queued: F-021 cape colors, F-022 P2 distinct look.
+

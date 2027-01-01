@@ -47,6 +47,52 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-026 — Co-op P2 can't dig garbage piles (hold DOWN on a garbage heap)
+- **Reported:** 2027-01-01 (user message), playable win64 s224 build, US, PC.
+- **Expected (user words):** "By holding DOWN while standing on garbage heap player should
+  start digging until item found and picked." P2 can't; P1 can (each replay shows P2 fail
+  then P1 succeed).
+- **Evidence:** playable/boogerman-engine-win64/logs_dig_garbage_pile.zip (from-boot, 3615
+  exec, complete). Faithful replay on the saved s224 exe (BUILD 7b56b114) matched ALL 3615
+  executions; obj2 alive (no HALT/freeze/DUP, ctx FF1B6E), moves through walk/jump/idle but
+  the dig never starts / produces an item.
+- **Mechanism (INFERRED, to pin at fix time):** a context-sensitive world-interaction state
+  (DOWN on a garbage heap => dig), likely in the F-017 world-interaction / idle-redirect
+  class (door/toilet pattern) — either the dig trigger/handler is P1-scoped or CONT_IDLE.
+  Not yet root-caused (s226 feedback-only session).
+- **Status:** new — filed s226; root cause + fix pending.
+- **Links:** F-017 (world interaction), F-016 (actions), ROADMAP 3f f6, SESSIONS s226.
+
+### F-027 — Co-op P2 can't destroy breakable objects by jumping on them
+- **Reported:** 2027-01-01 (user message), playable win64 s224 build, US, PC.
+- **Expected (user words):** "Player should destroy some objects by jumping on them." P2
+  can't; P1 can.
+- **Evidence:** playable/boogerman-engine-win64/logs_jump_on_breakable_obj.zip (from-boot,
+  3774 exec, complete). Faithful replay matched ALL 3774; obj2 alive (no HALT/freeze/DUP),
+  jumps/lands but the breakable object is not destroyed.
+- **Mechanism (INFERRED, to pin at fix time):** a landing/stomp contact response — obj2's
+  landing on the object doesn't trigger its break response (possibly the object only reacts
+  to P1's contact, or obj2's contact isn't wired). May share a root cause with F-028
+  (stomp-on-enemies). Not yet root-caused.
+- **Status:** new — filed s226; root cause + fix pending.
+- **Links:** F-028 (stomp enemies, likely shared landing/contact mechanism), F-017,
+  ROADMAP 3f f6, SESSIONS s226.
+
+### F-028 — Co-op P2 can't hurt/kill enemies by jumping on them (stomp)
+- **Reported:** 2027-01-01 (user message), playable win64 s224 build, US, PC.
+- **Expected (user words):** "Player should hurt / kill enemies when jumping on them." P2
+  can't; P1 can. NOTE: distinct from burp/throw projectile damage, which IS confirmed
+  working for P2 (F-017 s222 receipt) — this is the stomp/landing mechanic.
+- **Evidence:** playable/boogerman-engine-win64/logs_jump_on_enemies.zip (from-boot, 4127
+  exec, complete). Faithful replay matched ALL 4127; obj2 alive (no HALT/freeze/DUP),
+  jumps/lands on enemies but they are not hurt/killed.
+- **Mechanism (INFERRED, to pin at fix time):** a landing/stomp contact response — obj2's
+  landing on an enemy doesn't trigger the stomp damage (enemy may only recognize P1's
+  contact). May share a root cause with F-027 (stomp-on-breakable). Not yet root-caused.
+- **Status:** new — filed s226; root cause + fix pending.
+- **Links:** F-027 (stomp breakable, likely shared landing/contact mechanism), F-017
+  (burp/throw damage confirmed), ROADMAP 3f f6, SESSIONS s226.
+
 ### F-025 — Co-op P2 off-screen after RETURN level transition (sewers -> Level 1 flush)
 - **Reported:** 2027-01-01 (user message), playable win64 s224 build, US, PC.
 - **Symptoms (user words):** "Now P2 successfully flushes and both appear in the sewers. I
@@ -69,8 +115,15 @@ Keep ROMs out of report zips.
   spawn instead of tracking P1's actual spawn position.
 - **Status:** new — root cause proven (s225, docs-only analysis); FIX = next work (spawn
   obj2 at/near P1's post-transition spawn so it is on-screen after ANY transition).
+- **Companion safety request (s226, user):** ALSO add a far-distance safety net — when P2
+  is more than 1.5x the visible-area width away from P1, teleport P2 to P1. This is an
+  EXTRA guard against P2 getting lost off-screen, **NOT the F-025 fix** (the spawn-position
+  remedy is the correct/intended one; do not substitute the teleport for it). Distinct from
+  the rejected continuous leash (s219 camera-follows-P1 accepted): a one-shot reposition
+  only when P2 is very far, not a constant tether. Implement alongside F-025 if feasible;
+  env/config-gated, OFF-safe. ("visible area length" read as the horizontal visible width.)
 - **Links:** F-024 (toilet/level exit, forward user-verified), F-017 (world interaction),
-  ROADMAP 3f f6, SESSIONS s225.
+  ROADMAP 3f f6, SESSIONS s225/s226.
 
 ### F-024 — Co-op P2 controls stop after toilet warp / flush (s223 build play-test)
 - **Reported:** 2027-01-01 (user message), playable win64 refreshed at s223, US, PC.
@@ -331,8 +384,10 @@ Keep ROMs out of report zips.
   correctly". => the enemy-contact hit-redirect (the s221 open item) WORKS in play.
 - **Status:** sub-step A shared abilities + F-020 DONE s220 + USER-VERIFIED s221;
   sub-step B shared-health/hurt DONE s221 + **USER-VERIFIED s222**; C1 items DONE +
-  **USER-VERIFIED s222**. REMAINING: C2 jump-pad / C3 checkpoint. Low-priority polish
-  split to F-021 (cape colors per health) + F-022 (P2 distinct look).
+  **USER-VERIFIED s222**. REMAINING: C2 jump-pad / C3 checkpoint — fresh s226 replay
+  evidence provided (logs_jump_on_jumppad.zip 4300 exec, logs_jump_on_checkpoint.zip 8565
+  exec; both complete on the same s224 build, P2 fails / P1 succeeds per user). Low-priority
+  polish split to F-021 (cape colors per health) + F-022 (P2 distinct look).
 - **Links:** F-015, F-016 (fixed s218), F-020 (fart-fly, fixed s220 + verified s221),
   F-021/F-022 (polish), ROADMAP f6 (damage/invuln d3 equiv), SESSIONS
   s213/s219/s220/s221/s222, RAM_MAP s218/s219/s220/s221, ANCHORS "f6 (s221)".
