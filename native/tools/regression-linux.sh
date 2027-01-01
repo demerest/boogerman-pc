@@ -315,7 +315,8 @@ GENESIS_COOP2=1 GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1A3E,02
 grep -E 'COOP2' "$CAP/s221health.log" | head -8
 grep -q '\[COOP2\] obj2 ctx=' "$CAP/s221health.log"; check coop2-health-spawned $?
 # s223: scan_type insertion shifted main-stub PCs +18 (034106 -> 034118)
-grep -q 'pc=034118 a=FF1B9E v=000005' "$CAP/s221health.log"; check coop2-health-obj2-health $?
+# s230 F-030: flag-based entry shrank the stub 16B (034118 -> 034108)
+grep -q 'pc=034108 a=FF1B9E v=000005' "$CAP/s221health.log"; check coop2-health-obj2-health $?
 grep -q 'pc=0344C0 a=FF1A3E v=000000' "$CAP/s221health.log"; check coop2-health-fatal-pool $?
 grep -q 'pc=0344C8 a=FF0266 v=000001' "$CAP/s221health.log"; check coop2-health-fatal-flinch $?
 grep -q 'pc=0035DC a=FF022E' "$CAP/s221health.log"; check coop2-health-lives-dec $?
@@ -432,14 +433,14 @@ GENESIS_COOP2=1 GENESIS_COOP2_TELEPORT=1 GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GEN
   "$E" "$U" --input-script "$R/native/tools/s228-coop2-teleport.input" --capture-out "$CAP/s228tp" --capture-to 8600 --capture-every 8600 > "$CAP/s228tp.log" 2>&1
 grep -E 'COOP2-TELEPORT|COOP2-XMOVE' "$CAP/s228tp.log" | head -4
 grep -q '\[COOP2\] obj2 ctx=' "$CAP/s228tp.log"; check coop2-teleport-spawned $?
-grep -q '\[COOP2-TELEPORT\] from=02B0,00E8 to=0098,00E8 dx=560 dy=0' "$CAP/s228tp.log"; check coop2-teleport-horizontal $?
-grep -q '\[COOP2-TELEPORT\] from=0098,0268 to=0098,00E8 dx=24 dy=384' "$CAP/s228tp.log"; check coop2-teleport-vertical $?
+grep -q '\[COOP2-TELEPORT\] from=02B0,00E8 to=0098,00C8 dx=560 dy=0' "$CAP/s228tp.log"; check coop2-teleport-horizontal $?
+grep -q '\[COOP2-TELEPORT\] from=0098,0268 to=0098,00C8 dx=24 dy=384' "$CAP/s228tp.log"; check coop2-teleport-vertical $?
 grep -q '\[COOP2-XMOVE\] dir=+1 from=0098' "$CAP/s228tp.log"; check coop2-teleport-responsive $?
 if grep -q 'HALT st=' "$CAP/s228tp.log"; then nh=1; else nh=0; fi
 check coop2-teleport-nohalt $nh
 if grep -q '\[COOP2-DUP\]' "$CAP/s228tp.log"; then nd=1; else nd=0; fi
 check coop2-teleport-nodup $nd
-grep -q 'RUN_DONE frames=8601 state=f0a7fbb44c910e58' "$CAP/s228tp.log"; check coop2-teleport-done-run $?
+grep -q 'RUN_DONE frames=8601 state=4901b98cea6bc9c7' "$CAP/s228tp.log"; check coop2-teleport-done-run $?
 
 echo '== s228 F-025: coop2 teleport guard OFF (env-armed inert) =='
 GENESIS_COOP2=1 GENESIS_COOP2_TELEPORT=0 GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1B84,1B86 \
@@ -450,9 +451,28 @@ if grep -q 'HALT st=' "$CAP/s228tpoff.log"; then nh=1; else nh=0; fi
 check coop2-teleport-off-nohalt $nh
 grep -q 'RUN_DONE frames=8601 state=88a5e5891b5a3d84' "$CAP/s228tpoff.log"; check coop2-teleport-off-done-run $?
 
+# s230 F-030: obj2 spawns at Level 2 (gameplay mode $11); mirrors Win. Pre-s230 the
+# stub + host gate was $10/$24 only => obj2 absent at L2+ (user s229). s230 publishes
+# a field-mode flag ($034204) for the full password-table mode set + sewers; the stub
+# TSTs it. Probe stages a level exit to L2 (dest FF0A98=1011): obj2 REFOUND beside P1
+# (wx=0D10, P1=0CF8) and walks.
+echo '== s230 F-030: coop2 spawns at Level 2 (mode $11) =='
+GENESIS_COOP2=1 GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1A24,1B84,0244,0258,0284 \
+  "$E" "$U" --input-script "$R/native/tools/s230-coop2-l2.input" --capture-out "$CAP/s230l2" --capture-to 9200 --capture-every 9200 > "$CAP/s230l2.log" 2>&1
+grep -E 'COOP2' "$CAP/s230l2.log" | head -8
+grep -q '\[COOP2\] obj2 ctx=' "$CAP/s230l2.log"; check coop2-l2-spawned $?
+grep -q 'pc=030984 a=FF0244 v=001011' "$CAP/s230l2.log"; check coop2-l2-mode $?
+grep -q '\[COOP2\] ctx REFOUND.*wx=0D10' "$CAP/s230l2.log"; check coop2-l2-refound $?
+grep -q '\[COOP2-XMOVE\] dir=+1 from=0D10' "$CAP/s230l2.log"; check coop2-l2-responsive $?
+if grep -q 'HALT st=' "$CAP/s230l2.log"; then nh=1; else nh=0; fi
+check coop2-l2-nohalt $nh
+if grep -q '\[COOP2-DUP\]' "$CAP/s230l2.log"; then nd=1; else nd=0; fi
+check coop2-l2-nodup $nd
+grep -q 'RUN_DONE frames=9201 state=30cebe053a5172af' "$CAP/s230l2.log"; check coop2-l2-done-run $?
+
 echo '== s223 F-023: no duplicate obj2 in any coop2 probe =='
 dup=0
-for lg in "$CAP/s188lcg.log" "$CAP/s188lcp.log" "$CAP/s189loco.log" "$CAP/s190anim.log" "$CAP/s212act.log" "$CAP/s218f016.log" "$CAP/s220f017.log" "$CAP/s221health.log" "$CAP/s222menu.log" "$CAP/s223door.log" "$CAP/s224exit.log" "$CAP/s228return.log" "$CAP/s228tp.log" "$CAP/s228tpoff.log"; do
+for lg in "$CAP/s188lcg.log" "$CAP/s188lcp.log" "$CAP/s189loco.log" "$CAP/s190anim.log" "$CAP/s212act.log" "$CAP/s218f016.log" "$CAP/s220f017.log" "$CAP/s221health.log" "$CAP/s222menu.log" "$CAP/s223door.log" "$CAP/s224exit.log" "$CAP/s228return.log" "$CAP/s228tp.log" "$CAP/s228tpoff.log" "$CAP/s230l2.log"; do
   grep -q '\[COOP2-DUP\]' "$lg" && dup=1
 done
 [ "$dup" = "0" ]; check coop2-nodup-all-probes $?

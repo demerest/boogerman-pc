@@ -3541,3 +3541,29 @@ start while P1 spawns at the return point => obj2 off-screen.
   under-ground/death on varied terrain. FIX (user) = teleport ABOVE P1 (wy-$20, the install
   offset) so the ground clamp settles obj2; keep position-only/state-preserving.
 - No code/site/battery change (docs-only). FEEDBACK F-029/F-030; SESSIONS s229.
+
+## s230 (2027-01-01) — F-030 full-level spawn gate + F-029 teleport above P1 (FIXED)
+
+- FIELD-MODE SET (boogerman_coop2.c s_field_modes[26]): the password-table 005EC4 census
+  (s152/s158 boogerman_launcher.c s_level_modes[], 25 resume points) + sewers $24:
+  {06,07,08,09,0A,0B,0C,0D,0E,10,11,12,13,15,16,18,19,1B,1C,1D,1E,20,21,22,23,24}.
+  L1=$10, L2=$11 (s96), sewers=$24. Scattered (NOT a range) => set membership, not a range
+  check. boogerman_coop2_field_mode(mode) linear scan; `gameplay` uses it (was $10||$24).
+- COOP2_FIELD_FLAG = $034204 (cave data word, free gap $034204-$03421F before crouch C0
+  $034220). Host publishes 1 (field) / 0 (not) EVERY frame post-install at the $000776 hook
+  (before the stub spawn scan), even when !gameplay (flag=0 => menus/cutscenes never spawn).
+- STUB ENTRY (s188-coop2-cave.asm): `TST.W $034204.L ; BEQ.W run_dispatch` replaces the two
+  CMPI #$10/#$24 mode checks. Assembled s163-asm68k.py (supports TST.W abs.L; no indexed EA
+  needed). Entry 26B->10B => s_coop2_stub 348->332B; main-stub internal PCs -16:
+  do_spawn 03401A->03400A, spawn 03402E->03401E, scan 034034->034024, scan_type
+  034052->034042, scan_next 034068->034058, ft_ok 0340E0->0340D0, done 03415A->03414A.
+  Health write (move.w #5,(30,a4)) 034118->034108. FF1A5C create gate (s209) unchanged.
+  Site table / player copy UNCHANGED (count 250); only the stub entry shrank.
+- F-029 TELEPORT: ny = (uint16)(P1 wy - $20) (ABOVE P1, install offset); glue_poke16
+  ctx+0x18 = ny (was P1 wy). obj2 drops, guest ground clamp settles (install-proven).
+  Marker [COOP2-TELEPORT] to=(nx,ny). Position-only/state-preserving (s228 diag) unchanged.
+- MEASURED: L2 probe (s230-coop2-l2.input, dest FF0A98=1011) mode commit pc030984
+  FF0244=1011 -> REFOUND ctx=FF1ABE wx=0D10 (P1 0CF8+$18), walks 0D10->0E67; RUN_DONE
+  9201 30cebe053a5172af. Teleport ON to=(0098,00C8) both dims, XMOVE from=0098; RUN_DONE
+  8601 4901b98cea6bc9c7. Return UNCHANGED (REFOUND wx=1390, 1ccf4f89beb0865c — stub entry
+  change does not alter guest RAM state). Battery +7/platform (Win 169, Linux 155).

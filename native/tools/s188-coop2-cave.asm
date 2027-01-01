@@ -31,12 +31,14 @@
 ;    lift) + copy P1's frame-table pointer FF1A5C -> ctx+0x4E ($4B8C in the
 ;    handler chain reads (4E,a4); 0 = garbage fetch).
 entry:
-    MOVE.W  $FF0244.L,D0        ; mode word
-    ANDI.W  #$00FF,D0           ; low byte = game_mode
-    CMPI.W  #$0010,D0           ; field gameplay?
-    BEQ.W   do_spawn
-    CMPI.W  #$0024,D0           ; sewers?
-    BNE.W   run_dispatch
+    ; s230 F-030: the host publishes a field-mode flag at $034204 every frame
+    ; (boogerman_coop2_frame, at the $000776 hook BEFORE this stub runs). It
+    ; encodes the FULL field-gameplay mode set (password-table 005EC4 census +
+    ; sewers $24), so obj2 spawns in Level 2+ ($11 etc.), not just $10/$24. The
+    ; stub no longer hardcodes the mode set; the FF1A5C create gate below still
+    ; guards premature creation during a transition wipe.
+    TST.W   $034204.L           ; host field-mode flag (1 = field level)
+    BEQ.W   run_dispatch        ; not a field level -> skip spawn
 do_spawn:
     JSR     spawn
 run_dispatch:

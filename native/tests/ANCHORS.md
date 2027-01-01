@@ -914,6 +914,42 @@ Battery +18 checks/platform (Win 144->162, Linux 130->148). No stub PC shift; s2
 stub anchors unchanged. OFF-hash contract unchanged (co-op OFF => install never runs).
 Full return-transition feel = f5 user play re-gate (flush to sewers AND back, P2 visible both ways).
 
+## Co-op guest-native object 2 f6 (s230 — F-030 full-level spawn gate + F-029 teleport above P1)
+
+s229 play receipt of the s228 build: F-025 RETURN fix USER-VERIFIED; two new bugs.
+F-030: P2 absent at Level 2+ — the stub entry (cmpi #$10/#$24) + host gameplay gate
+(mode==0x10||0x24) excluded L2 gameplay mode $11 (s96 RE). F-029: the teleport placed
+obj2 at P1's exact wy (same row) => embedded in terrain / fell to death.
+FIX F-030 (host + stub):
+- Host boogerman_coop2_field_mode(mode) checks s_field_modes[26] = the password-table
+  005EC4 census (s152/s158, 25 resume points) + sewers $24:
+  {06,07,08,09,0A,0B,0C,0D,0E,10,11,12,13,15,16,18,19,1B,1C,1D,1E,20,21,22,23,24}.
+  `gameplay = boogerman_coop2_field_mode(mode)` (was mode==0x10||0x24).
+- Host publishes COOP2_FIELD_FLAG ($034204, free gap before crouch C0 $034220) = 1 if
+  field else 0, EVERY frame post-install at the $000776 hook (before the stub scan).
+- Stub entry (s188-coop2-cave.asm) now `TST.W $034204.L ; BEQ.W run_dispatch` (was the
+  two CMPI mode checks). Assembled via s163-asm68k.py (no indexed EA needed). Entry
+  26B->10B => stub 348->332B; ALL main-stub internal PCs shift -16 (spawn 03402E->03401E,
+  done 03415A->03414A; health write 034118->034108). FF1A5C create gate unchanged.
+FIX F-029 (host): teleport ny = P1 wy - $20 (ABOVE P1, the install spawn offset) instead
+of P1 wy; obj2 drops and the guest ground clamp settles him (install-proven safe). Marker
+[COOP2-TELEPORT] to=(nx,ny). Position-only / state-preserving unchanged (s228 diag).
+Probe tools/s230-coop2-l2.input (GENESIS_COOP2=1, OBJ-TL 1A24,1B84,0244,0258,0284,
+capture-to 9200; P1 idle): stages level exit to L2 (dest FF0A98=1011, handler CA8C,
+resume 030958). Mode commit f6813 pc030984 FF0244=1011 -> ctx LOST -> REFOUND ctx=FF1ABE
+wx=0D10 (P1 0CF8 + $18) -> obj2 walks at L2. RUN_DONE frames=9201 state=30cebe053a5172af:
+- coop2-l2-spawned / -mode (pc=030984 FF0244=1011) / -refound (REFOUND wx=0D10) /
+  -responsive (XMOVE dir=+1 from=0D10) / -nohalt / -nodup / -done-run.
+Teleport probe (s228-coop2-teleport.input) re-anchored for above-P1: horizontal
+[COOP2-TELEPORT] from=02B0,00E8 to=0098,00C8 dx=560 dy=0; vertical from=0098,0268
+to=0098,00C8 dx=24 dy=384; XMOVE from=0098 (responsive). RUN_DONE 4901b98cea6bc9c7
+(was f0a7fbb44c910e58). OFF contrast unchanged (88a5e5891b5a3d84, no teleport).
+Return probe UNCHANGED (REFOUND wx=1390, RUN_DONE 1ccf4f89beb0865c — the stub entry
+change does not alter guest RAM state at $10). coop2-health-obj2-health pc 034118->034108
+(Win+Linux). coop2-nodup-all-probes += s230l2 (s188-s230). Battery +7/platform
+(Win 162->169, Linux 148->155). OFF-hash contract unchanged. Feel = f5 user re-gate
+(P2 appears at Level 2+; teleport lands safely above P1).
+
 ## F-014 diagnosis + P2 device arm (s191)
 
 User play-test of the s190 build (2026-12-25): P2 unresponsive, P1 anim

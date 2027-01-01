@@ -64,16 +64,23 @@ Keep ROMs out of report zips.
   obj2 (it repositions an existing ctx; "move further to trigger teleport" = no obj2 to
   teleport). Distinct from F-025 (which fixed the spawn POSITION; this is spawn ABSENCE in
   non-$10/$24 levels).
-- **FIX direction:** widen the gameplay-mode gate (stub + host) to the FULL field-gameplay
-  mode set (password-table 005EC4 census: $10 L1, $11 L2, ... $24 sewers, etc. — enumerate
-  at fix time). Stub edit => regenerate stub bytes + stub PC shift => update the s221/s223
-  stub-PC battery anchors. Verify with an L2 (mode $11) transition probe + battery Win+Linux
-  + f5 user re-gate. OFF-safe (co-op OFF => stub never patched).
-- **Status:** new — filed s229; user-reported (ground truth); root cause pinned from s96 RE;
-  fix + headless repro next.
+- **FIX (s230, host + stub):** the host now computes `gameplay` from the FULL field-mode
+  set `s_field_modes[26]` (password-table 005EC4 census, s152/s158: 25 resume points +
+  sewers $24) via boogerman_coop2_field_mode(), and publishes a field-mode flag word
+  COOP2_FIELD_FLAG ($034204) every frame at the $000776 hook (before the stub scan). The
+  stub entry now `TST.W $034204 ; BEQ run_dispatch` (no hardcoded $10/$24). Stub entry
+  26B->10B => stub 348->332B, main-stub PCs -16 (health write 034118->034108; battery
+  anchor updated). FF1A5C create gate + site table (250) unchanged. OFF-safe (co-op OFF =>
+  stub never patched).
+- **PROOF (s230):** staged L2 exit probe (s230-coop2-l2.input, dest FF0A98=1011): mode
+  commit pc030984 FF0244=1011 -> ctx LOST -> REFOUND ctx=FF1ABE **wx=0D10** (P1 0CF8+$18)
+  -> obj2 WALKS at L2 (0D10->0E67). No HALT/DUP. RUN_DONE 9201 30cebe053a5172af. Battery
+  +7/platform (Win 169, Linux 155). Return probe unchanged (1ccf4f89beb0865c).
+- **Status:** FIXED s230 (harness-proven L2 probe + battery); awaiting f5 user play
+  re-gate (P2 appears at Level 2+). Root cause pinned s229 from s96 RE.
 - **Links:** F-025 (transition spawn position, fixed s228), F-024 (level exit), F-029
-  (teleport cannot recover a missing obj2), ROADMAP 3f f6, SESSIONS s229, RAM_MAP s96 (mode
-  $11) / s188 (stub gate) / s228.
+  (teleport cannot recover a missing obj2), ROADMAP 3f f6, SESSIONS s229/s230, RAM_MAP s96
+  (mode $11) / s188 (stub gate) / s228 / s230, ANCHORS "f6 (s230)".
 
 ### F-029 — Co-op teleport safety guard places P2 under the ground / kills him (teleport ABOVE P1)
 - **Reported:** 2027-01-01 (user message), playable win64 s228 build, US, PC.
@@ -85,15 +92,18 @@ Keep ROMs out of report zips.
   P1 wy) — the SAME ground row as P1. The +$18 X offset can land obj2 on higher terrain
   (embedded => "under the ground") or over a pit/hazard (fall/contact death); placing at
   P1's exact wy does not let the guest ground clamp re-settle him onto the surface.
-- **FIX direction (user prescription):** always teleport P2 ABOVE P1 — use the install
-  spawn Y offset (wy - $20) so obj2 DROPS and the guest ground clamp settles him onto the
-  surface (the install spawn is proven safe: ground settle wy=00E8). Consider P1's exact X
-  (avoid the +$18 offset landing on hazard terrain). Keep position-only / preserve state
-  words (s228 diag: zeroing motion/state words stalled idle->walk).
-- **Status:** new — filed s229; user-reported (ground truth); mechanism pinned from s228
-  code; fix + headless repro next.
+- **FIX (s230, host, user prescription):** teleport P2 ABOVE P1 — ny = P1 wy - $20 (the
+  install spawn Y offset) so obj2 DROPS and the guest ground clamp settles him onto the
+  surface (install spawn proven safe: ground settle wy=00E8). X stays P1+$18 (install
+  offset). Position-only / preserve state words unchanged (s228 diag: zeroing motion/state
+  words stalled idle->walk). Marker [COOP2-TELEPORT] to=(nx,ny).
+- **PROOF (s230):** teleport probe re-anchored: horizontal from=02B0,00E8 to=0098,**00C8**
+  dx=560; vertical from=0098,0268 to=0098,**00C8** dy=384; obj2 WALKS after (XMOVE
+  from=0098 to=0177). RUN_DONE 4901b98cea6bc9c7. OFF contrast unchanged (no teleport).
+- **Status:** FIXED s230 (harness-proven teleport probe + battery); awaiting f5 user play
+  re-gate (teleport lands P2 safely above P1, no under-ground/death). Mechanism pinned s229.
 - **Links:** F-025 (s228 far-distance guard), F-030 (teleport needs an existing obj2),
-  ROADMAP 3f f6, SESSIONS s228/s229, RAM_MAP s228.
+  ROADMAP 3f f6, SESSIONS s228/s229/s230, RAM_MAP s228/s230, ANCHORS "f6 (s230)".
 
 ### F-026 — Co-op P2 can't dig garbage piles (hold DOWN on a garbage heap)
 - **Reported:** 2027-01-01 (user message), playable win64 s224 build, US, PC.

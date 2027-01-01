@@ -7800,3 +7800,60 @@ insertion code is a no-op safety net).
     battery Win+Linux, f5 re-gate. Then F-026/027/028 + C2 jump-pad / C3 checkpoint => F-017
     closes => co-op ships (f7). Polish queued: F-021 cape colors, F-022 P2 distinct look.
 
+## s230 — F-030 P2 spawns at ALL field levels (Level 2+) + F-029 teleport ABOVE P1 — FIXED
+
+  * Scope (user): "Yes, fix F-030 and F-029". Code session. Root causes pinned s229
+    (F-030 from s96 RE: L2 gameplay mode $11 excluded by the $10/$24 gate; F-029 from
+    s228 code: teleport placed obj2 at P1's exact wy). RE in MAIN thread (the mode set
+    is in the password table; the fix is a host flag + small stub entry edit).
+  * FIX F-030 (host + stub):
+    - Host boogerman_coop2_field_mode(mode) checks s_field_modes[26] = the password-table
+      005EC4 census (boogerman_launcher.c s_level_modes[], s152/s158: 25 resume points)
+      + sewers $24: {06,07,08,09,0A,0B,0C,0D,0E,10,11,12,13,15,16,18,19,1B,1C,1D,1E,20,
+      21,22,23,24}. Scattered (NOT a range) => set membership. `gameplay` uses it (was
+      mode==0x10||0x24).
+    - Host publishes COOP2_FIELD_FLAG ($034204, free cave gap before crouch C0 $034220)
+      = 1 if field else 0 EVERY frame post-install at the $000776 hook (before the stub
+      scan), even when !gameplay (flag=0 => menus/cutscenes never spawn obj2).
+    - Stub entry (s188-coop2-cave.asm) now TST.W $034204.L ; BEQ.W run_dispatch (replaces
+      the two CMPI #$10/#$24). Assembled s163-asm68k.py (supports TST.W abs.L; the
+      assembler lacks indexed EA, so a host flag beats a guest lookup table). Entry
+      26B->10B => s_coop2_stub 348->332B; main-stub internal PCs -16 (spawn 03402E->
+      03401E, done 03415A->03414A, health write 034118->034108). FF1A5C create gate
+      (s209) + site table (250) + player copy UNCHANGED. Verified the assembler
+      reproduces the original 348B stub exactly before editing.
+  * FIX F-029 (host): teleport ny = (uint16)(P1 wy - $20) (ABOVE P1, the install spawn
+    offset) instead of P1 wy; obj2 drops and the guest ground clamp settles him
+    (install-proven safe: settle wy=00E8). X stays P1+$18. Position-only / state-
+    preserving unchanged (s228 diag: zeroing motion/state words stalled idle->walk).
+    Marker [COOP2-TELEPORT] to=(nx,ny).
+  * MEASURED PROOF (staged probes, fixed exe):
+    - L2 (tools/s230-coop2-l2.input, GENESIS_COOP2=1, OBJ-TL 1A24,1B84,0244,0258,0284,
+      capture-to 9200; P1 idle): stages level exit to L2 (dest FF0A98=1011, handler
+      CA8C, resume 030958). Mode commit f6813 pc030984 FF0244:=1011 -> ctx LOST ->
+      REFOUND ctx=FF1ABE wx=0D10 wy=02F1 (P1 0CF8 + $18) -> obj2 WALKS at L2 (XMOVE
+      dir=+1 from=0D10 to=0E67 p1x=0CF8). No HALT/DUP. RUN_DONE 9201 30cebe053a5172af.
+      PRE-FIX obj2 absent at L2 (mode $11 excluded). The staged exit transitioned cleanly.
+    - TELEPORT ON (s228-coop2-teleport.input, TELEPORT=1): from=02B0,00E8 to=0098,00C8
+      dx=560 dy=0 (horizontal) + from=0098,0268 to=0098,00C8 dx=24 dy=384 (vertical);
+      obj2 WALKS after (XMOVE from=0098 to=0177). RUN_DONE 8601 4901b98cea6bc9c7 (was
+      f0a7fbb44c910e58). OFF (TELEPORT=0): no teleport, RUN_DONE 88a5e5891b5a3d84
+      UNCHANGED (stub entry change does not alter guest RAM state).
+    - RETURN regression (s228-coop2-return.input): REFOUND wx=1390, XMOVE 1390->14E9,
+      RUN_DONE 8601 1ccf4f89beb0865c UNCHANGED. The verified s228 return fix intact.
+  * BATTERY (Win then Linux, background sequential): +7 checks/platform (L2 spawned/
+    mode/refound/responsive/nohalt/nodup/done-run). Win 169 checks 165 PASS + ONLY the 4
+    pre-existing hybrid-drift FAILs (hybrid-us-census-off/ws-on, hybrid-eu-f2024-off/
+    ws-on — Next Work 8, NOT a regression); Linux 155/155 ALL PASS. OFF f13000 hash
+    85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C EXACT both.
+    coop2-health-obj2-health anchor pc 034118->034108 (Win+Linux); teleport to-wy
+    00E8->00C8 + ON digest 4901b98cea6bc9c7 (Win+Linux). coop2-nodup-all-probes +=
+    s230l2 (s188-s230). Logs battery-win-s230.log + /tmp/battery-linux-s230.log.
+  * Docs: FEEDBACK F-029/F-030 -> FIXED s230 (+PROOF); ROADMAP CURRENT (s230) + Next
+    Work (f5 re-gate, then s226 backlog + C2/C3 => co-op ships f7); RAM_MAP s230;
+    ANCHORS "f6 (s230)". Tooling: s230-coop2-l2.input (canonical battery); s188-coop2-
+    cave.asm entry updated + s_coop2_stub regenerated.
+  * => Next: f5 user play re-gate for F-030 (P2 appears at Level 2+) + F-029 (teleport
+    lands P2 safely above P1). Then F-026/027/028 + C2 jump-pad / C3 checkpoint => F-017
+    closes => co-op ships (f7). Polish queued: F-021 cape colors, F-022 P2 distinct look.
+

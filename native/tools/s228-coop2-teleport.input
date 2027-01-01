@@ -4,12 +4,14 @@
 # Thresholds (4:3, g_ws_margin=0): 1.5x visible WIDTH 320 = 480 px horizontal,
 # 1.5x visible HEIGHT 224 = 336 px vertical (s227: BOTH dimensions count).
 # Stage 1 (horizontal): obj2 wx=02B0 => dx=560 > 480 => one-shot teleport to
-#   P1+$18 = 0098 (marker dx=560). Stage 2 (vertical): obj2 wy=0268 => dy=384 >
-#   336 => teleport to P1 wy 00E8 (marker dy=384). The guard fires at the $000776
-#   hook BEFORE the guest dispatches obj2, so the far position is never processed
-#   (no hazard/death at the staged spot). Position-only poke (NO vel/state zeroing
-#   -- s228 diag: zeroing +38/+3A stalls idle->walk); obj2 stays responsive and
-#   walks on P2 RIGHT after the teleport.
+#   (P1+$18, P1 wy-$20) = (0098,00C8) (marker dx=560). Stage 2 (vertical): obj2
+#   wy=0268 => dy=384 > 336 => teleport to (0098,00C8) (marker dy=384). s230 F-029:
+#   teleport ABOVE P1 (wy-$20, the install offset) so obj2 drops and the ground
+#   clamp settles him (s229: placing at P1's exact row embedded/killed him). The
+#   guard fires at the $000776 hook BEFORE the guest dispatches obj2, so the far
+#   position is never processed (no hazard/death at the staged spot). Position-only
+#   poke (NO vel/state zeroing -- s228 diag: zeroing +38/+3A stalls idle->walk);
+#   obj2 stays responsive and walks on P2 RIGHT after the teleport.
 # OFF contrast: same probe with GENESIS_COOP2_TELEPORT=0 => NO teleport marker.
 # Taps (env): GENESIS_OBJ_TL_ADDRS=1B84,1B86,1A24,1A26.
 WAIT_RAM16 0xFF0244 0x0034

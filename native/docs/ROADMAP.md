@@ -224,8 +224,16 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
-**CURRENT (s229, 2027-01-01):** the active initiative is guest-native 2P co-op
-(3f). **s229 play receipt (docs-only batch): F-025 RETURN-transition fix USER-VERIFIED
+**CURRENT (s230, 2027-01-01):** the active initiative is guest-native 2P co-op
+(3f). **s230 F-030 + F-029 FIXED (harness-proven; f5 user play re-gate pending): F-030 P2
+now spawns at ALL field levels (Level 2+ included) — the host computes `gameplay` from the
+full password-table mode set (25 levels + sewers $24) and publishes a field-mode flag
+($034204) the stub tests, replacing the hardcoded $10/$24 gate; staged L2 probe REFOUND
+wx=0D10 beside P1 (0CF8), walks. F-029 teleport now drops P2 in from ABOVE P1 (wy-$20, the
+install offset) so the ground clamp settles him safely (no under-ground/death); probe
+to=(0098,00C8) both dims, walks after. Stub entry shrank 16B (main-stub PCs -16, health
+anchor 034118->034108); site count stays 250. Battery +7/platform (Win 169, Linux 155).**
+**s229 play receipt (docs-only batch): F-025 RETURN-transition fix USER-VERIFIED
 ("Toilet warp back to Level 1 works") + P2 correctly exits Level 1 with the proper
 cutscene. Two NEW items filed: F-029 the teleport guard places P2 under the ground / kills
 him (user fix = always teleport P2 ABOVE P1, wy-$20, so the ground clamp settles him) and
@@ -294,19 +302,14 @@ GO — all fixed before co-op ships.** **s222 MAINTENANCE: legacy host companion
 (boogerman_coop.c removed, adapter hooks + battery suite + fixtures removed); coop2 is THE
 co-op mode, armed by the launcher CO-OP toggle ([coop] mode=1); ~70GB historical captures
 cleaned (site-generator inputs kept). LOW-PRIORITY polish queued: F-021 cape colors per
-health, F-022 P2 distinct look.** **NEXT after s229: (1) FIX F-030 — widen the coop2
-gameplay-mode gate (stub s188-coop2-cave.asm entry + host boogerman_coop2_frame) from
-$10/$24 to the FULL field-gameplay mode set (password-table 005EC4 census; L2 = $11 per
-s96) so obj2 re-creates in Level 2+; stub edit => regenerate bytes + PC shift => update
-s221/s223 stub-PC anchors; verify with an L2 mode-$11 transition probe + battery Win+Linux.
-(2) FIX F-029 — teleport P2 ABOVE P1 (wy-$20, the install offset) so the ground clamp
-settles him (no under-ground/death); keep position-only/state-preserving; teleport probe +
-battery. f5 user re-gate for both. (3) the s226 interaction backlog: F-026 dig garbage
-pile, F-027 stomp-breakable, F-028 stomp-enemies (F-027/028 may share a landing/contact
-root cause) + F-017 remainder C2 jump-pad (009396->CCCA + 009382 #CC72 guard stub) / C3
-checkpoint (needs runtime capture); root-cause each via its faithful replay, fix, battery,
-f5 re-gate; then F-017 closes and co-op ships (f7).** See
-FEEDBACK F-016/017/018/019/020/021/022/023/024/025/026/027/028/029/030 + 3f f6 + SESSIONS s213-s229.
+health, F-022 P2 distinct look.** **NEXT after s230: (1) f5 user play re-gate for F-030
+(P2 appears at Level 2+) + F-029 (teleport lands P2 safely above P1, no under-ground/death).
+(2) the s226 interaction backlog: F-026 dig garbage pile, F-027 stomp-breakable, F-028
+stomp-enemies (F-027/028 may share a landing/contact root cause) + F-017 remainder C2
+jump-pad (009396->CCCA + 009382 #CC72 guard stub) / C3 checkpoint (needs runtime capture);
+root-cause each via its faithful replay, fix, battery, f5 re-gate; then F-017 closes and
+co-op ships (f7).** See
+FEEDBACK F-016/017/018/019/020/021/022/023/024/025/026/027/028/029/030 + 3f f6 + SESSIONS s213-s230.
 
 **USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before
 anything else proceeds — F-011 reopen residual (missing/scattered parts on

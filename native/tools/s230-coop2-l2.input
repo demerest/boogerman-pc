@@ -1,0 +1,43 @@
+# s230 F-030 probe: obj2 spawns at LEVEL 2 (gameplay mode $11). Env GENESIS_COOP2=1
+# (teleport guard inert: env-armed). P1 idle. Prefix = s224 stable; obj2 spawns
+# ctx FF1B6E in L1 (mode $10). This stages a level exit on obj2 (resume 030958 =
+# copy of 008806, handler CA8C) with destination mode FF0A98=1011 (L2 = $11).
+# PRE-FIX (s228): the stub mode gate ($10/$24) and host gameplay gate excluded
+# $11 => after the L1->L2 transition wipe obj2 was NEVER re-created (P2 absent at
+# Level 2, user s229). POST-FIX (s230): the host publishes a field-mode flag
+# ($034204) covering the full password-table mode set + sewers; the stub TSTs it,
+# so obj2 re-creates at L2 (ctx REFOUND) beside P1 and walks on P2 RIGHT.
+# Taps (env): GENESIS_OBJ_TL_ADDRS=1A24,1B84,0244,0258,0284.
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+WAIT 500
+# stage the level exit on obj2 (ctx FF1B6E): destination L2 (mode $11), ground wy,
+# zero vel/imp + hit gate off, handler CA8C, done=0, resume the exit wait loop.
+WRITE_RAM16 0xFF0A98 0x1011
+WRITE_RAM16 0xFF1B86 0x00E8
+WRITE_RAM16 0xFF1BA4 0x0000
+WRITE_RAM16 0xFF1BA6 0x0000
+WRITE_RAM16 0xFF1BA8 0x0000
+WRITE_RAM16 0xFF1B9A 0x0000
+WRITE_RAM32 0xFF1BB6 0x0000CA8C
+WRITE_RAM16 0xFF1BBA 0x0000
+WRITE_RAM32 0xFF1B72 0x00030958
+# exit anim + mode commit + L2 load + 120f stable + obj2 re-create + margin
+WAIT 1200
+# responsiveness at Level 2 (obj2 beside P1)
+PLAYER 2
+HOLD RIGHT
+WAIT 120
+RELEASE RIGHT
+WAIT 60
+WAIT 300
+PLAYER 1
+WAIT 2
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints.
