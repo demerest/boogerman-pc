@@ -7590,3 +7590,44 @@ insertion code is a no-op safety net).
     009382 #CC72 guard stub) / C3 checkpoint (runtime capture); F-017 closes => co-op ships
     (f7). LOW-PRIORITY polish queued: F-021 cape colors, F-022 P2 distinct look.
 
+## s225 — F-024 FORWARD user-verified; F-025 RETURN-transition P2 off-screen filed (root cause proven) + next-work decision — DOCS ONLY
+
+  * User report (2027-01-01, s224 build play-test): "Now P2 successfully flushes and both
+    appear in the sewers. I was able to finish sewers and flush back (by P2) to Level 1 BUT
+    only P1 appeared on Level 1. P1 [sic: P2] was not there, either he did not spawn or
+    spawn invisible or spawn at wrong place off screen - I don't know." => F-024 FORWARD
+    flush USER-VERIFIED (both appear in sewers); the RETURN direction is a NEW bug. User
+    scope for this session: "Feedback + next work decision only" => NO code change, NO
+    battery, NO make-playable (docs-only per house rule); read-only replay analysis only.
+  * REPRO (saved s224 playable exe BUILD 7b56b114; live settings [coop] mode=1 + [cheats]
+    lives=1 restored into GENESIS_USER_DIR; --replay-diagnostic --benchmark, headless
+    dummy): ALL 29551 recorded executions MATCHED (logs_back_from_sewers_P2_not_spawns.zip,
+    from-boot, complete, 4926 periodic snapshots / 0 restores). RE in MAIN thread (faithful
+    replay made it directly accessible — s214/s223/s224 precedent; no worker needed).
+  * ROOT CAUSE (F-025, PROVEN): obj2 IS re-created after the return (ctx LOST -> REFOUND
+    FF1ABE) — NOT a spawn failure. But the stub re-spawns obj2 at the level DEFAULT start
+    (wx=0098 @f27717, pc 002D80) while P1 re-spawns at the transition RETURN POINT
+    (wx=1378 @f27702, pc 002D80). ~4832 px apart; camera follows P1 => obj2 far OFF-SCREEN
+    left. obj2 is alive + responsive (walks 0098->0063 on P2 input), just invisible. Forward
+    flushes (L1->sewers) work only because the spawn point there EQUALS the level start
+    (both wx=0098). Measured transition sequence: f11333 L1->sewers (mode 24, REFOUND
+    FF1C1E), f12683 death/respawn->L1 (hurt-region PCs 00A156/00A2F2/00A30E, REFOUND
+    FF1B16), f20283 ->sewers (REFOUND FF1C1E), f27621 return flush->L1 (mode 10, REFOUND
+    FF1ABE = the bug). The stub's post-transition obj2 re-creation uses a FIXED spawn
+    instead of tracking P1's actual spawn position.
+  * DECISION (next work): FIX F-025 = spawn obj2 at/near P1's actual post-transition spawn
+    (so it is on-screen after ANY transition, incl. returns). This is the next priority
+    (a co-op correctness bug — P2 effectively vanishes after a return — blocks the FULL
+    PARTNER goal), ahead of the F-017 C2 jump-pad / C3 checkpoint remainder. Approach for
+    next session: locate the stub's re-creation spawn write (pc 002D80 region / the s209/
+    s210 arena-reset re-create path), make obj2 inherit P1's spawn wx/wy (or a small offset),
+    harness-verify with a return-transition probe + battery Win+Linux, then f5 user re-gate
+    (flush to sewers AND back, P2 visible both ways).
+  * Docs: FEEDBACK F-025 filed (root cause + evidence) + F-024 status -> FORWARD
+    USER-VERIFIED / return split to F-025; ROADMAP CURRENT (s225) + Next Work (F-025 first).
+    No code/site/battery/ANCHORS change (nothing to anchor yet — the fix is next session).
+    Replay zip confidential/local-only (gitignored), NOT committed.
+  * => Next: implement F-025 (obj2 post-transition spawn tracks P1), battery Win+Linux, f5
+    user play re-gate (both directions). Then F-017 C2 jump-pad / C3 checkpoint => co-op
+    ships (f7). Polish queued: F-021 cape colors, F-022 P2 distinct look.
+

@@ -47,6 +47,31 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-025 — Co-op P2 off-screen after RETURN level transition (sewers -> Level 1 flush)
+- **Reported:** 2027-01-01 (user message), playable win64 s224 build, US, PC.
+- **Symptoms (user words):** "Now P2 successfully flushes and both appear in the sewers. I
+  was able to finish sewers and flush back (by P2) to Level 1 BUT only P1 appeared on
+  Level 1. P1 [sic: P2] was not there, either he did not spawn or spawn invisible or spawn
+  at wrong place off screen - I don't know." => F-024 FORWARD flush USER-VERIFIED (both
+  appear in sewers); the RETURN direction exposes a new spawn-position bug.
+- **Evidence:** playable/boogerman-engine-win64/logs_back_from_sewers_P2_not_spawns.zip
+  (from-boot, 29551 exec, complete; [coop] mode=1 + [cheats] lives=1). Faithful replay on
+  the saved s224 exe (BUILD 7b56b114) matched ALL 29551 executions.
+- **ROOT CAUSE (s225, PROVEN via faithful replay + OBJ-TL):** obj2 IS re-created after the
+  return (ctx LOST -> REFOUND FF1ABE) — NOT a spawn failure. But the stub re-spawns obj2 at
+  the level's DEFAULT start (wx=0098 @f27717, pc 002D80) while P1 re-spawns at the
+  transition's RETURN POINT (wx=1378 @f27702, pc 002D80). ~4832 px apart; camera follows P1
+  => obj2 far OFF-SCREEN left. obj2 is alive + responsive (walks 0098->0063 on P2 input),
+  just invisible to the user. Forward flushes (Level 1 -> sewers) work only because the
+  spawn point there EQUALS the level start (both at wx=0098). Transition sequence measured:
+  f11333 L1->sewers (mode 24), f12683 death/respawn->L1, f20283 ->sewers, f27621 return
+  flush->L1 (mode 10, the bug). The stub's post-transition obj2 re-creation uses a fixed
+  spawn instead of tracking P1's actual spawn position.
+- **Status:** new — root cause proven (s225, docs-only analysis); FIX = next work (spawn
+  obj2 at/near P1's post-transition spawn so it is on-screen after ANY transition).
+- **Links:** F-024 (toilet/level exit, forward user-verified), F-017 (world interaction),
+  ROADMAP 3f f6, SESSIONS s225.
+
 ### F-024 — Co-op P2 controls stop after toilet warp / flush (s223 build play-test)
 - **Reported:** 2027-01-01 (user message), playable win64 refreshed at s223, US, PC.
 - **Symptoms (user words):** "Tested and confirming that nose warp is working. Found one
@@ -84,10 +109,13 @@ Keep ROMs out of report zips.
   (exit wait loop resume 030958 + handler CA8C + dest FF0A98=1024): commit/mode/refound/
   responsive/nohalt/nodup/done-run (RUN_DONE 8bd48530472cc890). Battery +10/platform. The
   full toilet feel = f5 user play re-gate.
-- **Status:** FIXED s224 (replay + probe proven) — **user re-test pending** (f5 play
-  gate). Replay zip confidential/local-only (gitignored), NOT committed.
-- **Links:** F-023 (nose, same family, USER-VERIFIED), F-017 (world interaction),
-  ROADMAP 3f f6, SESSIONS s224, RAM_MAP s224, ANCHORS "f6 (s224)".
+- **Status:** FIXED s224 + FORWARD USER-VERIFIED s225 (2027-01-01 receipt: "P2 successfully
+  flushes and both appear in the sewers"). The RETURN direction (sewers -> Level 1) exposes
+  a separate spawn-position bug, split to **F-025** (obj2 re-spawns off-screen at the level
+  start while P1 spawns at the return point). Replay zips confidential/local-only
+  (gitignored), NOT committed.
+- **Links:** F-023 (nose, same family, USER-VERIFIED), F-025 (return-transition spawn),
+  F-017 (world interaction), ROADMAP 3f f6, SESSIONS s224/s225, RAM_MAP s224, ANCHORS "f6 (s224)".
 
 ### F-023 — Co-op P2 controls stop after UP at the big-nose gate (s222 build play-test)
 - **Reported:** 2026-12-31 (user message), playable win64 refreshed at s222, US, PC.

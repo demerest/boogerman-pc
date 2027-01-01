@@ -224,9 +224,17 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
-**CURRENT (s224, 2027-01-01):** the active initiative is guest-native 2P co-op
-(3f). **F-024 toilet-warp P2 freeze FIXED s224 (replay + probe proven; user re-test
-pending):** the toilet flush (P2 DOWN) routes obj2 into the LEVEL-EXIT family s223 left
+**CURRENT (s225, 2027-01-01):** the active initiative is guest-native 2P co-op
+(3f). **F-025 RETURN-transition P2 off-screen = NEXT WORK (root cause PROVEN s225,
+docs-only analysis; fix next session):** after the sewers->Level 1 return flush obj2 IS
+re-created (ctx REFOUND) but the stub re-spawns it at the level DEFAULT start (wx=0098)
+while P1 spawns at the transition RETURN POINT (wx=1378) => obj2 ~4832px OFF-SCREEN left
+(camera follows P1); obj2 is alive + responsive, just invisible. Forward flushes work only
+because the spawn point there EQUALS the level start. FIX = spawn obj2 at/near P1's actual
+post-transition spawn so it is on-screen after ANY transition. **F-024 toilet-warp freeze
+FIXED s224 + FORWARD USER-VERIFIED s225** ("P2 successfully flushes and both appear in the
+sewers"); the return-direction spawn bug is split to F-025. The toilet flush (P2 DOWN)
+routes obj2 into the LEVEL-EXIT family s223 left
 CONT_IDLE; 0087F8 #CA8C idle-redirected => obj2 stuck in the 008806 +4C wait loop; restored
 the 2 object-generic exit handlers (0087F8->CA8C, 008848->CAD0). DESIGN REVERSAL of s223:
 the toilet IS a level exit, so obj2 completes it => the 00882A mode commit advances BOTH
@@ -265,11 +273,14 @@ GO — all fixed before co-op ships.** **s222 MAINTENANCE: legacy host companion
 (boogerman_coop.c removed, adapter hooks + battery suite + fixtures removed); coop2 is THE
 co-op mode, armed by the launcher CO-OP toggle ([coop] mode=1); ~70GB historical captures
 cleaned (site-generator inputs kept). LOW-PRIORITY polish queued: F-021 cape colors per
-health, F-022 P2 distinct look.** **NEXT after s224: f5 user play re-gate (F-024 toilet
-re-test: P2 DOWN flush warps both players and P2 keeps control in the new level) + F-017
-remainder C2 jump-pad (restore 009396->CCCA + 009382 #CC72 guard stub) / C3 checkpoint
-(needs runtime capture); then F-017 closes and co-op ships (f7).** See
-FEEDBACK F-016/017/018/019/020/021/022/023/024 + 3f f6 + SESSIONS s213-s224.
+health, F-022 P2 distinct look.** **NEXT after s225: (1) FIX F-025 — spawn obj2 at/near
+P1's actual post-transition spawn (the stub re-creation currently uses the level default
+start, so a RETURN transition leaves obj2 off-screen while P1 is at the return point);
+harness-verify with a return-transition probe + battery Win+Linux, then f5 user play
+re-gate (flush to sewers AND back, P2 visible both ways). (2) F-017 remainder C2 jump-pad
+(restores 009396->CCCA + 009382 #CC72 guard stub) / C3 checkpoint (needs runtime capture);
+then F-017 closes and co-op ships (f7).** See
+FEEDBACK F-016/017/018/019/020/021/022/023/024/025 + 3f f6 + SESSIONS s213-s225.
 
 **USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before
 anything else proceeds — F-011 reopen residual (missing/scattered parts on
