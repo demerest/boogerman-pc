@@ -7683,3 +7683,78 @@ insertion code is a no-op safety net).
     both-dimension far-distance teleport safety, battery Win+Linux, f5 re-gate; then
     F-026/027/028 + C2/C3 => co-op ships (f7).
 
+## s228 — F-025 RETURN-transition P2 off-screen FIXED (obj2 spawn tracks P1) + far-distance teleport safety guard IMPLEMENTED
+
+  * Scope (ROADMAP Next Work s227): implement F-025 (obj2 post-transition spawn tracks P1)
+    + the user's far-distance P2->P1 teleport safety (BOTH dims, s227) as an EXTRA guard,
+    NOT the fix. Harness-verify (return probe + battery Win+Linux), then f5 user play
+    re-gate. Root cause PROVEN s225 (faithful replay 29551/29551 on the saved s224 exe BUILD
+    7b56b114): the stub re-creates obj2 after a transition wipe but reads the FROZEN
+    install-time spawn words $034200/02 (poked once at install = P1 config FF0A58+$18 /
+    FF0A5A-$20) => RETURN flush obj2 at level default wx=0098 while P1 at the return point
+    wx=1378 (~4832px off-screen). RE in MAIN thread (staged probes made it directly
+    accessible — s214/s223/s224/s225 precedent; no worker needed).
+  * FIX 1 — F-025 spawn tracking (host-side, boogerman_coop2_frame; P1 untouched, OFF
+    installs nothing): track P1's LIVE worldX/worldY (FF1A24/FF1A26) into the stub spawn
+    words $034200/02 (= P1+$18 / P1-$20) EVERY gameplay frame, gated FF1A5C!=0 (the stub's
+    own create gate => P1 wx/wy valid). The frame hook fires at the $000776 instruction hook
+    IMMEDIATELY BEFORE the patched JSR to the stub's spawn scan, so the words are fresh
+    before every re-create (race-free); runs even while obj2 LOST (before the ctx scan). Env
+    GENESIS_COOP2_SPAWN_X/Y overrides skip tracking (staged-probe geometry preserved). NO
+    stub/site-table change (COOP2_SITE_COUNT stays 250; no stub PC shift — s221/s223/s224
+    stub anchors unchanged). [COOP2] ctx REFOUND marker extended with wx/wy.
+  * FIX 2 — far-distance teleport guard (EXTRA, NOT the F-025 fix): one-shot reposition of
+    obj2 to P1+$18 when |dx| > 1.5x visible WIDTH (320+2*g_ws_margin => 480/600) OR |dy| >
+    1.5x visible HEIGHT (224 => 336) — BOTH dimensions (s227 user: vertical levels). Signed
+    16-bit deltas (world coords wrap; levels <32768px). POSITION-ONLY (state words
+    preserved). boogerman_coop2_teleport_armed(): env GENESIS_COOP2_TELEPORT set ? e[0]!='0'
+    : (coop_mode==1) => launcher co-op play ON, env-armed probes INERT unless =1; =0 forces
+    off. Marker [COOP2-TELEPORT] from/to/dx/dy (cap 64). One-shot (distance clears after =>
+    not the rejected continuous tether, s219).
+  * PITFALL FOUND (s228 diag): zeroing motion/state words (+32/+34/+36/+38) around the
+    teleport STALLED obj2's idle->walk entry (P2 RIGHT held 200f, FF0504=8, resume idle
+    03038A, wx frozen 0098). A minimal position poke + teleport walks normally (wx
+    0098->0140+). The s221-style probe staging zeroing (+38/+3A) ALSO stalls idle obj2 =>
+    the teleport probe pokes position ONLY. Fix = position-only reposition; obj2 stays
+    responsive, guest ground clamp re-settles. (Which exact word gates stand/walk not
+    pinned — not needed; position-only is proven safe.)
+  * MEASURED PROOF (staged probes, fixed exe):
+    - RETURN (tools/s228-coop2-return.input, GENESIS_COOP2=1, OBJ-TL 0A58,1A24,1B84,0244,
+      0258,0284, capture-to 8600; P1 idle): stages return-to-L1 exit (resume 030958 = copy
+      of 008806, handler CA8C, dest FF0A98=1010) + return point FF0A58=1378/FF0A5A=0108. The
+      FF0A58 poke SURVIVES the L1 load (guest create reads FF0A58/5A; C3 "no gameplay
+      writer" = none during normal play, transition loads set it) => P1 re-spawns wx=1378.
+      Mode commit f6813 pc03097C FF0258 0->1 / pc030984 FF0244:=1010 -> ctx LOST -> REFOUND
+      ctx=FF1ABE resume=0312BA **wx=1390** (P1+$18) wy=0061 -> obj2 WALKS on P2 RIGHT (XMOVE
+      dir=+1 from=1390 to=14E9 p1x=1378). No HALT, no DUP. RUN_DONE frames=8601
+      state=1ccf4f89beb0865c. PRE-FIX obj2 re-created at frozen 0098 (the bug).
+    - TELEPORT ON (tools/s228-coop2-teleport.input, GENESIS_COOP2=1 + GENESIS_COOP2_TELEPORT=1,
+      OBJ-TL 1B84,1B86,1A24,1A26; P1 idle 0080/00E8): stage obj2 wx=02B0 (dx=560>480) then
+      wy=0268 (dy=384>336), position-only. [COOP2-TELEPORT] from=02B0,00E8 to=0098,00E8
+      dx=560 dy=0 (horizontal) + from=0098,0268 to=0098,00E8 dx=24 dy=384 (vertical); obj2
+      WALKS after (XMOVE dir=+1 from=0098 to=0177 p1x=0080). No HALT/DUP. RUN_DONE
+      f0a7fbb44c910e58.
+    - TELEPORT OFF (same probe, GENESIS_COOP2_TELEPORT=0): NO [COOP2-TELEPORT] marker (guard
+      inert), no HALT/DUP (obj2 at the fatal 02B0 spot dies -> shared-health P1 death/respawn,
+      clean). RUN_DONE 88a5e5891b5a3d84.
+  * BATTERY (Win then Linux, background sequential): +18 checks/platform (return 8, teleport
+    ON 7, OFF 3). Win 162 checks 158 PASS + ONLY the 4 pre-existing hybrid-drift FAILs
+    (hybrid-us-census-off/ws-on, hybrid-eu-f2024-off/ws-on — Next Work 8, NOT a regression);
+    Linux 148/148 ALL PASS. OFF f13000 hash 85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B
+    041AEE5A3227978C EXACT both platforms. s222 menu probe isolated with
+    GENESIS_COOP2_TELEPORT=0 (config-armed would arm the guard; the fatal-hazard staging
+    places obj2 560px from P1 on purpose). coop2-nodup-all-probes extended to
+    s228return/s228tp/s228tpoff (s188-s228). Logs native/captures-us/battery-win-s228.log +
+    /tmp/battery-linux-s228.log.
+  * Docs: FEEDBACK F-025 -> FIXED s228 (harness-proven; f5 user play re-gate pending) +
+    safety-request bullet IMPLEMENTED; ROADMAP CURRENT (s228) + Next Work (f5 re-gate, then
+    F-026/027/028 + C2/C3 => co-op ships f7); RAM_MAP s228; ANCHORS "f6 (s228)"; PLAY-public
+    co-op safety note (P2 reappears beside P1 after transitions + far-distance safety net).
+    Tooling: s228-coop2-return.input + s228-coop2-teleport.input (canonical battery).
+  * => Next: f5 user play re-gate for F-025 (flush to sewers AND back, P2 visible both ways)
+    + teleport safety feel. Then the s226 interaction backlog: F-026 dig garbage pile, F-027
+    stomp-breakable, F-028 stomp-enemies (027/028 may share a landing/contact root cause) +
+    F-017 C2 jump-pad (009396->CCCA + 009382 #CC72 guard stub) / C3 checkpoint (runtime
+    capture); root-cause each via its faithful replay, fix, battery, f5 re-gate => F-017
+    closes => co-op ships (f7). Polish queued: F-021 cape colors, F-022 P2 distinct look.
+

@@ -224,19 +224,27 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
-**CURRENT (s226, 2027-01-01):** the active initiative is guest-native 2P co-op
-(3f). **s226 feedback batch filed (docs-only):** F-026 dig garbage pile, F-027
-stomp-breakable, F-028 stomp-enemies (all: faithful replay matched, obj2 alive but the
-interaction has no effect; mechanism to pin at fix time) + fresh C2/C3 replay evidence;
-user also requests a far-distance P2->P1 teleport safety (>1.5x visible width OR height —
-BOTH dimensions, s227 clarification for vertical levels) to implement WITH F-025 as an
-extra guard, not as the F-025 fix. **F-025 RETURN-transition P2 off-screen
-= NEXT WORK (root cause PROVEN s225, docs-only analysis; fix next session):** after the sewers->Level 1 return flush obj2 IS
-re-created (ctx REFOUND) but the stub re-spawns it at the level DEFAULT start (wx=0098)
-while P1 spawns at the transition RETURN POINT (wx=1378) => obj2 ~4832px OFF-SCREEN left
-(camera follows P1); obj2 is alive + responsive, just invisible. Forward flushes work only
-because the spawn point there EQUALS the level start. FIX = spawn obj2 at/near P1's actual
-post-transition spawn so it is on-screen after ANY transition. **F-024 toilet-warp freeze
+**CURRENT (s228, 2027-01-01):** the active initiative is guest-native 2P co-op
+(3f). **s228 F-025 RETURN-transition P2 off-screen FIXED (host-side, harness-proven;
+f5 user play re-gate pending) + the far-distance teleport safety guard IMPLEMENTED:**
+boogerman_coop2_frame now tracks P1's LIVE worldX/worldY (FF1A24/FF1A26) into the stub
+spawn words $034200/02 (= P1+$18 / P1-$20) EVERY gameplay frame at the $000776 hook
+(immediately before the stub scan; FF1A5C!=0 = the stub's create gate), so obj2 re-creates
+BESIDE P1 after ANY transition (return/forward/death-respawn). Staged return probe: P1
+re-spawns at the return point wx=1378 (FF0A58 poke survives the L1 load), obj2 REFOUND
+wx=1390 (P1+$18), walks; no HALT/DUP. EXTRA guard (NOT the fix): one-shot teleport P2->P1
+when >1.5x visible WIDTH (480/600) OR HEIGHT (336) apart — BOTH dims (s227 vertical
+levels); position-only (state words preserved => responsive; zeroing +38/+3A stalled
+idle->walk); armed for launcher co-op ([coop] mode=1), env GENESIS_COOP2_TELEPORT=1/0 for
+probes; ON fires dx=560 + dy=384 and obj2 walks after, OFF inert. Battery +18/platform;
+site count stays 250 (no stub/site change). **s226 feedback batch filed (docs-only):**
+F-026 dig garbage pile, F-027 stomp-breakable, F-028 stomp-enemies (all: faithful replay
+matched, obj2 alive but the interaction has no effect; mechanism to pin at fix time) +
+fresh C2/C3 replay evidence. **F-025 root cause (PROVEN s225):** after the sewers->Level 1
+return flush obj2 IS re-created (ctx REFOUND) but the stub re-spawned it at the level
+DEFAULT start (wx=0098, the FROZEN install-time spawn words) while P1 spawns at the
+transition RETURN POINT (wx=1378) => obj2 ~4832px OFF-SCREEN left (camera follows P1);
+alive + responsive, just invisible. Forward flushes masked it (spawn point == level start). **F-024 toilet-warp freeze
 FIXED s224 + FORWARD USER-VERIFIED s225** ("P2 successfully flushes and both appear in the
 sewers"); the return-direction spawn bug is split to F-025. The toilet flush (P2 DOWN)
 routes obj2 into the LEVEL-EXIT family s223 left
@@ -278,20 +286,14 @@ GO — all fixed before co-op ships.** **s222 MAINTENANCE: legacy host companion
 (boogerman_coop.c removed, adapter hooks + battery suite + fixtures removed); coop2 is THE
 co-op mode, armed by the launcher CO-OP toggle ([coop] mode=1); ~70GB historical captures
 cleaned (site-generator inputs kept). LOW-PRIORITY polish queued: F-021 cape colors per
-health, F-022 P2 distinct look.** **NEXT after s226: (1) FIX F-025 — spawn obj2 at/near
-P1's actual post-transition spawn (the stub re-creation currently uses the level default
-start, so a RETURN transition leaves obj2 off-screen while P1 is at the return point);
-ALSO add the user's far-distance safety net (teleport P2 to P1 when > 1.5x the visible
-WIDTH apart horizontally OR > 1.5x the visible HEIGHT apart vertically — BOTH dimensions,
-s227 clarification for vertical levels) as an EXTRA guard, NOT as the F-025 fix;
-harness-verify with a return-transition probe + battery Win+Linux, then f5 user play
-re-gate (flush to sewers
-AND back, P2 visible both ways). (2) the s226 interaction backlog: F-026 dig garbage pile,
-F-027 stomp-breakable, F-028 stomp-enemies (F-027/028 may share a landing/contact root
-cause) + F-017 remainder C2 jump-pad (009396->CCCA + 009382 #CC72 guard stub) / C3
-checkpoint (needs runtime capture); root-cause each via its faithful replay, fix, battery,
-f5 re-gate; then F-017 closes and co-op ships (f7).** See
-FEEDBACK F-016/017/018/019/020/021/022/023/024/025/026/027/028 + 3f f6 + SESSIONS s213-s226.
+health, F-022 P2 distinct look.** **NEXT after s228: (1) f5 user play re-gate for F-025
+(flush to sewers AND back, P2 visible both ways) + the teleport safety feel. (2) the s226
+interaction backlog: F-026 dig garbage pile, F-027 stomp-breakable, F-028 stomp-enemies
+(F-027/028 may share a landing/contact root cause) + F-017 remainder C2 jump-pad
+(009396->CCCA + 009382 #CC72 guard stub) / C3 checkpoint (needs runtime capture);
+root-cause each via its faithful replay, fix, battery, f5 re-gate; then F-017 closes and
+co-op ships (f7).** See
+FEEDBACK F-016/017/018/019/020/021/022/023/024/025/026/027/028 + 3f f6 + SESSIONS s213-s228.
 
 **USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before
 anything else proceeds — F-011 reopen residual (missing/scattered parts on

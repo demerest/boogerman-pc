@@ -113,19 +113,42 @@ Keep ROMs out of report zips.
   f11333 L1->sewers (mode 24), f12683 death/respawn->L1, f20283 ->sewers, f27621 return
   flush->L1 (mode 10, the bug). The stub's post-transition obj2 re-creation uses a fixed
   spawn instead of tracking P1's actual spawn position.
-- **Status:** new — root cause proven (s225, docs-only analysis); FIX = next work (spawn
-  obj2 at/near P1's post-transition spawn so it is on-screen after ANY transition).
-- **Companion safety request (s226, user; dimensions clarified s227):** ALSO add a
-  far-distance safety net — teleport P2 to P1 when P2 is more than 1.5x the visible-area
-  WIDTH away horizontally OR more than 1.5x the visible-area HEIGHT away vertically. BOTH
-  dimensions must count (s227 user: "There are some levels that are too vertical. 1.5 x
-  both dimensions should be considered."). This is an EXTRA guard against P2 getting lost
-  off-screen, **NOT the F-025 fix** (the spawn-position remedy is the correct/intended one;
-  do not substitute the teleport for it). Distinct from the rejected continuous leash
-  (s219 camera-follows-P1 accepted): a one-shot reposition only when P2 is very far, not a
-  constant tether. Implement alongside F-025 if feasible; env/config-gated, OFF-safe.
+- **FIX (s228, host-side, P1 untouched, OFF installs nothing):** boogerman_coop2_frame now
+  tracks P1's LIVE worldX/worldY (FF1A24/FF1A26) into the stub's spawn words $034200/02
+  (= P1+$18 / P1-$20) EVERY gameplay frame, gated on FF1A5C!=0 (the stub's own create gate
+  => P1 position valid). The frame hook fires at the $000776 instruction hook immediately
+  BEFORE the stub's spawn scan, so the words are fresh before every re-create (race-free);
+  it runs even while obj2 is LOST. So after ANY transition (return, forward, death/respawn)
+  obj2 re-creates BESIDE P1, on-screen. Env GENESIS_COOP2_SPAWN_X/Y overrides still skip
+  tracking (staged-probe geometry preserved). No stub/site-table change (count stays 250);
+  the [COOP2] ctx REFOUND marker now carries wx/wy.
+- **PROOF (s228):** staged return-transition probe (s228-coop2-return.input): return point
+  FF0A58=1378 survives the L1 load => P1 re-spawns at wx=1378, obj2 REFOUND ctx=FF1ABE
+  **wx=1390** (P1+$18) beside P1, then walks on P2 RIGHT (1390->14E9). Mode commit
+  pc03097C FF0258=1 / pc030984 FF0244=1010; no HALT, no DUP; RUN_DONE 1ccf4f89beb0865c.
+  Pre-fix obj2 re-created at the frozen 0098 (~4832px off-screen). Battery +18/platform
+  (return + teleport ON/OFF). The full return feel = f5 user play re-gate (flush to sewers
+  AND back, P2 visible both ways).
+- **Status:** FIXED s228 (harness-proven staged return probe + battery); awaiting f5 user
+  play re-gate (both directions). Root cause proven s225.
+- **Companion safety request (s226, user; dimensions clarified s227) — IMPLEMENTED s228:**
+  ALSO added a far-distance safety net — teleport P2 to P1 when P2 is more than 1.5x the
+  visible-area WIDTH away horizontally OR more than 1.5x the visible-area HEIGHT away
+  vertically. BOTH dimensions count (s227 user: "There are some levels that are too vertical.
+  1.5 x both dimensions should be considered."). This is an EXTRA guard against P2 getting
+  lost off-screen, **NOT the F-025 fix** (the spawn-position remedy above is the correct/
+  intended one; the teleport does not substitute for it). Distinct from the rejected
+  continuous leash (s219 camera-follows-P1 accepted): a one-shot reposition only when P2 is
+  very far (distance clears after => not a constant tether). Implementation: signed 16-bit
+  deltas; thresholds 1.5x(320+2*g_ws_margin)=480/600 horiz, 1.5x224=336 vert; POSITION-ONLY
+  reposition to P1+$18 (state words preserved => obj2 stays responsive; s228 diag found
+  zeroing motion/state words stalled idle->walk). Armed for launcher co-op play ([coop]
+  mode=1); env-armed probes inert unless GENESIS_COOP2_TELEPORT=1 (=0 forces off, used to
+  isolate the s222 menu fatal-hazard probe). Marker [COOP2-TELEPORT]. Probe
+  s228-coop2-teleport.input: ON fires dx=560 (horizontal) + dy=384 (vertical), obj2 walks
+  after; OFF (same probe) no teleport. OFF-safe (co-op OFF => never runs).
 - **Links:** F-024 (toilet/level exit, forward user-verified), F-017 (world interaction),
-  ROADMAP 3f f6, SESSIONS s225/s226/s227.
+  ROADMAP 3f f6, SESSIONS s225/s226/s227/s228, RAM_MAP s228, ANCHORS "f6 (s228)".
 
 ### F-024 — Co-op P2 controls stop after toilet warp / flush (s223 build play-test)
 - **Reported:** 2027-01-01 (user message), playable win64 refreshed at s223, US, PC.

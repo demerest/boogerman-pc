@@ -39,7 +39,11 @@ interpreter runs your own cartridge dump at runtime.
    than single-player): a hit to EITHER character drains it, and P1 flinches,
    dies and respawns for the party while P2 keeps acting. Any power-up pickup
    powers BOTH players. Lives, throws, burps and score are shared party
-   resources; the camera follows P1. Toggle CO-OP on the menu's CO-OP row.
+   resources; the camera follows P1. P2 reappears beside P1 after every level
+   transition (toilet flush, nose warp, death/respawn). If P2 ever strays more
+   than 1.5 screen-widths OR screen-heights from P1, he is automatically
+   brought back next to P1 -- a safety net so P2 never gets lost off-screen.
+   Toggle CO-OP on the menu's CO-OP row.
    With CO-OP off the game is untouched (pixel-identical). US dump first.
    LEVEL SELECT: the game's own password resume points (25 stages). Pick a
    stage and press A or START to boot straight into that level in a few

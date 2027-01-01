@@ -329,7 +329,10 @@ grep -q 'RUN_DONE frames=' "$CAP/s221health.log"; check coop2-health-done $?
 # deterministic fatal probe; digest must match the env-armed run above.
 echo '== s222: coop2 arms from CO-OP menu (mode=1, no env) =='
 printf '[coop]\nmode = 1\n' > "$INI"
-GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1A3E,0266,1B9E,022E \
+# s228: config-armed co-op arms the far-distance teleport guard; the fatal-hazard
+# staging places obj2 560px from P1 on purpose => isolate the guard (this probe
+# tests shared health, not teleport). Env-armed probes are inert by default.
+GENESIS_COOP2_TELEPORT=0 GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1A3E,0266,1B9E,022E \
   "$E" "$U" --input-script "$R/native/tools/s221-coop2-health.input" --capture-out "$CAP/s222menu" --capture-to 8500 --capture-every 8500 > "$CAP/s222menu.log" 2>&1
 grep -q '\[COOP2\] obj2 ctx=' "$CAP/s222menu.log"; check coop2-menu-spawned $?
 grep -q 'pc=0344C0 a=FF1A3E v=000000' "$CAP/s222menu.log"; check coop2-menu-fatal-pool $?
@@ -397,9 +400,59 @@ if grep -q '\[COOP2-DUP\]' "$CAP/s224exit.log"; then nd=1; else nd=0; fi
 check coop2-exit-nodup $nd
 grep -q 'RUN_DONE frames=' "$CAP/s224exit.log"; check coop2-exit-done-run $?
 
+# s228 F-025: RETURN-transition obj2 spawn tracks P1 (mirrors Win). Pre-s228 the
+# stub re-created obj2 at the FROZEN install spawn words (level default) after a
+# transition wipe => a RETURN left obj2 ~4832px off-screen while P1 spawned at the
+# return point (s225). s228 tracks P1's live position into $034200/02 every gameplay
+# frame at the $000776 hook (before the stub scan; FF1A5C!=0 = the stub create gate).
+# Probe stages return-to-L1 (dest FF0A98=1010) + return point FF0A58=1378 => P1 at
+# 1378, obj2 REFOUND wx=1390 (P1+$18) beside P1, walks.
+echo '== s228 F-025: coop2 return-transition spawn tracks P1 =='
+GENESIS_COOP2=1 GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=0A58,1A24,1B84,0244,0258,0284 \
+  "$E" "$U" --input-script "$R/native/tools/s228-coop2-return.input" --capture-out "$CAP/s228return" --capture-to 8600 --capture-every 8600 > "$CAP/s228return.log" 2>&1
+grep -E 'COOP2' "$CAP/s228return.log" | head -8
+grep -q '\[COOP2\] obj2 ctx=' "$CAP/s228return.log"; check coop2-return-spawned $?
+grep -q 'pc=03097C a=FF0258 v=000001' "$CAP/s228return.log"; check coop2-return-commit $?
+grep -q 'pc=030984 a=FF0244 v=001010' "$CAP/s228return.log"; check coop2-return-mode $?
+grep -q '\[COOP2\] ctx REFOUND.*wx=1390' "$CAP/s228return.log"; check coop2-return-refound-near-p1 $?
+grep -q '\[COOP2-XMOVE\] dir=+1 from=1390' "$CAP/s228return.log"; check coop2-return-responsive $?
+if grep -q 'HALT st=' "$CAP/s228return.log"; then nh=1; else nh=0; fi
+check coop2-return-nohalt $nh
+if grep -q '\[COOP2-DUP\]' "$CAP/s228return.log"; then nd=1; else nd=0; fi
+check coop2-return-nodup $nd
+grep -q 'RUN_DONE frames=8601 state=1ccf4f89beb0865c' "$CAP/s228return.log"; check coop2-return-done-run $?
+
+# s228 F-025 EXTRA safety guard (NOT the spawn fix): far-distance P2->P1 teleport,
+# BOTH dims (1.5x visible WIDTH 320=480 horiz OR 1.5x HEIGHT 224=336 vert; s227).
+# One-shot reposition; armed via GENESIS_COOP2_TELEPORT=1 (env-armed inert default;
+# launcher co-op arms via [coop] mode=1). Position-only (state words preserved =>
+# responsive). OFF contrast: TELEPORT=0 => no teleport marker.
+echo '== s228 F-025: coop2 far-distance teleport guard (ON, both dims) =='
+GENESIS_COOP2=1 GENESIS_COOP2_TELEPORT=1 GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1B84,1B86,1A24,1A26 \
+  "$E" "$U" --input-script "$R/native/tools/s228-coop2-teleport.input" --capture-out "$CAP/s228tp" --capture-to 8600 --capture-every 8600 > "$CAP/s228tp.log" 2>&1
+grep -E 'COOP2-TELEPORT|COOP2-XMOVE' "$CAP/s228tp.log" | head -4
+grep -q '\[COOP2\] obj2 ctx=' "$CAP/s228tp.log"; check coop2-teleport-spawned $?
+grep -q '\[COOP2-TELEPORT\] from=02B0,00E8 to=0098,00E8 dx=560 dy=0' "$CAP/s228tp.log"; check coop2-teleport-horizontal $?
+grep -q '\[COOP2-TELEPORT\] from=0098,0268 to=0098,00E8 dx=24 dy=384' "$CAP/s228tp.log"; check coop2-teleport-vertical $?
+grep -q '\[COOP2-XMOVE\] dir=+1 from=0098' "$CAP/s228tp.log"; check coop2-teleport-responsive $?
+if grep -q 'HALT st=' "$CAP/s228tp.log"; then nh=1; else nh=0; fi
+check coop2-teleport-nohalt $nh
+if grep -q '\[COOP2-DUP\]' "$CAP/s228tp.log"; then nd=1; else nd=0; fi
+check coop2-teleport-nodup $nd
+grep -q 'RUN_DONE frames=8601 state=f0a7fbb44c910e58' "$CAP/s228tp.log"; check coop2-teleport-done-run $?
+
+echo '== s228 F-025: coop2 teleport guard OFF (env-armed inert) =='
+GENESIS_COOP2=1 GENESIS_COOP2_TELEPORT=0 GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1B84,1B86 \
+  "$E" "$U" --input-script "$R/native/tools/s228-coop2-teleport.input" --capture-out "$CAP/s228tpoff" --capture-to 8600 --capture-every 8600 > "$CAP/s228tpoff.log" 2>&1
+if grep -q '\[COOP2-TELEPORT\]' "$CAP/s228tpoff.log"; then ti=1; else ti=0; fi
+check coop2-teleport-off-inert $ti
+if grep -q 'HALT st=' "$CAP/s228tpoff.log"; then nh=1; else nh=0; fi
+check coop2-teleport-off-nohalt $nh
+grep -q 'RUN_DONE frames=8601 state=88a5e5891b5a3d84' "$CAP/s228tpoff.log"; check coop2-teleport-off-done-run $?
+
 echo '== s223 F-023: no duplicate obj2 in any coop2 probe =='
 dup=0
-for lg in "$CAP/s188lcg.log" "$CAP/s188lcp.log" "$CAP/s189loco.log" "$CAP/s190anim.log" "$CAP/s212act.log" "$CAP/s218f016.log" "$CAP/s220f017.log" "$CAP/s221health.log" "$CAP/s222menu.log" "$CAP/s223door.log" "$CAP/s224exit.log"; do
+for lg in "$CAP/s188lcg.log" "$CAP/s188lcp.log" "$CAP/s189loco.log" "$CAP/s190anim.log" "$CAP/s212act.log" "$CAP/s218f016.log" "$CAP/s220f017.log" "$CAP/s221health.log" "$CAP/s222menu.log" "$CAP/s223door.log" "$CAP/s224exit.log" "$CAP/s228return.log" "$CAP/s228tp.log" "$CAP/s228tpoff.log"; do
   grep -q '\[COOP2-DUP\]' "$lg" && dup=1
 done
 [ "$dup" = "0" ]; check coop2-nodup-all-probes $?

@@ -866,6 +866,54 @@ boogerman_coop2_sites.h). `coop2-nodup-all-probes` now includes s224exit.log (s1
 Battery +10 checks/platform (Win 134->144, Linux 120->130). No stub PC shift (site overrides
 only + host C marker); the s221/s223 stub anchors unchanged. OFF-hash contract unchanged.
 
+## Co-op guest-native object 2 f6 (s228 — F-025 return-transition spawn + far-distance teleport guard)
+
+User play-test of the s224 build (2027-01-01): forward flush to sewers works (both appear),
+but flushing BACK to Level 1 leaves P2 invisible. Faithful replay
+(logs_back_from_sewers_P2_not_spawns.zip, 29551 exec) matched ALL on the saved s224 exe
+(BUILD 7b56b114); ROOT CAUSE proven s225: obj2 IS re-created after the return (ctx LOST ->
+REFOUND FF1ABE) but the stub used the FROZEN install-time spawn words ($034200/02, poked
+once at install = P1 config FF0A58+$18 / FF0A5A-$20) => obj2 at the level DEFAULT start
+wx=0098 while P1 re-spawns at the transition RETURN POINT wx=1378 (~4832px off-screen left;
+camera follows P1). Forward flushes masked it (spawn point == level start).
+FIX (host-side; P1 untouched; OFF installs nothing):
+- boogerman_coop2_frame tracks P1's LIVE worldX/worldY (FF1A24/FF1A26) into the stub spawn
+  words $034200/02 (= P1+$18 / P1-$20) EVERY gameplay frame, gated on FF1A5C!=0 (the stub's
+  own create gate => P1 wx/wy valid). The $000776 instruction hook runs immediately BEFORE
+  the stub's spawn scan, so the words are fresh before every re-create (race-free). Runs
+  even when obj2 is LOST. Env GENESIS_COOP2_SPAWN_X/Y overrides skip tracking (staged-probe
+  geometry preserved). No stub/site change (COOP2_SITE_COUNT stays 250; no stub PC shift).
+  REFOUND marker now carries wx/wy.
+- EXTRA safety guard (NOT the spawn fix): one-shot teleport of obj2 to P1+$18 when
+  |dx| > 1.5x visible WIDTH (320+2*g_ws_margin => 480/600) OR |dy| > 1.5x visible HEIGHT
+  (224 => 336) — BOTH dims (s227 user: vertical levels). Signed 16-bit deltas (world coords
+  wrap). Position-only reposition (state words preserved => obj2 stays responsive; s228
+  diag: zeroing +38/+3A stalled idle->walk). Armed for launcher co-op ([coop] mode=1);
+  env-armed probes inert unless GENESIS_COOP2_TELEPORT=1; =0 forces off (s222 menu
+  fatal-hazard isolation). Marker [COOP2-TELEPORT] from/to/dx/dy (cap 64).
+Probe `tools/s228-coop2-return.input` (GENESIS_COOP2=1, OBJ-TL 0A58,1A24,1B84,0244,0258,0284,
+capture-to 8600; P1 idle): stages return-to-L1 exit (resume 030958, handler CA8C, dest
+FF0A98=1010) + return point FF0A58=1378/FF0A5A=0108. P1 re-spawns at 1378 (guest create reads
+FF0A58/5A; the poke SURVIVES the L1 load), obj2 REFOUND wx=1390 beside P1, walks.
+Deterministic (RUN_DONE state 1ccf4f89beb0865c):
+- `coop2-return-spawned` / `-commit` (pc=03097C FF0258=1) / `-mode` (pc=030984 FF0244=1010).
+- `coop2-return-refound-near-p1`: `[COOP2] ctx REFOUND ... wx=1390` (KEY fix proof; pre-fix 0098).
+- `coop2-return-responsive`: `[COOP2-XMOVE] dir=+1 from=1390`; `-nohalt` / `-nodup` / `-done-run`.
+Probe `tools/s228-coop2-teleport.input` (GENESIS_COOP2=1 + GENESIS_COOP2_TELEPORT=1, OBJ-TL
+1B84,1B86,1A24,1A26, capture-to 8600; P1 idle at 0080/00E8): stage obj2 wx=02B0 (dx=560>480)
+then wy=0268 (dy=384>336); position-only pokes (NO state zeroing). RUN_DONE f0a7fbb44c910e58:
+- `coop2-teleport-horizontal`: `[COOP2-TELEPORT] from=02B0,00E8 to=0098,00E8 dx=560 dy=0`.
+- `coop2-teleport-vertical`: `[COOP2-TELEPORT] from=0098,0268 to=0098,00E8 dx=24 dy=384`.
+- `coop2-teleport-responsive`: `[COOP2-XMOVE] dir=+1 from=0098` (walks after teleport);
+  `-spawned` / `-nohalt` / `-nodup` / `-done-run`.
+OFF contrast (GENESIS_COOP2_TELEPORT=0, same probe): `coop2-teleport-off-inert` (NO teleport
+marker), `-off-nohalt`, `-off-done-run` (RUN_DONE 88a5e5891b5a3d84). s222 menu probe sets
+GENESIS_COOP2_TELEPORT=0 (config-armed isolation; fatal staging places obj2 560px from P1).
+`coop2-nodup-all-probes` now includes s228return/s228tp/s228tpoff (s188-s228).
+Battery +18 checks/platform (Win 144->162, Linux 130->148). No stub PC shift; s221/s223/s224
+stub anchors unchanged. OFF-hash contract unchanged (co-op OFF => install never runs).
+Full return-transition feel = f5 user play re-gate (flush to sewers AND back, P2 visible both ways).
+
 ## F-014 diagnosis + P2 device arm (s191)
 
 User play-test of the s190 build (2026-12-25): P2 unresponsive, P1 anim

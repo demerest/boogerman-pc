@@ -214,6 +214,21 @@ int boogerman_coop2_active(void) {
     return (g_app_config.coop_mode == 1 || s_env) && !g_genesis_pal;
 }
 
+/* s228 F-025 far-distance safety guard arming. ON for launcher co-op play
+ * ([coop] mode=1, the config gate); env-armed probes/battery (GENESIS_COOP2=1,
+ * coop_mode=0) stay INERT unless GENESIS_COOP2_TELEPORT=1 explicitly arms them.
+ * GENESIS_COOP2_TELEPORT=0 forces OFF (probe isolation: the s221/s222 fatal-
+ * hazard staging places obj2 >1.5 screens from P1 on purpose). Cached once. */
+static int boogerman_coop2_teleport_armed(void) {
+    static int s_armed = -1;
+    if (s_armed < 0) {
+        const char *e = getenv("GENESIS_COOP2_TELEPORT");
+        if (e) s_armed = (e[0] != '0');
+        else   s_armed = (g_app_config.coop_mode == 1);
+    }
+    return s_armed;
+}
+
 void boogerman_coop2_install(void) {
     if (s_installed) return;
     if (!boogerman_coop2_active()) return;
@@ -504,6 +519,29 @@ void boogerman_coop2_frame(void) {
     }
     if (!gameplay) return;
 
+    /* s228 F-025: track P1's LIVE position into the stub's spawn words so ANY
+     * post-transition re-create lands obj2 beside P1. The stub reads $034200/02
+     * at create ($002CDA, D7=FFFF); pre-s228 the host poked them ONLY at install,
+     * so a RETURN transition re-created obj2 at the frozen install words (level
+     * default start) while P1 re-spawned at the transition return point => obj2
+     * ~4832px off-screen (s225 proven). This hook runs at $000776 immediately
+     * BEFORE the stub's spawn scan, and FF1A5C!=0 is the stub's own create gate
+     * (P1 frame-table ready => P1 wx/wy already written by create), so the words
+     * are fresh before every re-create — race-free. Runs even when obj2 is LOST
+     * (below). Env SPAWN_X/Y overrides keep their staged geometry (probes). */
+    static int s_spawn_override = -1;
+    if (s_spawn_override < 0)
+        s_spawn_override = (getenv("GENESIS_COOP2_SPAWN_X") ||
+                            getenv("GENESIS_COOP2_SPAWN_Y")) ? 1 : 0;
+    if (!s_spawn_override && glue_peek32(0x00FF1A5C) != 0) {
+        uint16_t sx = (uint16_t)(glue_peek16(0x00FF1A24) + 0x18);  /* P1 X + 24px */
+        uint16_t sy = (uint16_t)(glue_peek16(0x00FF1A26) - 0x20);  /* 32px above P1 */
+        g_rom[COOP2_SPAWN_XW]     = (uint8_t)(sx >> 8);
+        g_rom[COOP2_SPAWN_XW + 1] = (uint8_t)(sx & 0xFF);
+        g_rom[COOP2_SPAWN_YW]     = (uint8_t)(sy >> 8);
+        g_rom[COOP2_SPAWN_YW + 1] = (uint8_t)(sy & 0xFF);
+    }
+
     /* Locate obj2 by its cave resume PC (unique: P1 resumes live in the
      * original cluster, the legacy companion's are below the copy range).
      * s223 F-023: while obj2 runs an ORIGINAL ROM handler (s216-restored rope
@@ -549,7 +587,10 @@ void boogerman_coop2_frame(void) {
      * the re-detection (new ctx) so a transition's obj2 survival is provable. */
     if (s_lost) {
         s_lost = 0;
-        fprintf(stderr, "[COOP2] ctx REFOUND ctx=%06X resume=%06X\n", ctx, glue_peek32(ctx + 4));
+        /* s228 F-025: carry wx/wy so a re-create's spawn position is provable
+         * (obj2 must land beside P1, not at the frozen level-default words). */
+        fprintf(stderr, "[COOP2] ctx REFOUND ctx=%06X resume=%06X wx=%04X wy=%04X\n",
+                ctx, glue_peek32(ctx + 4), glue_peek16(ctx + 0x16), glue_peek16(ctx + 0x18));
     }
 
     /* s209 f6 hardening (s210 worker): the mode-commit arena reset $002F38 wipes
@@ -564,6 +605,48 @@ void boogerman_coop2_frame(void) {
     {
         uint16_t b0 = glue_peek16(ctx + 0x40);
         if (b0 != 0xFFFF && b0 > 0x0074) glue_poke16(ctx + 0x40, 0x001E);
+    }
+
+    /* s228 F-025 EXTRA safety guard (NOT the spawn fix): one-shot reposition of
+     * obj2 to P1 when separated by > 1.5x the visible WIDTH horizontally OR
+     * > 1.5x the visible HEIGHT vertically -- BOTH dimensions count (some levels
+     * are very vertical, s227 user clarification). Distinct from the rejected
+     * continuous leash (s219 camera-follows-P1 accepted): fires only when very
+     * far, then the distance clears, so it is not a constant tether. Signed
+     * 16-bit deltas (world coords wrap; levels are < 32768 px tall/wide). Only
+     * position + motion are reset; the guest ground clamp re-settles obj2 and
+     * its state machine continues. Env/config-gated; co-op OFF => never runs. */
+    if (boogerman_coop2_teleport_armed() && glue_peek32(0x00FF1A5C) != 0) {
+        uint16_t p1x = glue_peek16(0x00FF1A24);
+        uint16_t p1y = glue_peek16(0x00FF1A26);
+        uint16_t ox  = glue_peek16(ctx + 0x16);
+        uint16_t oy  = glue_peek16(ctx + 0x18);
+        int dx = (int)(int16_t)(ox - p1x);
+        int dy = (int)(int16_t)(oy - p1y);
+        int visW = 320 + 2 * g_ws_margin;     /* 320 (4:3) / 400 (WS margin 40) */
+        int thrX = visW + visW / 2;           /* 1.5x: 480 / 600 */
+        int thrY = 224 + 224 / 2;             /* 336 */
+        if (dx < 0) dx = -dx;
+        if (dy < 0) dy = -dy;
+        if (dx > thrX || dy > thrY) {
+            static int s_tp_emits;
+            uint16_t nx = (uint16_t)(p1x + 0x18);
+            /* Position-only reposition (preserve state words). s228 diagnostic:
+             * zeroing the motion/state words around the teleport stalled obj2's
+             * idle->walk entry (RIGHT held 200f, FF0504=8, resume idle 03038A, wx
+             * frozen); a minimal position poke + teleport walks normally (wx
+             * 0098->0140+). A far obj2 is repositioned, not killed -- keeping its
+             * state words stays responsive; the guest ground clamp re-settles the
+             * new position and any carried velocity decays naturally. */
+            glue_poke16(ctx + 0x16, nx);      /* beside P1 (install X offset) */
+            glue_poke16(ctx + 0x18, p1y);     /* same ground row as P1 */
+            if (s_tp_emits < 64) {
+                s_tp_emits++;
+                fprintf(stderr,
+                        "[COOP2-TELEPORT] from=%04X,%04X to=%04X,%04X dx=%d dy=%d\n",
+                        ox, oy, nx, p1y, dx, dy);
+            }
+        }
     }
 
     /* s195 F-014 symptom 3 experiment (inert default): obj2's art-state words

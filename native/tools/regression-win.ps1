@@ -597,6 +597,10 @@ echo '== s222: coop2 arms from CO-OP menu (mode=1, no env) =='
 Set-Content -Path $ini -Value "[coop]`nmode = 1`n" -Encoding ASCII
 $env:GENESIS_RUN_DONE = '1'
 $env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '1A3E,0266,1B9E,022E'
+# s228: config-armed co-op would arm the far-distance teleport guard; the fatal-
+# hazard staging places obj2 560px from P1 on purpose, so isolate the guard here
+# (this probe tests shared health, not the teleport). Env-armed probes are inert.
+$env:GENESIS_COOP2_TELEPORT = '0'
 & $E $U --input-script "$nat\tools\s221-coop2-health.input" --capture-out "$cap\s222menu" --capture-to 8500 --capture-every 8500 > "$cap\s222menu.log" 2>&1
 Check 'coop2-menu-spawned' ([bool](Select-String -Path "$cap\s222menu.log" -Pattern '\[COOP2\] obj2 ctx='))
 Check 'coop2-menu-fatal-pool' ([bool](Select-String -Path "$cap\s222menu.log" -Pattern 'pc=0344C0 a=FF1A3E v=000000'))
@@ -679,9 +683,69 @@ Check 'coop2-exit-nodup' (-not [bool](Select-String -Path "$cap\s224exit.log" -P
 Check 'coop2-exit-done-run' ([bool](Select-String -Path "$cap\s224exit.log" -Pattern 'RUN_DONE frames='))
 ClearGenesisEnv
 
+# s228 F-025: RETURN-transition obj2 spawn tracks P1 (the off-screen bug). The
+# stub re-creates obj2 after a transition wipe; pre-s228 it used the FROZEN install
+# spawn words (level default start), so a RETURN left obj2 ~4832px off-screen while
+# P1 spawned at the transition return point (s225 proven). s228 tracks P1's LIVE
+# position into the spawn words $034200/02 every gameplay frame at the $000776 hook
+# (immediately before the stub scan; FF1A5C!=0 = the stub's own create gate, so the
+# words are fresh before every re-create). Probe stages a return-to-L1 exit (dest
+# FF0A98=1010) with return point FF0A58=1378/FF0A5A=0108: P1 re-spawns at 1378 (the
+# guest create reads FF0A58/5A), obj2 REFOUND at wx=1390 (P1+$18) BESIDE P1, walks.
+echo '== s228 F-025: coop2 return-transition spawn tracks P1 =='
+$env:GENESIS_COOP2 = '1'
+$env:GENESIS_RUN_DONE = '1'
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '0A58,1A24,1B84,0244,0258,0284'
+& $E $U --input-script "$nat\tools\s228-coop2-return.input" --capture-out "$cap\s228return" --capture-to 8600 --capture-every 8600 > "$cap\s228return.log" 2>&1
+Show "$cap\s228return.log" 'COOP2' 8
+Check 'coop2-return-spawned' ([bool](Select-String -Path "$cap\s228return.log" -Pattern '\[COOP2\] obj2 ctx='))
+Check 'coop2-return-commit' ([bool](Select-String -Path "$cap\s228return.log" -Pattern 'pc=03097C a=FF0258 v=000001'))
+Check 'coop2-return-mode' ([bool](Select-String -Path "$cap\s228return.log" -Pattern 'pc=030984 a=FF0244 v=001010'))
+# KEY fix proof: obj2 re-created BESIDE P1 (wx=1390), not the frozen default 0098.
+Check 'coop2-return-refound-near-p1' ([bool](Select-String -Path "$cap\s228return.log" -Pattern '\[COOP2\] ctx REFOUND.*wx=1390'))
+Check 'coop2-return-responsive' ([bool](Select-String -Path "$cap\s228return.log" -Pattern '\[COOP2-XMOVE\] dir=\+1 from=1390'))
+Check 'coop2-return-nohalt' (-not [bool](Select-String -Path "$cap\s228return.log" -Pattern 'HALT st='))
+Check 'coop2-return-nodup' (-not [bool](Select-String -Path "$cap\s228return.log" -Pattern '\[COOP2-DUP\]'))
+Check 'coop2-return-done-run' ([bool](Select-String -Path "$cap\s228return.log" -Pattern 'RUN_DONE frames=8601 state=1ccf4f89beb0865c'))
+ClearGenesisEnv
+
+# s228 F-025 EXTRA safety guard (NOT the spawn fix): far-distance P2->P1 teleport,
+# BOTH dimensions (1.5x visible WIDTH 320=480 horiz OR 1.5x HEIGHT 224=336 vert;
+# s227 user clarification for vertical levels). One-shot reposition (distance clears
+# after), distinct from the rejected continuous leash. Armed via GENESIS_COOP2_TELEPORT=1
+# (env-armed runs inert by default; launcher co-op play arms via [coop] mode=1).
+# Position-only reposition preserves state words => obj2 stays responsive (s228 diag:
+# zeroing +38/+3A stalled idle->walk). OFF contrast: TELEPORT=0 => no teleport marker.
+echo '== s228 F-025: coop2 far-distance teleport guard (ON, both dims) =='
+$env:GENESIS_COOP2 = '1'
+$env:GENESIS_COOP2_TELEPORT = '1'
+$env:GENESIS_RUN_DONE = '1'
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '1B84,1B86,1A24,1A26'
+& $E $U --input-script "$nat\tools\s228-coop2-teleport.input" --capture-out "$cap\s228tp" --capture-to 8600 --capture-every 8600 > "$cap\s228tp.log" 2>&1
+Show "$cap\s228tp.log" 'COOP2-TELEPORT|COOP2-XMOVE' 4
+Check 'coop2-teleport-spawned' ([bool](Select-String -Path "$cap\s228tp.log" -Pattern '\[COOP2\] obj2 ctx='))
+Check 'coop2-teleport-horizontal' ([bool](Select-String -Path "$cap\s228tp.log" -Pattern '\[COOP2-TELEPORT\] from=02B0,00E8 to=0098,00E8 dx=560 dy=0'))
+Check 'coop2-teleport-vertical' ([bool](Select-String -Path "$cap\s228tp.log" -Pattern '\[COOP2-TELEPORT\] from=0098,0268 to=0098,00E8 dx=24 dy=384'))
+Check 'coop2-teleport-responsive' ([bool](Select-String -Path "$cap\s228tp.log" -Pattern '\[COOP2-XMOVE\] dir=\+1 from=0098'))
+Check 'coop2-teleport-nohalt' (-not [bool](Select-String -Path "$cap\s228tp.log" -Pattern 'HALT st='))
+Check 'coop2-teleport-nodup' (-not [bool](Select-String -Path "$cap\s228tp.log" -Pattern '\[COOP2-DUP\]'))
+Check 'coop2-teleport-done-run' ([bool](Select-String -Path "$cap\s228tp.log" -Pattern 'RUN_DONE frames=8601 state=f0a7fbb44c910e58'))
+ClearGenesisEnv
+
+echo '== s228 F-025: coop2 teleport guard OFF (env-armed inert) =='
+$env:GENESIS_COOP2 = '1'
+$env:GENESIS_COOP2_TELEPORT = '0'
+$env:GENESIS_RUN_DONE = '1'
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '1B84,1B86'
+& $E $U --input-script "$nat\tools\s228-coop2-teleport.input" --capture-out "$cap\s228tpoff" --capture-to 8600 --capture-every 8600 > "$cap\s228tpoff.log" 2>&1
+Check 'coop2-teleport-off-inert' (-not [bool](Select-String -Path "$cap\s228tpoff.log" -Pattern '\[COOP2-TELEPORT\]'))
+Check 'coop2-teleport-off-nohalt' (-not [bool](Select-String -Path "$cap\s228tpoff.log" -Pattern 'HALT st='))
+Check 'coop2-teleport-off-done-run' ([bool](Select-String -Path "$cap\s228tpoff.log" -Pattern 'RUN_DONE frames=8601 state=88a5e5891b5a3d84'))
+ClearGenesisEnv
+
 echo '== s223 F-023: no duplicate obj2 in any coop2 probe =='
 $dupany = $false
-foreach ($lg in @("$cap\s188cg.log","$cap\s188cp.log","$cap\s189lo.log","$cap\s190anim.log","$cap\s212act.log","$cap\s218f016.log","$cap\s220f017.log","$cap\s221health.log","$cap\s222menu.log","$cap\s223door.log","$cap\s224exit.log")) {
+foreach ($lg in @("$cap\s188cg.log","$cap\s188cp.log","$cap\s189lo.log","$cap\s190anim.log","$cap\s212act.log","$cap\s218f016.log","$cap\s220f017.log","$cap\s221health.log","$cap\s222menu.log","$cap\s223door.log","$cap\s224exit.log","$cap\s228return.log","$cap\s228tp.log","$cap\s228tpoff.log")) {
     if (Select-String -Path $lg -Pattern '\[COOP2-DUP\]') { $dupany = $true }
 }
 Check 'coop2-nodup-all-probes' (-not $dupany)

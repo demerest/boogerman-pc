@@ -1,0 +1,54 @@
+# s228 F-025 probe: RETURN-transition obj2 spawn tracks P1 (the off-screen bug).
+# Env GENESIS_COOP2=1 (teleport guard inert: env-armed). P1 idle throughout.
+# Prefix = s224 stable (attract -> START -> crawl -> mode 0x10 field); coop2
+# installs after 120 stable gameplay frames, obj2 spawns ctx FF1B6E at the
+# install words (X=0098). This probe stages a RETURN-to-Level-1 exit on obj2
+# (resume 030958 = copy of the 008806 exit wait loop, handler CA8C) with the
+# destination mode FF0A98=1010 (L1) AND a non-default return point FF0A58=1378
+# / FF0A5A=0108. The guest create reads FF0A58/5A for P1's re-spawn (RAM_MAP C3),
+# so P1 re-spawns at wx=1378 (the s225 real-replay return geometry), NOT the L1
+# default start 0080. The mode commit (00882A copy 03097C/030984) wipes the arena
+# (ctx LOST); the stub re-creates obj2 (ctx REFOUND).
+# PRE-FIX (s224): obj2 re-created at the FROZEN install words wx=0098 while P1 at
+# 1378 => ~4832px off-screen (F-025). POST-FIX (s228): the host tracks P1's live
+# position into the spawn words $034200/02 every gameplay frame at the $000776
+# hook (immediately before the stub scan; FF1A5C!=0 = the stub's create gate), so
+# obj2 re-creates at wx=1390 (P1 1378 + $18) BESIDE P1, then walks on P2 RIGHT.
+# Taps (env): GENESIS_OBJ_TL_ADDRS=0A58,1A24,1B84,0244,0258,0284.
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+# settle window: install (120f stable) + stub spawn + fall + 8f episode
+WAIT 500
+# stage the RETURN exit on obj2 (ctx FF1B6E): return point + destination L1 +
+# ground wy + zero vel/imp + hit gate off, handler CA8C, done=0, resume wait loop.
+WRITE_RAM16 0xFF0A58 0x1378
+WRITE_RAM16 0xFF0A5A 0x0108
+WRITE_RAM16 0xFF0A98 0x1010
+WRITE_RAM16 0xFF1B86 0x00E8
+WRITE_RAM16 0xFF1BA4 0x0000
+WRITE_RAM16 0xFF1BA6 0x0000
+WRITE_RAM16 0xFF1BA8 0x0000
+WRITE_RAM16 0xFF1B9A 0x0000
+WRITE_RAM32 0xFF1BB6 0x0000CA8C
+WRITE_RAM16 0xFF1BBA 0x0000
+WRITE_RAM32 0xFF1B72 0x00030958
+# exit anim + mode commit + transition + 120f stable + obj2 re-create + margin
+WAIT 900
+# responsiveness in the returned level (obj2 beside P1 at 1390)
+PLAYER 2
+HOLD RIGHT
+WAIT 120
+RELEASE RIGHT
+WAIT 60
+# idle tail for resume-PC taps
+WAIT 300
+PLAYER 1
+WAIT 2
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints.

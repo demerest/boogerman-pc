@@ -3486,3 +3486,41 @@ BUILD fd670a18). P2 DOWN at the toilet (flush) froze obj2 at wx=11A8 from f14575
   LEFT/RIGHT (121 distinct wx), no HALT, no DUP.
 - SITES: 2 CONT_IDLE->CONT_OVERRIDE (0087F8->CA8C, 008848->CAD0); count stays 250,
   CONT_IDLE 13->11, CONT_OVERRIDE 36->38. Probe s224-coop2-exit.input RUN_DONE 8bd48530472cc890.
+
+## s228 (2027-01-01) — F-025 return-transition obj2 spawn tracks P1 + far-distance teleport guard
+
+Replay-proven s225 (logs_back_from_sewers_P2_not_spawns.zip, 29551 exec matched on the saved
+s224 exe BUILD 7b56b114). RETURN flush (sewers->L1) re-creates obj2 but at the level DEFAULT
+start while P1 spawns at the return point => obj2 off-screen.
+- SPAWN-WORD SOURCE: the stub ($034000) reads spawn X/Y from cave data words $034200/$034202
+  into D0/D1 and calls create $002CDA (D7=FFFF => uses D0/D1). Pre-s228 the host poked these
+  ONLY at install (boogerman_coop2_install: sx=FF0A58+$18, sy=FF0A5A-$20; env
+  GENESIS_COOP2_SPAWN_X/Y override). After a transition wipe the stub re-created obj2 at the
+  FROZEN install words. MEASURED s225: return P1 wx=1378 (pc 002D80) vs obj2 wx=0098 => ~4832px.
+- P1 RESPAWN GLOBALS: FF0A58 (spawn X) / FF0A5A (spawn Y) — the guest create reads them for
+  P1's re-spawn (C3 note). MEASURED s228: a FF0A58=1378/FF0A5A=0108 poke SURVIVES the mode-0x10
+  (L1) load => P1 re-spawns at wx=1378 (the staged return point), NOT overwritten by the L1
+  default. (C3 "no gameplay writer" = no writer during normal gameplay; transition loads set it.)
+- FIX (host, boogerman_coop2_frame): track P1 LIVE worldX/worldY (FF1A24=ctx+0x16 / FF1A26=
+  ctx+0x18) into $034200/02 (= P1+$18 / P1-$20) EVERY gameplay frame, gated FF1A5C!=0 (the
+  stub's create gate; P1 frame-table ready => wx/wy valid). The frame hook fires at the $000776
+  instruction hook IMMEDIATELY BEFORE the patched JSR to the stub => words fresh before every
+  re-create, race-free. Runs even when obj2 LOST (before the ctx scan). Env SPAWN_X/Y skip
+  tracking. No stub/site change (count stays 250). REFOUND marker extended with wx/wy.
+  MEASURED: return probe P1 wx=1378, obj2 REFOUND ctx=FF1ABE wx=1390 (P1+$18), walks 1390->14E9.
+- TELEPORT GUARD (EXTRA, not the fix): boogerman_coop2_teleport_armed() = env
+  GENESIS_COOP2_TELEPORT set ? (e[0]!='0') : (coop_mode==1). So launcher co-op play ON,
+  env-armed probes OFF unless =1; =0 forces off (s222 menu fatal-hazard isolation). When armed
+  + FF1A5C!=0 + obj2 found: dx=(int16)(obj2 wx - P1 wx), dy likewise (signed; world coords wrap,
+  levels <32768px); thrX=1.5*(320+2*g_ws_margin)=480/600, thrY=1.5*224=336; if |dx|>thrX OR
+  |dy|>thrY => glue_poke16 obj2 ctx+0x16=P1 wx+$18, ctx+0x18=P1 wy (POSITION ONLY). Marker
+  [COOP2-TELEPORT] from/to/dx/dy (cap 64). One-shot (distance clears after => not a tether).
+- POSITION-ONLY NUANCE (s228 diag): zeroing motion/state words (+32/+34/+36/+38) around the
+  teleport STALLED obj2's idle->walk entry (RIGHT held 200f, FF0504=8, resume idle 03038A, wx
+  frozen); a minimal position poke + teleport walks normally (wx 0098->0140+). The probe staging
+  also must NOT zero +38/+3A (the s221-style zeroing stalls idle obj2). Preserve state words =>
+  responsive; guest ground clamp re-settles the new position.
+- PROBES: s228-coop2-return.input RUN_DONE 1ccf4f89beb0865c (REFOUND wx=1390);
+  s228-coop2-teleport.input ON (TELEPORT=1) RUN_DONE f0a7fbb44c910e58 (dx=560 horiz + dy=384
+  vert fires, XMOVE from=0098 to=0177), OFF (TELEPORT=0) RUN_DONE 88a5e5891b5a3d84 (no teleport).
+  Battery +18/platform. Feel = f5 user play re-gate (both directions).
