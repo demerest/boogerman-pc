@@ -8168,3 +8168,33 @@ insertion code is a no-op safety net).
     checkpoint (runtime capture; logs_jump_on_checkpoint.zip 8565 exec) => F-017 closes =>
     co-op ships (f7). Polish queued: F-021 cape colors, F-022 P2 look.
 
+## s236 — play receipt: F-027/F-028 stomp USER-VERIFIED; C2 jump-pad REOPENED (NOT the stomp mechanism) + C3 checkpoint still fail
+
+  * Scope (receipt + investigation kickoff): user play-tested the s235 playable build in one
+    session (logs_s235_testing.zip; from-boot, .sav 0 B, 11270 exec; BUILD f9ae44fc git
+    2c3b3e3f70-dirty compiled Jan 2 2027 19:49:36 = the s235 playable exe, faithful-replay
+    matchable). Receipt: "+ P2 Jump on breakables work / + P2 Jump on enemies work / - P2
+    Jump on jumppad does not work / - P2 Jump on checkpoint (wooden toilet) does not work".
+  * VERIFIED: F-027 stomp-breakable + F-028 stomp-enemy USER-VERIFIED — the s235 CCCA stomp
+    fix (D1-scratch guard + 009310 airborne normalizing stub) is CORRECT for enemies/breakables.
+    Those f5 play gates CLOSE.
+  * SUPERSEDED (s233/s235 claim): "C2 jump-pad = same stomp mechanism (gate-2 CCCA)" is WRONG
+    at play level. The jump-pad STILL FAILS while enemies/breakables work => the jump-pad
+    launch is NOT the generic CCCA stomp/bounce (F700 small bounce + 36BA damage). It is a
+    distinct handler/mechanism the obj2 copy does not carry. The s235 converted-route CCCA
+    proof was on enemy/breakable targets, never an actual jump-pad — C2 was inferred, not
+    proven. C2 REOPENED.
+  * C3 checkpoint re-confirmed failing: the wooden outhouse you jump on to set a respawn
+    point (DISTINCT from the F-024/F-025 level-exit flush toilet). Both C2 + C3 are "jump on
+    object" interactions with unresolved handlers.
+  * EVIDENCE PREP (main thread): converted the receipt replay to .qwen/tmp/s236-route.input
+    (358 directives, 11270 execs) via tools/s233-replay-to-input.py; confirmed the playable
+    exe == build/Release exe (555008 B, the f9ae44fc build) so faithful replay-diagnostic
+    matches. Prior jump-pad scratch: .qwen/tmp/s233-jumppad.log / s233-jumppad-p1.log /
+    s233-gate2.py (gate-2 census).
+  * => Next: RE + runtime capture of the jump-pad launch handler + checkpoint activation
+    handler (paid DeepSeek worker, background; privacy override applies — ROM-derived).
+    Verify worker output via the harness (converted route + staged probe), fix guest-native
+    (P1 untouched, OFF installs nothing), battery Win then Linux, OFF f13000 hash EXACT,
+    docs + commit + push + playable refresh => F-017 C2/C3 close => co-op ships (f7).
+

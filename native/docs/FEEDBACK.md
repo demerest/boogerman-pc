@@ -283,9 +283,14 @@ Keep ROMs out of report zips.
   normalize checks, count 251) + dig behavioral probe. Stomp trigger feel = f5 user play
   re-gate (a repo-reproducible staged stomp probe is blocked: a frozen target above obj2
   acts as a ceiling and blocks the jump; the converted user route is the behavioral proof).
-- **Links:** F-028 (stomp enemies, SAME mechanism), F-017 C2 (jump-pad, SAME mechanism),
-  F-026 (dig, same session), ROADMAP 3f f6, SESSIONS s226/s233/s234/s235, RAM_MAP
-  s233/s234/s235, ANCHORS "f6 (s233)" / "f6 (s235)".
+- **Status:** FIXED s235 + **USER-VERIFIED s236** (2027-01-03 play receipt: "P2 Jump on
+  breakables work"). The f5 play gate for stomp-breakable is CLOSED. Evidence
+  logs_s235_testing.zip (from-boot, .sav 0 B, 11270 exec; BUILD f9ae44fc = the s235 playable
+  exe). NOTE: the SAME receipt shows the jump-pad (C2) still FAILS => the s233/s235 "C2 =
+  same stomp mechanism" inference was WRONG for the jump-pad (see F-017 C2, REOPENED s236).
+- **Links:** F-028 (stomp enemies, SAME mechanism), F-017 C2 (jump-pad, REOPENED s236 —
+  NOT the stomp mechanism), F-026 (dig, same session), ROADMAP 3f f6, SESSIONS
+  s226/s233/s234/s235/s236, RAM_MAP s233/s234/s235, ANCHORS "f6 (s233)" / "f6 (s235)".
 
 ### F-028 — Co-op P2 can't hurt/kill enemies by jumping on them (stomp)
 - **Reported:** 2027-01-01 (user message), playable win64 s224 build, US, PC.
@@ -312,11 +317,13 @@ Keep ROMs out of report zips.
   s233 guard stub had a CCR bug (move.l between cmpi/bgt => bgt wrongly skipped) AND the
   009310 airborne re-assign overwrote the original CCCA. s235 fixed both (D1-scratch guard
   + 009310 normalizing stub $034540). PROOF: converted user route shows obj2 query hit ->
-  CCCA -> bounce F700 (pc=00CCCA) at f2825/3725/5005. f5 user play re-gate pending. See
-  F-027 for the full root cause + evidence.
-- **Links:** F-027 (stomp breakable, SAME mechanism), F-017 C2 (jump-pad, SAME mechanism),
-  F-017 (burp/throw damage confirmed), F-026 (dig, same session), ROADMAP 3f f6,
-  SESSIONS s226/s233/s234/s235, RAM_MAP s233/s235, ANCHORS "f6 (s233)" / "f6 (s235)".
+  CCCA -> bounce F700 (pc=00CCCA) at f2825/3725/5005. **USER-VERIFIED s236** (2027-01-03
+  play receipt: "P2 Jump on enemies work"; logs_s235_testing.zip). The f5 play gate for
+  stomp-enemy is CLOSED. See F-027 for the full root cause + evidence.
+- **Links:** F-027 (stomp breakable, SAME mechanism), F-017 C2 (jump-pad, REOPENED s236 —
+  NOT the stomp mechanism), F-017 (burp/throw damage confirmed), F-026 (dig, same session),
+  ROADMAP 3f f6, SESSIONS s226/s233/s234/s235/s236, RAM_MAP s233/s235, ANCHORS
+  "f6 (s233)" / "f6 (s235)".
 
 ### F-025 — Co-op P2 off-screen after RETURN level transition (sewers -> Level 1 flush)
 - **Reported:** 2027-01-01 (user message), playable win64 s224 build, US, PC.
@@ -630,11 +637,13 @@ Keep ROMs out of report zips.
   DESIGN CONFIRMED user s220: **P1 IS THE HEALTH AVATAR** — P1 flinches/dies/respawns for
   either player's hit, P2 keeps acting; fatal death/respawn probe-proven; site count
   246->250). **C1 items DONE** (side effect of the hit-gate, as predicted). **C2 jump-pad
-  DONE s233, FAILED in play s234, FIXED s235** (same mechanism as F-027/F-028 stomp:
-  009396->CCCA + 009382 normalizing guard stub $034500; s235 fixed the guard CCR bug +
-  009310 airborne re-assign hazard $034540; converted-route proof CCCA bounce; f5 user
-  play re-gate pending). **REMAINING: C3 checkpoint** (handler unresolved, needs runtime
-  capture).
+  REOPENED s236** — the s233/s235 "C2 = same stomp mechanism (gate-2 CCCA)" inference is
+  DISPROVEN at play: the s235 stomp fix USER-VERIFIED for breakables/enemies (F-027/F-028)
+  but the jump-pad STILL FAILS (s236 receipt "P2 Jump on jumppad does not work"). So the
+  jump-pad launch is NOT the generic CCCA stomp/bounce — it is a distinct handler/mechanism
+  the obj2 copy does not carry (RE in progress s236). **REMAINING: C2 jump-pad + C3
+  checkpoint** (both "jump on object" interactions; handlers unresolved, runtime capture +
+  RE s236).
 - **s222 play receipt (2026-12-31):** user CONFIRMS sub-step B + C1 items: "P2 can take
   damage from enemies"; "Number of hits to die is 4 which is correct"; "P2 can pick up
   items ... everything at early level 1 was picked up correctly"; "After death P2 spawns
@@ -642,19 +651,28 @@ Keep ROMs out of report zips.
 - **s232 play observation (2027-01-02):** user found the item that REPLACES throw with spit —
   "Animation and projectile work correctly for P2." Confirms the item-driven attack swap (C1
   items + the shared-ability pipeline) works for obj2 in play.
+- **s236 play receipt (2027-01-03, logs_s235_testing.zip, BUILD f9ae44fc = s235 playable
+  exe, from-boot 11270 exec):** "+ P2 Jump on breakables work / + P2 Jump on enemies work /
+  - P2 Jump on jumppad does not work / - P2 Jump on checkpoint (wooden toilet) does not
+  work". => F-027/F-028 stomp USER-VERIFIED (CCCA mechanism correct for enemies/breakables).
+  **C2 jump-pad REOPENED**: the s235 "C2 = same stomp mechanism" claim is SUPERSEDED — the
+  jump-pad does NOT use the generic CCCA stomp/bounce (it still fails while enemies/breakables
+  work). **C3 checkpoint** (the wooden outhouse you jump on to set a respawn point — distinct
+  from the F-024/F-025 level-exit flush toilet) re-confirmed failing. Both are "jump on object"
+  interactions with handlers the obj2 copy does not carry; RE + runtime capture s236.
 - **Status:** sub-step A shared abilities + F-020 DONE s220 + USER-VERIFIED s221;
   sub-step B shared-health/hurt DONE s221 + **USER-VERIFIED s222**; C1 items DONE +
-  **USER-VERIFIED s222**. **C2 jump-pad FIXED s235** (shared stomp mechanism with
-  F-027/F-028; s233 fix failed in play s234, s235 fixed the guard CCR bug + 009310
-  airborne re-assign hazard; converted-route proof CCCA bounce; f5 user play re-gate
-  pending). REMAINING: **C3 checkpoint** — fresh s226 replay evidence provided
-  (logs_jump_on_checkpoint.zip 8565 exec; complete on the s224 build, P2 fails / P1
-  succeeds per user; handler unresolved, needs runtime capture). Low-priority polish
-  split to F-021 (cape colors per health) + F-022 (P2 distinct look).
+  **USER-VERIFIED s222**. **C2 jump-pad REOPENED s236** (s235 stomp fix verified for
+  enemies/breakables but NOT the jump-pad — distinct mechanism, RE in progress).
+  REMAINING: **C2 jump-pad + C3 checkpoint** — s236 replay evidence
+  (logs_s235_testing.zip 11270 exec on the s235 exe; earlier logs_jump_on_checkpoint.zip
+  8565 exec on the s224 build); handlers unresolved, runtime capture + RE s236.
+  Low-priority polish split to F-021 (cape colors per health) + F-022 (P2 distinct look).
 - **Links:** F-015, F-016 (fixed s218), F-020 (fart-fly, fixed s220 + verified s221),
-  F-026/F-027/F-028 (dig + stomp, fixed s233), F-021/F-022 (polish), ROADMAP f6
-  (damage/invuln d3 equiv), SESSIONS s213/s219/s220/s221/s222/s233, RAM_MAP
-  s218/s219/s220/s221/s233, ANCHORS "f6 (s221)" / "f6 (s233)".
+  F-026/F-027/F-028 (dig + stomp, fixed s233/s235 + verified s234/s236), F-021/F-022
+  (polish), ROADMAP f6 (damage/invuln d3 equiv), SESSIONS
+  s213/s219/s220/s221/s222/s233/s235/s236, RAM_MAP s218/s219/s220/s221/s233/s235,
+  ANCHORS "f6 (s221)" / "f6 (s233)" / "f6 (s235)".
 
 ### F-016 — Co-op P2 action repertoire incomplete: crouch-throw / idle / strong burp / fart (s212 play-test)
 - **Reported:** 2026-12-28 (s213 play receipt), playable win64 s212, US, PC.

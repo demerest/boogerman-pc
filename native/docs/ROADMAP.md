@@ -224,8 +224,18 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
-**CURRENT (s235, 2027-01-02):** the active initiative is guest-native 2P co-op
-(3f). **s235 STOMP FIXED (F-027/F-028/C2): the s233 stomp fix had TWO stacked bugs, found
+**CURRENT (s236, 2027-01-03):** the active initiative is guest-native 2P co-op
+(3f). **s236 play receipt: F-027/F-028 STOMP USER-VERIFIED ("P2 Jump on breakables work",
+"P2 Jump on enemies work") — the s235 CCCA stomp fix is correct for enemies/breakables;
+those f5 play gates CLOSE. BUT C2 JUMP-PAD REOPENED + C3 CHECKPOINT still fail ("P2 Jump on
+jumppad does not work", "P2 Jump on checkpoint (wooden toilet) does not work";
+logs_s235_testing.zip 11270 exec on the s235 exe f9ae44fc). The s233/s235 "C2 = same stomp
+mechanism (gate-2 CCCA)" inference is SUPERSEDED — the jump-pad launch is NOT the generic
+CCCA stomp/bounce (it fails while enemies/breakables work). C2 jump-pad + C3 checkpoint are
+distinct "jump on object" handlers the obj2 copy does not carry. NEXT = RE + runtime capture
+of the jump-pad launch handler + checkpoint activation handler (paid worker, background),
+verify via harness, fix => F-017 C2/C3 close => co-op ships (f7).**
+**s235 STOMP FIXED (F-027/F-028; C2 claim SUPERSEDED s236): the s233 stomp fix had TWO stacked bugs, found
 via stub-marker + branch-NOP isolation on the faithful user replay. (1) GUARD CCR BUG — the
 s233 normalizing guard restored D0 via move.l (a7)+,d0 BETWEEN cmpi.l #CC72 and bgt.s, which
 disturbed the branch flags (recomp lazy-CCR) so bgt wrongly SKIPPED every query hit (the
