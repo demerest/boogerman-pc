@@ -224,8 +224,25 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
-**CURRENT (s233, 2027-01-02):** the active initiative is guest-native 2P co-op
-(3f). **s233 s226 interaction backlog FIXED (worker RE + capstone + harness): F-026 DIG —
+**CURRENT (s234, 2027-01-02):** the active initiative is guest-native 2P co-op
+(3f). **s234 play receipt: F-026 DIG USER-VERIFIED ("P2 garbage digging works fine"). BUT the
+s233 stomp fix FAILED in play — "Jumps on breakables/enemies/jumppad/checkpoint don't work"
+(logs_s233_testing.zip). RETRACTED the s234 initial "airborne bypass / never reaches 009374"
+claim — it was a LOG-DECODING ERROR (OBJ-TL logs the LOW WORD of ctx+48: v=002ACC IS 032ACC=
+A97A; res= in POSE is ctx+4 not ctx+48; query PCs write no tapped address). Worker RE +
+main-thread verification on the faithful replay (ALL 12114 execs matched, obj2 FF1B6E): obj2
+runs the SAME airborne state machine as P1, sets A97A/AACE, reaches + EXECUTES the query
+009374 every descending frame; the query 003A2E is object-generic (a4-relative box, capstone-
+verified). P1 stomps (f3511 pc=009396->CCCA, f3513 bounce F700; f5355). obj2 NEVER writes CCCA
+=> query returns D0=0 every frame: NO gate-2 target box overlaps obj2's box (box shape obj2==
+P1 ±9/±0x18; enemy gate=2 confirmed; measured near-miss f5699 obj2 lands ~39px short). The
+s233 guard stub + CCCA restore are CORRECT and on the path (worker proved query-hit => CCCA
+always). OPEN QUESTION: why obj2's jumps don't overlap targets in play (positioning/physics
+vs P1) — NOT an airborne routing bug. NEXT = controlled stationary-target stomp test (prove
+obj2 stomps when overlap holds) + P1/obj2 jump-physics comparison => fix the positioning cause
+=> battery + f5 re-gate (stomp/breakable/enemy/jump-pad) + C3 checkpoint => F-017 closes =>
+co-op ships (f7).**
+**s233 s226 interaction backlog (worker RE + capstone + harness): F-026 DIG —
 the crouch entry's heap-tile (class $4E) dig continuations 008682 #B848 / 008630 #B85E were
 mis-overridden to C0 (plain crouch) in s212 => obj2 crouched on garbage heaps but never dug;
 restored the object-generic dig handlers. HARNESS-PROVEN (staged probe obj2-on-heap+DOWN =>
@@ -336,16 +353,20 @@ GO — all fixed before co-op ships.** **s222 MAINTENANCE: legacy host companion
 (boogerman_coop.c removed, adapter hooks + battery suite + fixtures removed); coop2 is THE
 co-op mode, armed by the launcher CO-OP toggle ([coop] mode=1); ~70GB historical captures
 cleaned (site-generator inputs kept). LOW-PRIORITY polish queued: F-021 cape colors per
-health, F-022 P2 distinct look.** **NEXT after s233: (1) f5 USER PLAY RE-GATE for the s233
-fixes: F-026 dig (hold DOWN on a garbage heap => dig until item found/picked), F-027
-stomp-breakable, F-028 stomp-enemies, C2 jump-pad (all share the restored stomp/bounce path;
-dig harness-proven, stomp mechanism-verified + f5 feel). (2) F-017 remainder C3 checkpoint
-(handler unresolved, needs runtime capture; logs_jump_on_checkpoint.zip 8565 exec). Then
-F-017 closes and co-op ships (f7). (3) LOW-PRIORITY polish: F-021 cape colors, F-022 P2
-distinct look. The f5 teleport re-gate is CLOSED (USER-VERIFIED s232; the residual mid-jump
-edge case F-032 is ACCEPTED by the user, no fix planned). F-030 all-level spawn USER-VERIFIED
-s231/s232. s233: F-026 dig FIXED + harness-proven; C2/F-027/F-028 stomp/bounce/pad FIXED
-(one mechanism, normalizing guard stub $034500; site count 251).** See
+health, F-022 P2 distinct look.** **NEXT after s234: (1) FIX the stomp NO-OVERLAP cause —
+verified (worker + faithful replay) obj2 DOES reach + execute the object-generic query
+009374 (the s234 "airborne bypass" claim was a log-decoding error, RETRACTED); the query
+returns D0=0 because no gate-2 target box overlaps obj2's box during the user's jumps (P1
+stomps fine via the same path; s233 guard+CCCA correct/on-path). Next: controlled
+stationary-target stomp test (prove obj2 stomps when overlap holds) + P1/obj2 jump-physics/
+positioning comparison to pin why obj2 misses => fix the positioning cause => battery
+Win+Linux => f5 USER PLAY RE-GATE (F-027 stomp-breakable, F-028 stomp-enemies, C2 jump-pad).
+(2) F-017 remainder C3 checkpoint (handler unresolved, needs runtime capture;
+logs_jump_on_checkpoint.zip 8565 exec). Then F-017 closes and co-op ships (f7).
+(3) LOW-PRIORITY polish: F-021 cape colors, F-022 P2 distinct look. F-026 dig
+USER-VERIFIED s234. The f5 teleport re-gate is CLOSED (USER-VERIFIED s232; F-032 edge case
+ACCEPTED). F-030 all-level spawn USER-VERIFIED s231/s232. s233 stomp fix FAILED in play
+(s234): obj2 never reaches 009374 — the guard+CCCA fix was downstream of the real blocker.** See
 FEEDBACK F-016/017/018/019/020/021/022/023/024/025/026/027/028/029/030/031/032 + 3f f6 + SESSIONS s213-s233.
 
 **USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before

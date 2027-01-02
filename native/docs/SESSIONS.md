@@ -8037,3 +8037,71 @@ insertion code is a no-op safety net).
     bounce path). Then F-017 C3 checkpoint (runtime capture; logs_jump_on_checkpoint.zip 8565
     exec) => F-017 closes => co-op ships (f7). Polish queued: F-021 cape colors, F-022 P2 look.
 
+## s234 — play receipt: F-026 dig USER-VERIFIED; s233 stomp fix FAILED; RETRACTED "airborne bypass" (log-decoding error); verified query misses on no-overlap
+
+  * Scope (docs + investigation, NO code change): user play-tested the s233 build in one
+    session (logs_s233_testing.zip): "+ P2 garbage digging works fine. - Jumps on
+    breakables/enemies/jumppad/checkpoint don't work." F-026 dig USER-VERIFIED. F-027/F-028/
+    C2 stomp + C3 checkpoint still fail => the s233 stomp fix did NOT work in play.
+  * Faithful reproduction: saved playable exe BUILD 82821d96 (git 35749a2-dirty = s233 fixed
+    build pre-commit; the BUILD-string source file wasn't recompiled so its timestamp reads
+    12:36:52, but the coop2 code IS s233 — dig working confirms). Isolated repro dir
+    .qwen/tmp/s234-repro with the user's LIVE settings.ini ([coop]mode=1 [cheats]lives=1
+    [input]; the recorder sidecar DROPS these). Ran saved exe --no-launcher
+    --replay-diagnostic --benchmark 2147483647 + GENESIS_COOP2=1 TELEPORT=1 OBJ_TL.
+    **ALL 12114 recorded executions matched**; obj2 ctx FF1B6E.
+  * **RETRACTED the s234 initial root-cause ("obj2 airborne bypasses 009374 / never A97A/
+    AACE")** — it was a LOG-DECODING ERROR, caught by the paid worker (re-worker-paid,
+    background) + main-thread verification:
+    - OBJ-TL taps the LOW WORD of the 32-bit continuation ctx+48 (FF1BB6 hi / FF1BB8 lo),
+      printed %06X. So `v=002ACC` IS the low word of `0x00032ACC` (=A97A+delta), NOT address
+      0x002ACC. obj2 DOES set A97A (032ACC, 35x via pc=031478=009326) and AACE (032C20, 20x
+      via pc=031490=00933E). My grep for "v=032ACC" missed the padded low-word form.
+    - `res=` in [COOP2-POSE] is ctx+4 (coroutine resume), NOT ctx+48 (handler).
+    - pc=0314C6/0314D4 (query/guard) write NO tapped address, so their absence in the log
+      proves nothing. POSE res=0093DE (x28) / 0094A8 (x6) are only reachable PAST the query
+      (0093D8 jsr 3A14 / 0093A2 jsr 3A14) => the query EXECUTED >=34 times.
+  * VERIFIED findings (worker RE + main-thread capstone + faithful-replay taps):
+    - obj2 runs the SAME airborne state machine as P1 (no divergence; no sites between
+      00930A and 009382 except the s233 ones). Reaches 00936A + executes 009374 every
+      descending frame.
+    - Query 003A2E is OBJECT-GENERIC: querier box from $24/$26/$20/$22(a4) (a4-relative,
+      capstone-verified), target box from a0; on hit 003A98 move.w $12(a0),$a(a4), d0=1.
+      NOT P1-absolute. Chain head FF1A0E hardcoded but querier box is a4.
+    - P1 STOMPS in this replay: f3511 pc=009396 writes CCCA (FF1A58), f3513 pc=00CCCA bounce
+      velY F700 (FF1A46), pc=0049B0 resume CCE6; again f5355/5357.
+    - obj2 NEVER writes CCCA => query D0=0 every frame => NO gate-2 target box overlaps
+      obj2's box at any query frame. Worker proved query-hit => CCCA ALWAYS (the s233 guard
+      stub normalizes every reachable resume <= CC72 on a hit frame), so no-CCCA <=> query=0.
+    - Box shape obj2 == P1 (±9 X / ±0x18 Y; s233-ram.bin obj2 FF1B8E..94 = 008F/00A1/00D0/
+      0100 for wx0098/wy00E8 == P1 0077/0089/00D0/0100). Tracks wx/wy via integration 002752.
+      Enemy gate ctx+2C=2 confirmed (FF1AEA=2 @pc=0141B4).
+    - Measured near-miss f5699 (replay-box.log): obj2 wx0391 box X[0388,039A] Y[0076,00A6]
+      vs enemy FF1ABE wx03BD box X1=03C6 (X0~03A9) — obj2 lands ~39px SHORT, genuine
+      no-overlap (the worker's earlier "0px miss vs enemy@0374" used the wrong enemy position
+      from the walk-dump; corrected here). The wx0637 case is obj2 STANDING (not jumping).
+    - Staged falling-obj2 test (.qwen/tmp/s234-stomp.input, ctx+4=0314BC airborne query sweep
+      + ctx+48=032ACC + velY falling): obj2 ENTERS the airborne loop (sets A97A/AACE @f7183,
+      reaches 009300 gravity) but the enemy walks/falls so overlap timing fails; obj2 lands
+      idle (0325E4) @f7185. Confirms the loop is reachable; staging a moving target is hard.
+  * VERDICT: the s233 guard stub + 009396->CCCA restore are CORRECT and ON the path (kept).
+    There is NO airborne routing/compare/handler-family bug. The stomp fails because obj2's
+    query finds no box overlap during the user's jumps. OPEN QUESTION: why obj2's jumps don't
+    overlap gate-2 targets in play (positioning/physics vs P1, or user play) — needs a
+    controlled STATIONARY-target stomp test (prove obj2 stomps when overlap holds) + a
+    P1/obj2 jump-physics/positioning comparison. Do NOT force CCCA without a query hit
+    (would bounce obj2 off thin air).
+  * PITFALLS: OBJ-TL low-word %06X decoding (v=002ACC=032ACC); POSE res= is ctx+4 not ctx+48;
+    absence of a PC in OBJ-TL proves nothing if it writes no tapped address; the recorder
+    sidecar drops [coop]/[cheats]/[input] (use live settings.ini); faithful replay needs the
+    SAVED exe (fingerprint hashes whole exe); integration moves objects regardless of resume
+    (freezing resume doesn't stop movement).
+  * Docs: FEEDBACK F-026 USER-VERIFIED s234; F-027/F-028 RETRACTED bypass claim + corrected
+    verified findings; ROADMAP CURRENT s234 + NEXT after s234 (stationary-target test +
+    physics comparison). NO code/battery/ANCHORS change (s233 fix kept; OFF hash unchanged).
+  * => Next: controlled stationary-target stomp test (obj2 falling with guaranteed overlap
+    onto a gate-2 breakable/pad => must show pc=0314E8 CCCA + bounce F700 + target hp->0) +
+    P1/obj2 jump-physics comparison to pin the no-overlap cause => fix => battery Win+Linux =>
+    f5 re-gate (stomp/breakable/enemy/jump-pad) + C3 checkpoint => F-017 closes => co-op ships
+    (f7). Polish queued: F-021 cape colors, F-022 P2 look.
+

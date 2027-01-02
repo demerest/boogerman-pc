@@ -212,10 +212,11 @@ Keep ROMs out of report zips.
   (pre-fix wrote 034220 C0), dig loop B85E + anims B92A/B940/B956/B96C cycle; RUN_DONE 8001
   343d1d9575abe493, no HALT/DUP. ALSO the user dig replay route on the fixed exe shows obj2
   resume B848/B85E + anims at f2833/f2923 (confidential). Battery +dig checks/platform.
-- **Status:** FIXED s233 (harness-proven: staged probe + replay; f5 user play re-gate pending
-  for the dig feel/item pickup).
+- **Status:** FIXED s233, **USER-VERIFIED s234** ("P2 garbage digging works fine"; faithful
+  replay-diagnostic of logs_s233_testing.zip on the saved s233 exe: all 12114 executions
+  matched, obj2 resume B848/B85E at f2375). Dig feel/item pickup confirmed in play.
 - **Links:** F-017 (world interaction), F-016 (actions), F-027/F-028 (stomp, same session),
-  ROADMAP 3f f6, SESSIONS s226/s233, RAM_MAP s233, ANCHORS "f6 (s233)".
+  ROADMAP 3f f6, SESSIONS s226/s233/s234, RAM_MAP s233, ANCHORS "f6 (s233)".
 
 ### F-027 — Co-op P2 can't destroy breakable objects by jumping on them
 - **Reported:** 2027-01-01 (user message), playable win64 s224 build, US, PC.
@@ -242,14 +243,31 @@ Keep ROMs out of report zips.
   shift to $034DC4 is UNSAFE (restored-original handlers CD4E/CD7E/CEF8/CF70/D202 > CC72
   but < 034DC4 would wrongly pass). CCCA object-generic; target is a guest object => s221
   h1 hit-stub std path. Site count 250->251.
-- **Status:** FIXED s233 (mechanism + capstone guard stub + sites + object-generic CCCA
-  verified; obj2 locomotion intact, no HALT/DUP). **f5 user play re-gate pending** for the
-  stomp-breakable feel — a clean headless trigger repro is blocked by staging precision
-  (fake targets HALT the chain; real-enemy resume pokes fight the jump/fall state machine;
-  converted replay routes drift off small targets). s221 precedent (capstone-verified +
-  f5 gate).
+- **Status:** s233 fix (guard stub + CCCA restore) **FAILED in play — USER REPORT s234**
+  ("Jumps on breakables/enemies/jumppad/checkpoint don't work"; logs_s233_testing.zip).
+  **RETRACTED the s234 initial "airborne bypass / never reaches 009374" claim** — it was a
+  LOG-DECODING ERROR (OBJ-TL logs the LOW WORD of ctx+48 printed %06X: `v=002ACC` IS
+  `0x032ACC`=A97A, not address 0x002ACC; `res=` in COOP2-POSE is ctx+4, not ctx+48; and
+  pc=0314C6/0314D4 write no tapped address so their absence proves nothing). Worker RE +
+  main-thread verification on the faithful replay (all 12114 execs matched, obj2 FF1B6E):
+  obj2 runs the SAME airborne state machine as P1, sets A97A (032ACC x35) / AACE (032C20
+  x20), reaches 00936A and EXECUTES the query 009374 every descending frame (POSE res=
+  0093DE/0094A8 are only reachable past the query). The query 003A2E is object-generic
+  (querier box from $20/22/24/26(a4), a4-relative — capstone-verified, NOT P1-absolute).
+  P1 stomps in this replay (f3511 pc=009396->CCCA, f3513 pc=00CCCA bounce F700; again
+  f5355). obj2 NEVER writes CCCA => the query returns D0=0 every frame: NO gate-2 target
+  box overlaps obj2's box at any query frame. Box shape obj2==P1 (±9/±0x18, tracks wx/wy
+  via integration); enemy gate ctx+2C=2 confirmed. Measured near-miss f5699: obj2 wx0391
+  box X[0388,039A] vs enemy wx03BD box X[03A9,03C6] — obj2 lands ~39px SHORT (genuine
+  no-overlap, not a code bug). A staged falling-obj2 test confirms obj2 enters the airborne
+  loop (sets A97A/AACE) but overlap timing vs a moving enemy is hard to stage. **The s233
+  guard stub + CCCA restore are CORRECT and on the path** (worker proved query-hit =>
+  CCCA always); the open question is WHY obj2's jumps don't overlap targets in play
+  (positioning/physics vs P1) — NOT an airborne routing bug. Next: controlled stationary-
+  target stomp test + P1/obj2 jump-physics comparison.
 - **Links:** F-028 (stomp enemies, SAME mechanism), F-017 C2 (jump-pad, SAME mechanism),
-  F-026 (dig, same session), ROADMAP 3f f6, SESSIONS s226/s233, RAM_MAP s233, ANCHORS "f6 (s233)".
+  F-026 (dig, same session), ROADMAP 3f f6, SESSIONS s226/s233/s234, RAM_MAP s233/s234,
+  ANCHORS "f6 (s233)".
 
 ### F-028 — Co-op P2 can't hurt/kill enemies by jumping on them (stomp)
 - **Reported:** 2027-01-01 (user message), playable win64 s224 build, US, PC.
@@ -270,9 +288,12 @@ Keep ROMs out of report zips.
   outside the cut only in menus/title/level-2).
 - **FIX (s233, shared with F-027/C2):** 009396->CCCA + 009382 normalizing guard stub $034500
   (see F-027). Site count 250->251.
-- **Status:** FIXED s233 (mechanism + capstone + sites verified; obj2 locomotion intact, no
-  HALT/DUP). **f5 user play re-gate pending** for the stomp-enemy feel (headless trigger
-  repro blocked by staging precision — see F-027; s221 precedent).
+- **Status:** s233 fix **FAILED in play — USER REPORT s234** (same as F-027; one mechanism).
+  **RETRACTED the s234 "airborne bypass" claim** (log-decoding error). Verified: obj2 runs
+  the same airborne state machine as P1, reaches + executes the query 009374 (object-
+  generic), but it returns D0=0 (no gate-2 box overlap) every frame; P1 stomps (CCCA) in
+  the same replay. The s233 guard+CCCA fix is correct/on-path; the open question is why
+  obj2's jumps don't overlap targets (positioning/physics). See F-027 for full evidence.
 - **Links:** F-027 (stomp breakable, SAME mechanism), F-017 C2 (jump-pad, SAME mechanism),
   F-017 (burp/throw damage confirmed), F-026 (dig, same session), ROADMAP 3f f6,
   SESSIONS s226/s233, RAM_MAP s233, ANCHORS "f6 (s233)".
