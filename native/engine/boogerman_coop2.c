@@ -654,23 +654,43 @@ void boogerman_coop2_frame(void) {
         if (dy < 0) dy = -dy;
         if (dx > thrX || dy > thrY) {
             static int s_tp_emits;
-            uint16_t nx = (uint16_t)(p1x + 0x18);
-            /* s230 F-029: teleport ABOVE P1 (wy-$20, the install spawn offset),
-             * NOT at P1's exact row. s229 play receipt: placing obj2 at P1 wy
-             * embedded him in higher terrain ("under the ground") or dropped him
-             * over a pit/hazard (death). Dropping from 32px above lets the guest
-             * ground clamp settle obj2 onto the surface -- identical to the
-             * install spawn, which is proven safe (ground settle wy=00E8).
-             * Position-only / preserve state words (s228 diag: zeroing motion/
-             * state words stalled idle->walk); obj2 stays responsive. */
+            /* s231 F-029/F-031: teleport obj2 to just BEHIND P1 (opposite P1's
+             * motion), 32px above, so it drops onto ground P1 already traversed
+             * safely. Fixes three measured failures: (s230) the +$18 X offset and
+             * then P1's exact X both landed obj2 on a hazard P1 was only passing
+             * through — obj2 STAYS there and repeated hazard self-dmg (pc 034472)
+             * drained the shared pool (walk-away death at 027E near the 02B0 thorn
+             * band). Behind P1 is traversed ground. (s230) a position-only poke
+             * desynced the coll box (below). Position-only / preserve state words
+             * (s228 diag: zeroing motion/state words stalled idle->walk). */
+            int16_t p1vx = (int16_t)glue_peek16(0x00FF1A44);  /* P1 velX (ctx+0x36) */
+            uint16_t nx;
+            if (p1vx > 0)      nx = (uint16_t)(p1x - 0x18);  /* P1 right -> behind=left */
+            else if (p1vx < 0) nx = (uint16_t)(p1x + 0x18);  /* P1 left  -> behind=right */
+            else               nx = p1x;                     /* P1 still -> its safe spot */
             uint16_t ny = (uint16_t)(p1y - 0x20);
-            glue_poke16(ctx + 0x16, nx);      /* beside P1 (install X offset) */
-            glue_poke16(ctx + 0x18, ny);      /* 32px ABOVE P1 -> drop + settle */
+            glue_poke16(ctx + 0x16, nx);      /* behind P1 on traversed ground */
+            glue_poke16(ctx + 0x18, ny);      /* 32px ABOVE -> drop + settle */
+            /* s231 F-029/F-031: FORCE the collision box to P1's shape at the new
+             * position. Integration $002752 adds impulse to world X/Y AND the coll
+             * box but never recomputes the coll box from world pos, so a world-pos
+             * poke alone DESYNCS them; the ground clamp $00453E reads coll Y1
+             * (ctx+$26 feet) and settles obj2 against the STALE box => air-walk on an
+             * invisible line (the s168 "invisible floor" pattern). Copying P1's coll
+             * offsets (P1 coll is synced to P1 world) guarantees obj2 coll/world sync
+             * even if obj2 was desynced before the teleport. P1 ctx FF1A0E: coll
+             * X0/X1/Y0/Y1 = FF1A2E/30/32/34; obj2 bounds ctx+$20/$22/$24/$26. */
+            int16_t ddx = (int16_t)(nx - p1x);
+            int16_t ddy = (int16_t)(ny - p1y);
+            glue_poke16(ctx + 0x20, (uint16_t)(glue_peek16(0x00FF1A2E) + ddx));
+            glue_poke16(ctx + 0x22, (uint16_t)(glue_peek16(0x00FF1A30) + ddx));
+            glue_poke16(ctx + 0x24, (uint16_t)(glue_peek16(0x00FF1A32) + ddy));
+            glue_poke16(ctx + 0x26, (uint16_t)(glue_peek16(0x00FF1A34) + ddy));
             if (s_tp_emits < 64) {
                 s_tp_emits++;
                 fprintf(stderr,
-                        "[COOP2-TELEPORT] from=%04X,%04X to=%04X,%04X dx=%d dy=%d\n",
-                        ox, oy, nx, ny, dx, dy);
+                        "[COOP2-TELEPORT] from=%04X,%04X to=%04X,%04X dx=%d dy=%d y1=%04X\n",
+                        ox, oy, nx, ny, dx, dy, glue_peek16(ctx + 0x26));
             }
         }
     }

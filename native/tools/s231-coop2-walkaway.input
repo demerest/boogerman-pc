@@ -1,0 +1,31 @@
+# s231 F-029 probe: reproduce the user's simple death test — P1 walks forward, P2
+# STAYS (no P2 input). Env GENESIS_COOP2=1 + GENESIS_COOP2_TELEPORT=1. P2 idle at
+# spawn (0098); P1 walks RIGHT until dx > 480 (1.5x width) => the guard teleports P2
+# DIRECTLY ABOVE P1 (P1's safe X, wy-$20) with the coll box forced to P1's shape.
+# PRE-FIX (s230): P2 died (coll desync + the +$18 X offset landed on a hazard tile).
+# POST-FIX (s231): P2 survives beside P1 and STAYS (matches the user's "P2 stays").
+# Asserts: teleport fired (dx>=480), coll feet y1 = to-wy + $18 (synced), P2 alive
+# (lives FF022E NOT decremented, no obj2 ctx LOST/respawn), no HALT/DUP.
+# (P2 responsiveness is verified separately by s228-coop2-teleport.input on flat
+# ground; walking P2 here would move it into the slope hazard, not the user's test.)
+# Taps (env): GENESIS_OBJ_TL_ADDRS=1B84,1B86,1A24,022E,1A3E.
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+WAIT 500
+# P1 walks forward; P2 stays put => separation grows past 1.5x width => teleport.
+PLAYER 1
+HOLD RIGHT
+WAIT 220
+RELEASE RIGHT
+# P2 stays (no input); give obj2 time to drop + settle beside P1 and remain alive.
+WAIT 500
+PLAYER 1
+WAIT 2
+# No EXIT op: run to --capture-to so RUN_DONE frames= prints.

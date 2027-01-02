@@ -950,6 +950,29 @@ change does not alter guest RAM state at $10). coop2-health-obj2-health pc 03411
 (Win 162->169, Linux 148->155). OFF-hash contract unchanged. Feel = f5 user re-gate
 (P2 appears at Level 2+; teleport lands safely above P1).
 
+## Co-op guest-native object 2 f6 (s231 — F-029/F-031 teleport robustness: coll sync + behind P1)
+
+s230 play receipt: teleport still kills P2 (walk-away) + air-walk at L2. TWO confirmed causes:
+(1) coll-box desync (integration $002752 never recomputes coll from world pos; ground clamp
+$00453E reads coll Y1 => air-walk, s168 invisible-floor pattern); (2) hazard destination (obj2
+at P1's current X lands on a hazard P1 is passing through; obj2 stays => repeated self-dmg
+drains pool). FIX (host-only, no stub/site change): teleport obj2 BEHIND P1 (opposite P1 velX
+FF1A44: vx>0 -> P1x-$18, vx<0 -> P1x+$18, vx==0 -> P1x), ny=P1y-$20; FORCE obj2 coll box to
+P1's shape (obj2 ctx+$20/$22/$24/$26 = P1 FF1A2E/30/32/34 + delta). Marker adds y1=coll feet.
+Probe tools/s231-coop2-walkaway.input (GENESIS_COOP2=1 + TELEPORT=1, OBJ-TL 1B84,1B86,1A24,
+0271,0270, capture-to 7800; P1 walks RIGHT 220f, P2 STAYS): teleport to=0266,00A8 dx=486 dy=32
+y1=00C0; obj2 NO damage (obj2 invuln FF0271 never nonzero — the pool drain is P1's FF0248/
+FF0266 on the thorn route, NOT obj2); obj2 ctx never LOST. RUN_DONE 7801 b8805d336665d7f5:
+- coop2-walkaway-spawned / -teleport (to=0266,00A8 dx=486 y1=00C0) / -obj2-nohurt (no
+  `a=FF0271 v=0000[1-9A-F]`) / -nohalt / -nodup / -done-run.
+Teleport probe (s228-coop2-teleport.input) re-anchored for behind-P1 (P1 idle vx=0 => nx=P1x):
+horizontal from=02B0,00E8 to=0080,00C8 dx=560 dy=0 y1=00E0; vertical from=0080,0268 to=0080,
+00C8 dx=0 dy=384 y1=00E0 (coll SYNCED both dims); XMOVE from=0080. RUN_DONE 050b340dd585cf22
+(was 4901b98cea6bc9c7). OFF contrast unchanged (88a5e5891b5a3d84). Return/L2 probes unchanged
+(teleport inert there). coop2-nodup-all-probes += s231walk (s188-s231). Battery +6/platform
+(Win 169->175, Linux 155->161). OFF-hash contract unchanged. Feel = f5 user re-gate (teleport
+lands P2 safely behind/above P1, no death / air-walk).
+
 ## F-014 diagnosis + P2 device arm (s191)
 
 User play-test of the s190 build (2026-12-25): P2 unresponsive, P1 anim

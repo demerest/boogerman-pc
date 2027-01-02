@@ -47,6 +47,35 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-031 — Co-op teleport air-walk: P2 walks on an invisible line (collision/ground desync)
+- **Reported:** 2027-01-02 (user message), playable win64 s230 build, US, PC, Level 2.
+- **Symptoms (user words):** "When I reached Level 2 I decided to test vertical teleport and
+  on 2nd or 3rd attempt P2 spawned above branch and when I started walking left and right P2
+  did it on invisible line parallel to branch below."
+- **Evidence:** playable/boogerman-engine-win64/logs_teleport_P2_air_walk_bug.zip (from-boot,
+  .sav 0 B, complete; current .replay 2354867 B). Confidential/local-only, NOT committed.
+- **Mechanism (s231, INFERRED from RE — to confirm by probe):** the position-only teleport
+  desyncs obj2's world Y (ctx+$18, rendered) from its collision box Y (ctx+$24/$26, used by
+  the ground clamp $00453E and contact queries). obj2 is rendered above the upper branch but
+  collides/grounds at the OLD coll-box height (the branch below) => walks an invisible line
+  parallel to the lower branch. Same root cause as F-029 (death): integration $002752 never
+  recomputes the coll box from world pos, so a world-pos poke leaves the coll box stale. The
+  s168 legacy companion had this exact "invisible floor" symptom (fixed there by running the
+  guest ground clamp against a synced ctx every frame).
+- **FIX direction:** sync the coll box (ctx+$20..$26) with the teleported world pos; ensure
+  obj2 re-settles onto the actual surface. Shared fix with F-029. Verify on a platform/branch
+  (L2) scenario + coll-sync assertion.
+- **FIX (s231, host, with F-029):** the teleport now FORCES obj2's collision box to P1's
+  shape at the new position (obj2 coll X0/X1/Y0/Y1 = P1 FF1A2E/30/32/34 + the teleport
+  delta). P1's coll is synced to P1 world, so copying its offsets guarantees obj2
+  coll/world sync even if obj2 was desynced before. CONFIRMED by probe: teleport marker
+  y1 (coll feet) = to-wy + $18 = 00E0 for BOTH horizontal and vertical teleports (was
+  desynced 0x38 offset pre-fix).
+- **Status:** FIXED s231 (harness-proven coll-sync, teleport probe y1=00E0 both dims);
+  awaiting f5 user play re-gate (no air-walk). Mechanism confirmed by probe (s168 pattern).
+- **Links:** F-029 (teleport death, shared coll-desync cause, fixed together), F-025 (guard),
+  ROADMAP 3f f6, SESSIONS s231, RAM_MAP s168 (invisible floor) / s126 (coll offsets) / s230/s231.
+
 ### F-030 — Co-op P2 does not spawn at Level 2 (and later levels): gameplay-mode gate too narrow
 - **Reported:** 2027-01-01 (user message), playable win64 s228 build, US, PC.
 - **Symptoms (user words):** "P2 does not spawn at Level 2. I tried to move further to
@@ -76,11 +105,12 @@ Keep ROMs out of report zips.
   commit pc030984 FF0244=1011 -> ctx LOST -> REFOUND ctx=FF1ABE **wx=0D10** (P1 0CF8+$18)
   -> obj2 WALKS at L2 (0D10->0E67). No HALT/DUP. RUN_DONE 9201 30cebe053a5172af. Battery
   +7/platform (Win 169, Linux 155). Return probe unchanged (1ccf4f89beb0865c).
-- **Status:** FIXED s230 (harness-proven L2 probe + battery); awaiting f5 user play
-  re-gate (P2 appears at Level 2+). Root cause pinned s229 from s96 RE.
+- **Status:** FIXED s230 + **USER-VERIFIED s231** (2027-01-02 play receipt: "Tested and
+  confirm P2 correct spawn at level 2"). The f5 play gate for Level-2 spawn is CLOSED.
+  Root cause pinned s229 from s96 RE.
 - **Links:** F-025 (transition spawn position, fixed s228), F-024 (level exit), F-029
-  (teleport cannot recover a missing obj2), ROADMAP 3f f6, SESSIONS s229/s230, RAM_MAP s96
-  (mode $11) / s188 (stub gate) / s228 / s230, ANCHORS "f6 (s230)".
+  (teleport cannot recover a missing obj2), ROADMAP 3f f6, SESSIONS s229/s230/s231, RAM_MAP
+  s96 (mode $11) / s188 (stub gate) / s228 / s230, ANCHORS "f6 (s230)".
 
 ### F-029 — Co-op teleport safety guard places P2 under the ground / kills him (teleport ABOVE P1)
 - **Reported:** 2027-01-01 (user message), playable win64 s228 build, US, PC.
@@ -100,10 +130,30 @@ Keep ROMs out of report zips.
 - **PROOF (s230):** teleport probe re-anchored: horizontal from=02B0,00E8 to=0098,**00C8**
   dx=560; vertical from=0098,0268 to=0098,**00C8** dy=384; obj2 WALKS after (XMOVE
   from=0098 to=0177). RUN_DONE 4901b98cea6bc9c7. OFF contrast unchanged (no teleport).
-- **Status:** FIXED s230 (harness-proven teleport probe + battery); awaiting f5 user play
-  re-gate (teleport lands P2 safely above P1, no under-ground/death). Mechanism pinned s229.
-- **Links:** F-025 (s228 far-distance guard), F-030 (teleport needs an existing obj2),
-  ROADMAP 3f f6, SESSIONS s228/s229/s230, RAM_MAP s228/s230, ANCHORS "f6 (s230)".
+- **Status:** FIXED s230, REOPENED s231 (2027-01-02 play receipt: "P2 still dies ... P1 walks
+  forward and P2 stays"), **FIXED AGAIN s231** (harness-proven walk-away survival + coll-sync);
+  awaiting f5 user play re-gate. Evidence logs_teleport_P2_death2.zip (.replay 540380 B).
+- **ROOT CAUSE (s231, CONFIRMED by probe — TWO parts):**
+  (1) COLL DESYNC (=> F-031 air-walk): position-only teleport pokes world X/Y (ctx+$16/$18)
+  but NOT the collision box (ctx+$20/$22/$24/$26). Integration $002752 adds impulse to world
+  pos AND coll box but never recomputes coll from world pos, so a position poke DESYNCS them
+  (MEASURED: obj2 wy=00C8 vs coll Y1=0100, offset 0x38 vs normal 0x18). Ground clamp $00453E
+  reads coll Y1 => settles obj2 against the stale box => air-walk (s168 invisible-floor pattern).
+  (2) HAZARD DESTINATION (=> death): placing obj2 at P1's current X (or +$18) lands it on a
+  hazard P1 is only PASSING THROUGH (P1 moving/invuln); obj2 STAYS there and repeated hazard
+  self-dmg drains the shared pool. MEASURED: obj2 at 027E near the 02B0 thorn band.
+- **FIX (s231, host):** teleport obj2 to just BEHIND P1 (opposite P1 velX FF1A44: vx>0 ->
+  P1x-$18, vx<0 -> P1x+$18, vx==0 -> P1x) = traversed safe ground, 32px above (P1y-$20) so it
+  drops + ground-clamp settles; FORCE obj2 coll box to P1's shape at the new position
+  (guarantees coll/world sync). Position-only / preserve state words (s228 diag).
+- **PROOF (s231):** walk-away probe (s231-coop2-walkaway.input, P1 walks, P2 STAYS): teleport
+  to=0266,00A8 (behind P1), obj2 takes NO damage (obj2 invuln FF0271 never nonzero; the pool
+  drain was P1's FF0248/FF0266 on the thorn route, NOT obj2), obj2 ctx never LOST. RUN_DONE
+  7801 b8805d336665d7f5. Teleport probe coll-sync y1=00E0 both dims. Battery +6/platform.
+- **Links:** F-025 (s228 far-distance guard), F-030 (teleport needs an existing obj2), F-031
+  (air-walk, shared coll-desync cause, fixed together), ROADMAP 3f f6, SESSIONS
+  s228/s229/s230/s231, RAM_MAP s168 (invisible floor / ground clamp) / s228 / s230 / s231,
+  ANCHORS "f6 (s231)".
 
 ### F-026 — Co-op P2 can't dig garbage piles (hold DOWN on a garbage heap)
 - **Reported:** 2027-01-01 (user message), playable win64 s224 build, US, PC.

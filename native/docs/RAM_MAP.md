@@ -3567,3 +3567,34 @@ start while P1 spawns at the return point => obj2 off-screen.
   9201 30cebe053a5172af. Teleport ON to=(0098,00C8) both dims, XMOVE from=0098; RUN_DONE
   8601 4901b98cea6bc9c7. Return UNCHANGED (REFOUND wx=1390, 1ccf4f89beb0865c — stub entry
   change does not alter guest RAM state). Battery +7/platform (Win 169, Linux 155).
+
+## s231 (2027-01-02) — F-029/F-031 teleport robustness: coll-box sync + behind-P1 placement (FIXED)
+
+s230 play receipt: teleport still kills P2 (walk-away test) + air-walk at L2. TWO root causes,
+both CONFIRMED by probe:
+- COLL DESYNC (air-walk, F-031): integration $002752 adds impulse to world X/Y (+$16/$18) AND
+  coll box (+$20/$22/$24/$26) but NEVER recomputes coll from world pos. A world-pos-only poke
+  desyncs them permanently. MEASURED: after s230 teleport obj2 wy(FF1B86)=00C8 but coll
+  Y1(FF1B94)=0100 => offset 0x38 (normal 0x18; P1 FF1A26=00E8/FF1A34=0100). Ground clamp
+  $00453E reads coll Y1 (feet) => settles obj2 against the stale box => renders 32px above its
+  collision = air-walk on an invisible line (the s168 "invisible floor" pattern; s168 host had
+  to "refresh y1=wy+$18, stale between integration and next resume").
+- HAZARD DESTINATION (death, F-029): obj2 placed at P1's current X (or +$18) lands on a hazard
+  P1 is only passing through (P1 moving/invuln); obj2 STAYS => repeated hazard self-dmg
+  (cave H3 stub pc 034472) drains shared pool FF1A3E. MEASURED at 027E near the s221 thorn band
+  02B0. NOTE: the cave hit stubs (H1/H2/H3 034368/0343BC/034420) fire for BOTH P1 and obj2
+  (redirect only obj2's dmg to the pool); pc=034472 alone does NOT identify the victim.
+- DAMAGE-SOURCE DISCRIMINATION (s231): P1 hit flag FF0266 / P1 invuln FF0248 vs obj2 hit flag
+  FF0270 / obj2 invuln FF0271. Walk-away pool drain was P1 (FF0266=1, FF0248=0x40 countdown at
+  f7463); obj2 FF0271/FF0270 never nonzero => obj2 unharmed. P1 walked into the thorn band on
+  the probe route (incidental), NOT obj2 dying from the teleport.
+- FIX (host boogerman_coop2_frame teleport): nx = BEHIND P1 opposite P1 velX (FF1A44=ctx+0x36):
+  vx>0 -> P1x-$18, vx<0 -> P1x+$18, vx==0 -> P1x (traversed safe ground); ny = P1y-$20 (drop +
+  ground-clamp settle). FORCE obj2 coll box to P1's shape: obj2 ctx+$20/$22/$24/$26 = P1
+  FF1A2E/FF1A30/FF1A32/FF1A34 + (ddx=nx-P1x, ddy=ny-P1y). Guarantees coll/world sync even if
+  obj2 pre-desynced. Position-only/state-preserving (s228 diag) unchanged. Marker adds y1=coll feet.
+- MEASURED: walk-away (s231-coop2-walkaway.input, P1 walks P2 STAYS) teleport to=0266,00A8
+  dx=486 y1=00C0, obj2 NO damage (FF0271 never nonzero), ctx never LOST; RUN_DONE 7801
+  b8805d336665d7f5. Teleport probe to=0080,00C8 y1=00E0 BOTH dims (P1 idle vx=0 => nx=P1x),
+  XMOVE from=0080; RUN_DONE 8601 050b340dd585cf22. Battery +6/platform (Win 175, Linux 161).
+  No stub/site change (host-only). OFF-hash contract unchanged.

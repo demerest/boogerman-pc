@@ -224,8 +224,17 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
-**CURRENT (s230, 2027-01-01):** the active initiative is guest-native 2P co-op
-(3f). **s230 F-030 + F-029 FIXED (harness-proven; f5 user play re-gate pending): F-030 P2
+**CURRENT (s231, 2027-01-02):** the active initiative is guest-native 2P co-op
+(3f). **s231 F-029/F-031 teleport robustness FIXED (harness-proven; f5 user play re-gate
+pending): F-030 Level-2 spawn USER-VERIFIED ("P2 correct spawn at level 2"). Teleport had TWO
+confirmed bugs — coll-box desync (air-walk: integration never recomputes coll from world pos,
+ground clamp reads stale coll Y1) and hazard destination (obj2 at P1's current X lands on a
+hazard P1 is passing through, stays, drains pool). FIX: teleport obj2 BEHIND P1 (opposite P1
+velX = traversed safe ground), 32px above, and FORCE its coll box to P1's shape (guaranteed
+sync). Walk-away probe: obj2 takes NO damage (the pool drain was P1 on the thorn route, not
+obj2); teleport probe coll y1=00E0 synced both dims. Host-only (no stub/site change). Battery
++6/platform (Win 175, Linux 161).**
+**s230 F-030 + F-029 FIXED (harness-proven): F-030 P2
 now spawns at ALL field levels (Level 2+ included) — the host computes `gameplay` from the
 full password-table mode set (25 levels + sewers $24) and publishes a field-mode flag
 ($034204) the stub tests, replacing the hardcoded $10/$24 gate; staged L2 probe REFOUND
@@ -302,14 +311,14 @@ GO — all fixed before co-op ships.** **s222 MAINTENANCE: legacy host companion
 (boogerman_coop.c removed, adapter hooks + battery suite + fixtures removed); coop2 is THE
 co-op mode, armed by the launcher CO-OP toggle ([coop] mode=1); ~70GB historical captures
 cleaned (site-generator inputs kept). LOW-PRIORITY polish queued: F-021 cape colors per
-health, F-022 P2 distinct look.** **NEXT after s230: (1) f5 user play re-gate for F-030
-(P2 appears at Level 2+) + F-029 (teleport lands P2 safely above P1, no under-ground/death).
-(2) the s226 interaction backlog: F-026 dig garbage pile, F-027 stomp-breakable, F-028
-stomp-enemies (F-027/028 may share a landing/contact root cause) + F-017 remainder C2
-jump-pad (009396->CCCA + 009382 #CC72 guard stub) / C3 checkpoint (needs runtime capture);
-root-cause each via its faithful replay, fix, battery, f5 re-gate; then F-017 closes and
-co-op ships (f7).** See
-FEEDBACK F-016/017/018/019/020/021/022/023/024/025/026/027/028/029/030 + 3f f6 + SESSIONS s213-s230.
+health, F-022 P2 distinct look.** **NEXT after s231: (1) f5 user play re-gate for F-029/F-031
+(teleport lands P2 safely behind/above P1, no death / air-walk). F-030 Level-2 spawn already
+USER-VERIFIED s231. (2) the s226 interaction backlog: F-026 dig garbage pile, F-027
+stomp-breakable, F-028 stomp-enemies (F-027/028 may share a landing/contact root cause) +
+F-017 remainder C2 jump-pad (009396->CCCA + 009382 #CC72 guard stub) / C3 checkpoint (needs
+runtime capture); root-cause each via its faithful replay, fix, battery, f5 re-gate; then
+F-017 closes and co-op ships (f7).** See
+FEEDBACK F-016/017/018/019/020/021/022/023/024/025/026/027/028/029/030/031 + 3f f6 + SESSIONS s213-s231.
 
 **USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before
 anything else proceeds — F-011 reopen residual (missing/scattered parts on

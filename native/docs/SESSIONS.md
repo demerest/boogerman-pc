@@ -7857,3 +7857,57 @@ insertion code is a no-op safety net).
     lands P2 safely above P1). Then F-026/027/028 + C2 jump-pad / C3 checkpoint => F-017
     closes => co-op ships (f7). Polish queued: F-021 cape colors, F-022 P2 distinct look.
 
+## s231 — F-030 Level-2 spawn USER-VERIFIED; F-029/F-031 teleport robustness FIXED (coll sync + behind P1)
+
+  * User play receipt (s230 build, 2027-01-02): "Tested and confirm P2 correct spawn at level
+    2" => F-030 USER-VERIFIED (f5 gate closed). "Teleport is still problematic": P2 still dies
+    in the simple walk-away test (logs_teleport_P2_death2.zip) + air-walk at L2 — P2 spawned
+    above a branch and walked an invisible line parallel to the branch below
+    (logs_teleport_P2_air_walk_bug.zip). Filed F-029 REOPENED + F-031 (air-walk). Scope:
+    "Record and proceed with next work" => fix the teleport (open correctness report).
+  * ROOT CAUSE — TWO parts, both CONFIRMED by probe (RE in MAIN thread; no worker needed):
+    (1) COLL DESYNC (F-031 air-walk): integration $002752 adds impulse to world X/Y AND the
+    coll box but NEVER recomputes coll from world pos, so a world-pos-only teleport poke
+    desyncs them permanently. MEASURED (s231diag on s230 exe): obj2 wy(FF1B86)=00C8 vs coll
+    Y1(FF1B94)=0100 => offset 0x38 (normal 0x18; P1 FF1A26=00E8/FF1A34=0100). Ground clamp
+    $00453E reads coll Y1 (feet) => settles obj2 against the stale box => renders 32px above
+    its collision = air-walk (the s168 "invisible floor" pattern; s168 host had to refresh
+    y1=wy+$18 "stale between integration and next resume").
+    (2) HAZARD DESTINATION (F-029 death): obj2 placed at P1's current X (or +$18) lands on a
+    hazard P1 is only PASSING THROUGH (P1 moving/invuln); obj2 STAYS => repeated hazard
+    self-dmg (cave H3 pc 034472) drains shared pool. MEASURED at 027E near the s221 thorn 02B0.
+  * DAMAGE-SOURCE DISCRIMINATION (key s231 finding): the cave hit stubs (H1/H2/H3) fire for
+    BOTH P1 and obj2 (redirect only obj2's dmg), so pc=034472 alone does NOT identify the
+    victim. Tapped P1 hit/invuln (FF0266/FF0248) vs obj2 (FF0270/FF0271): the walk-away pool
+    drain was P1 (FF0266=1, FF0248=0x40 countdown at f7463 — P1 walked into the thorn band on
+    the probe route); obj2 FF0271/FF0270 NEVER nonzero => obj2 unharmed. So the behind-P1 fix
+    already protects obj2; the probe's P1 damage is incidental. (Avoided a wrong "obj2 dies"
+    conclusion / unnecessary worker delegation by measuring the victim.)
+  * FIX (host boogerman_coop2_frame teleport, no stub/site change): nx = BEHIND P1 opposite
+    P1 velX (FF1A44=ctx+0x36): vx>0 -> P1x-$18, vx<0 -> P1x+$18, vx==0 -> P1x (traversed safe
+    ground); ny = P1y-$20 (drop + ground-clamp settle). FORCE obj2 coll box to P1's shape:
+    obj2 ctx+$20/$22/$24/$26 = P1 FF1A2E/FF1A30/FF1A32/FF1A34 + (ddx=nx-P1x, ddy=ny-P1y) —
+    guarantees coll/world sync even if obj2 pre-desynced. Position-only/state-preserving
+    (s228 diag) unchanged. Marker [COOP2-TELEPORT] adds y1=coll feet. Iterated: above-P1+$18
+    (s230, hazard) -> above-P1 exact-X (still hazard: P1's current X unsafe to stand) ->
+    behind-P1 (traversed ground, safe).
+  * MEASURED PROOF (fixed exe): walk-away (tools/s231-coop2-walkaway.input, P1 walks RIGHT
+    220f, P2 STAYS — matches user test): teleport to=0266,00A8 dx=486 dy=32 y1=00C0; obj2 NO
+    damage (FF0271 never nonzero), ctx never LOST. RUN_DONE 7801 b8805d336665d7f5. Teleport
+    probe (P1 idle vx=0 => nx=P1x): to=0080,00C8 y1=00E0 BOTH dims (coll synced), XMOVE
+    from=0080 to=015F (responsive). RUN_DONE 8601 050b340dd585cf22. OFF contrast unchanged
+    (88a5e5891b5a3d84). Return/L2 probes unchanged (teleport inert there).
+  * BATTERY (Win then Linux, background sequential): +6 checks/platform (walkaway spawned/
+    teleport/obj2-nohurt/nohalt/nodup/done-run). Win 175 checks 171 PASS + ONLY the 4
+    pre-existing hybrid-drift FAILs (Next Work 8, NOT a regression); Linux 161/161 ALL PASS.
+    OFF f13000 hash 85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C EXACT
+    both. Teleport anchors re-anchored (to=0080,00C8 y1=00E0, digest 050b340dd585cf22);
+    coop2-nodup-all-probes += s231walk (s188-s231). Logs battery-win-s231.log +
+    /tmp/battery-linux-s231.log.
+  * Docs: FEEDBACK F-030 USER-VERIFIED + F-029/F-031 FIXED s231 (+ROOT CAUSE/PROOF); ROADMAP
+    CURRENT (s231) + Next Work (f5 teleport re-gate, then s226 backlog + C2/C3 => co-op ships
+    f7); RAM_MAP s231; ANCHORS "f6 (s231)". Tooling: s231-coop2-walkaway.input (canonical).
+  * => Next: f5 user play re-gate for F-029/F-031 (teleport lands P2 safely behind/above P1,
+    no death / air-walk). Then F-026/027/028 + C2 jump-pad / C3 checkpoint => F-017 closes =>
+    co-op ships (f7). Polish queued: F-021 cape colors, F-022 P2 distinct look.
+

@@ -725,12 +725,12 @@ $env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '1B84,1B86,1A24,1A26'
 & $E $U --input-script "$nat\tools\s228-coop2-teleport.input" --capture-out "$cap\s228tp" --capture-to 8600 --capture-every 8600 > "$cap\s228tp.log" 2>&1
 Show "$cap\s228tp.log" 'COOP2-TELEPORT|COOP2-XMOVE' 4
 Check 'coop2-teleport-spawned' ([bool](Select-String -Path "$cap\s228tp.log" -Pattern '\[COOP2\] obj2 ctx='))
-Check 'coop2-teleport-horizontal' ([bool](Select-String -Path "$cap\s228tp.log" -Pattern '\[COOP2-TELEPORT\] from=02B0,00E8 to=0098,00C8 dx=560 dy=0'))
-Check 'coop2-teleport-vertical' ([bool](Select-String -Path "$cap\s228tp.log" -Pattern '\[COOP2-TELEPORT\] from=0098,0268 to=0098,00C8 dx=24 dy=384'))
-Check 'coop2-teleport-responsive' ([bool](Select-String -Path "$cap\s228tp.log" -Pattern '\[COOP2-XMOVE\] dir=\+1 from=0098'))
+Check 'coop2-teleport-horizontal' ([bool](Select-String -Path "$cap\s228tp.log" -Pattern '\[COOP2-TELEPORT\] from=02B0,00E8 to=0080,00C8 dx=560 dy=0 y1=00E0'))
+Check 'coop2-teleport-vertical' ([bool](Select-String -Path "$cap\s228tp.log" -Pattern '\[COOP2-TELEPORT\] from=0080,0268 to=0080,00C8 dx=0 dy=384 y1=00E0'))
+Check 'coop2-teleport-responsive' ([bool](Select-String -Path "$cap\s228tp.log" -Pattern '\[COOP2-XMOVE\] dir=\+1 from=0080'))
 Check 'coop2-teleport-nohalt' (-not [bool](Select-String -Path "$cap\s228tp.log" -Pattern 'HALT st='))
 Check 'coop2-teleport-nodup' (-not [bool](Select-String -Path "$cap\s228tp.log" -Pattern '\[COOP2-DUP\]'))
-Check 'coop2-teleport-done-run' ([bool](Select-String -Path "$cap\s228tp.log" -Pattern 'RUN_DONE frames=8601 state=4901b98cea6bc9c7'))
+Check 'coop2-teleport-done-run' ([bool](Select-String -Path "$cap\s228tp.log" -Pattern 'RUN_DONE frames=8601 state=050b340dd585cf22'))
 ClearGenesisEnv
 
 echo '== s228 F-025: coop2 teleport guard OFF (env-armed inert) =='
@@ -764,9 +764,30 @@ Check 'coop2-l2-nodup' (-not [bool](Select-String -Path "$cap\s230l2.log" -Patte
 Check 'coop2-l2-done-run' ([bool](Select-String -Path "$cap\s230l2.log" -Pattern 'RUN_DONE frames=9201 state=30cebe053a5172af'))
 ClearGenesisEnv
 
+# s231 F-029/F-031: walk-away survival — P1 walks forward, P2 STAYS (the user's death
+# test). The guard teleports obj2 to just BEHIND P1 (opposite P1 velX = traversed
+# ground), 32px above, coll box forced to P1's shape. obj2 must take NO damage (obj2
+# invuln FF0271 never set nonzero). P1 may take damage on this route (it walks into the
+# thorn band) — that drains the shared pool but is NOT obj2 dying; the assertion is
+# obj2-specific (s231 diag: the pool drain was P1's FF0248/FF0266, not obj2's FF0271).
+echo '== s231 F-029: coop2 walk-away teleport survival (P2 stays) =='
+$env:GENESIS_COOP2 = '1'
+$env:GENESIS_COOP2_TELEPORT = '1'
+$env:GENESIS_RUN_DONE = '1'
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '1B84,1B86,1A24,0271,0270'
+& $E $U --input-script "$nat\tools\s231-coop2-walkaway.input" --capture-out "$cap\s231walk" --capture-to 7800 --capture-every 7800 > "$cap\s231walk.log" 2>&1
+Show "$cap\s231walk.log" 'COOP2-TELEPORT' 2
+Check 'coop2-walkaway-spawned' ([bool](Select-String -Path "$cap\s231walk.log" -Pattern '\[COOP2\] obj2 ctx='))
+Check 'coop2-walkaway-teleport' ([bool](Select-String -Path "$cap\s231walk.log" -Pattern '\[COOP2-TELEPORT\] from=0098,00E8 to=0266,00A8 dx=486 dy=32 y1=00C0'))
+Check 'coop2-walkaway-obj2-nohurt' (-not [bool](Select-String -Path "$cap\s231walk.log" -Pattern 'a=FF0271 v=0000[1-9A-F]'))
+Check 'coop2-walkaway-nohalt' (-not [bool](Select-String -Path "$cap\s231walk.log" -Pattern 'HALT st='))
+Check 'coop2-walkaway-nodup' (-not [bool](Select-String -Path "$cap\s231walk.log" -Pattern '\[COOP2-DUP\]'))
+Check 'coop2-walkaway-done-run' ([bool](Select-String -Path "$cap\s231walk.log" -Pattern 'RUN_DONE frames=7801 state=b8805d336665d7f5'))
+ClearGenesisEnv
+
 echo '== s223 F-023: no duplicate obj2 in any coop2 probe =='
 $dupany = $false
-foreach ($lg in @("$cap\s188cg.log","$cap\s188cp.log","$cap\s189lo.log","$cap\s190anim.log","$cap\s212act.log","$cap\s218f016.log","$cap\s220f017.log","$cap\s221health.log","$cap\s222menu.log","$cap\s223door.log","$cap\s224exit.log","$cap\s228return.log","$cap\s228tp.log","$cap\s228tpoff.log","$cap\s230l2.log")) {
+foreach ($lg in @("$cap\s188cg.log","$cap\s188cp.log","$cap\s189lo.log","$cap\s190anim.log","$cap\s212act.log","$cap\s218f016.log","$cap\s220f017.log","$cap\s221health.log","$cap\s222menu.log","$cap\s223door.log","$cap\s224exit.log","$cap\s228return.log","$cap\s228tp.log","$cap\s228tpoff.log","$cap\s230l2.log","$cap\s231walk.log")) {
     if (Select-String -Path $lg -Pattern '\[COOP2-DUP\]') { $dupany = $true }
 }
 Check 'coop2-nodup-all-probes' (-not $dupany)

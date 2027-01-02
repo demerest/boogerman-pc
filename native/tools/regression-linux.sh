@@ -433,14 +433,14 @@ GENESIS_COOP2=1 GENESIS_COOP2_TELEPORT=1 GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GEN
   "$E" "$U" --input-script "$R/native/tools/s228-coop2-teleport.input" --capture-out "$CAP/s228tp" --capture-to 8600 --capture-every 8600 > "$CAP/s228tp.log" 2>&1
 grep -E 'COOP2-TELEPORT|COOP2-XMOVE' "$CAP/s228tp.log" | head -4
 grep -q '\[COOP2\] obj2 ctx=' "$CAP/s228tp.log"; check coop2-teleport-spawned $?
-grep -q '\[COOP2-TELEPORT\] from=02B0,00E8 to=0098,00C8 dx=560 dy=0' "$CAP/s228tp.log"; check coop2-teleport-horizontal $?
-grep -q '\[COOP2-TELEPORT\] from=0098,0268 to=0098,00C8 dx=24 dy=384' "$CAP/s228tp.log"; check coop2-teleport-vertical $?
-grep -q '\[COOP2-XMOVE\] dir=+1 from=0098' "$CAP/s228tp.log"; check coop2-teleport-responsive $?
+grep -q '\[COOP2-TELEPORT\] from=02B0,00E8 to=0080,00C8 dx=560 dy=0 y1=00E0' "$CAP/s228tp.log"; check coop2-teleport-horizontal $?
+grep -q '\[COOP2-TELEPORT\] from=0080,0268 to=0080,00C8 dx=0 dy=384 y1=00E0' "$CAP/s228tp.log"; check coop2-teleport-vertical $?
+grep -q '\[COOP2-XMOVE\] dir=+1 from=0080' "$CAP/s228tp.log"; check coop2-teleport-responsive $?
 if grep -q 'HALT st=' "$CAP/s228tp.log"; then nh=1; else nh=0; fi
 check coop2-teleport-nohalt $nh
 if grep -q '\[COOP2-DUP\]' "$CAP/s228tp.log"; then nd=1; else nd=0; fi
 check coop2-teleport-nodup $nd
-grep -q 'RUN_DONE frames=8601 state=4901b98cea6bc9c7' "$CAP/s228tp.log"; check coop2-teleport-done-run $?
+grep -q 'RUN_DONE frames=8601 state=050b340dd585cf22' "$CAP/s228tp.log"; check coop2-teleport-done-run $?
 
 echo '== s228 F-025: coop2 teleport guard OFF (env-armed inert) =='
 GENESIS_COOP2=1 GENESIS_COOP2_TELEPORT=0 GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1B84,1B86 \
@@ -470,9 +470,28 @@ if grep -q '\[COOP2-DUP\]' "$CAP/s230l2.log"; then nd=1; else nd=0; fi
 check coop2-l2-nodup $nd
 grep -q 'RUN_DONE frames=9201 state=30cebe053a5172af' "$CAP/s230l2.log"; check coop2-l2-done-run $?
 
+# s231 F-029/F-031: walk-away survival — P1 walks forward, P2 STAYS (user's death test).
+# Guard teleports obj2 just BEHIND P1 (opposite P1 velX = traversed ground), 32px above,
+# coll box forced to P1's shape. obj2 must take NO damage (obj2 invuln FF0271 never set
+# nonzero). P1 may take damage on this route (thorn band) — drains the shared pool but is
+# NOT obj2 dying; assertion is obj2-specific (s231 diag: drain was P1 FF0248/FF0266).
+echo '== s231 F-029: coop2 walk-away teleport survival (P2 stays) =='
+GENESIS_COOP2=1 GENESIS_COOP2_TELEPORT=1 GENESIS_RUN_DONE=1 GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1B84,1B86,1A24,0271,0270 \
+  "$E" "$U" --input-script "$R/native/tools/s231-coop2-walkaway.input" --capture-out "$CAP/s231walk" --capture-to 7800 --capture-every 7800 > "$CAP/s231walk.log" 2>&1
+grep -E 'COOP2-TELEPORT' "$CAP/s231walk.log" | head -2
+grep -q '\[COOP2\] obj2 ctx=' "$CAP/s231walk.log"; check coop2-walkaway-spawned $?
+grep -q '\[COOP2-TELEPORT\] from=0098,00E8 to=0266,00A8 dx=486 dy=32 y1=00C0' "$CAP/s231walk.log"; check coop2-walkaway-teleport $?
+if grep -qE 'a=FF0271 v=0000[1-9A-F]' "$CAP/s231walk.log"; then oh=1; else oh=0; fi
+check coop2-walkaway-obj2-nohurt $oh
+if grep -q 'HALT st=' "$CAP/s231walk.log"; then nh=1; else nh=0; fi
+check coop2-walkaway-nohalt $nh
+if grep -q '\[COOP2-DUP\]' "$CAP/s231walk.log"; then nd=1; else nd=0; fi
+check coop2-walkaway-nodup $nd
+grep -q 'RUN_DONE frames=7801 state=b8805d336665d7f5' "$CAP/s231walk.log"; check coop2-walkaway-done-run $?
+
 echo '== s223 F-023: no duplicate obj2 in any coop2 probe =='
 dup=0
-for lg in "$CAP/s188lcg.log" "$CAP/s188lcp.log" "$CAP/s189loco.log" "$CAP/s190anim.log" "$CAP/s212act.log" "$CAP/s218f016.log" "$CAP/s220f017.log" "$CAP/s221health.log" "$CAP/s222menu.log" "$CAP/s223door.log" "$CAP/s224exit.log" "$CAP/s228return.log" "$CAP/s228tp.log" "$CAP/s228tpoff.log" "$CAP/s230l2.log"; do
+for lg in "$CAP/s188lcg.log" "$CAP/s188lcp.log" "$CAP/s189loco.log" "$CAP/s190anim.log" "$CAP/s212act.log" "$CAP/s218f016.log" "$CAP/s220f017.log" "$CAP/s221health.log" "$CAP/s222menu.log" "$CAP/s223door.log" "$CAP/s224exit.log" "$CAP/s228return.log" "$CAP/s228tp.log" "$CAP/s228tpoff.log" "$CAP/s230l2.log" "$CAP/s231walk.log"; do
   grep -q '\[COOP2-DUP\]' "$lg" && dup=1
 done
 [ "$dup" = "0" ]; check coop2-nodup-all-probes $?
