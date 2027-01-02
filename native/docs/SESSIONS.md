@@ -7911,3 +7911,39 @@ insertion code is a no-op safety net).
     no death / air-walk). Then F-026/027/028 + C2 jump-pad / C3 checkpoint => F-017 closes =>
     co-op ships (f7). Polish queued: F-021 cape colors, F-022 P2 distinct look.
 
+## s232 — s231 play receipt: F-029/F-031 teleport USER-VERIFIED; F-032 vertical mid-jump edge case documented (accepted) — DOCS ONLY
+
+  * Scope: user "Feedback only." Play receipt on the s231 playable win64 build (2027-01-02).
+    Docs-only session: no code, no battery, no make-playable (docs-only convention).
+  * User play receipt (findings):
+    + "P2 Horizontal teleport works fine" => F-029 horizontal USER-VERIFIED.
+    +/- "P2 vertical teleport does everything correct but sometimes P2 can die if he spawns
+      between branches (mid-jump teleport). Maybe death plane became too high because of some
+      incorrect miscalculation. Maybe even game does it intentionaly. I don't know. I don't want
+      to spend more effort on this item. It is just a safety measure, not a game mechanic. Just
+      document the problem." => residual edge case filed F-032, DOCUMENTED + ACCEPTED (no fix).
+    + "No air-walk observed" => F-031 USER-VERIFIED FIXED (f5 gate closed).
+    + "Found item that replaces throw with spit. Animation and projectile work correctly for P2"
+      => item-driven attack swap (F-017 C1 items + shared abilities) confirmed in play.
+    + "Reached Level 3 naturally. Selected some level using level select in menu. Selected
+      boss-level using level select in menu. In all 3 cases P2 spawned correctly." => F-030
+      all-level spawn RE-VERIFIED (natural progression + LEVEL SELECT normal + boss).
+    + "Tested Quick Save / Quick Load. P2 appear on the same position as he was before and
+      controls are still functional." => save/load preserves obj2 position + controls (verified).
+  * F-032 (NEW, next free F-ID): vertical teleport firing while P1 is MID-JUMP between two
+    branches can place obj2 (forced drop at P1y-$20, behind P1) in the gap => fall/contact death.
+    USER DECISION: accept + document, NO fix planned — the far-distance teleport is an extra
+    safety guard (F-025), not a core mechanic. The user's "death plane too high / miscalculation"
+    is UNVERIFIED speculation (no probe run; user declined further effort) — recorded as a
+    hypothesis, NOT a measured fact. Re-open only on user request.
+  * Docs changed: FEEDBACK F-032 filed (Open, accepted limitation); F-029 + F-031 status ->
+    FIXED s231 + USER-VERIFIED s232 (f5 teleport gate CLOSED; residual split to F-032); F-030
+    RE-VERIFIED s232 (L3 natural + level-select + boss); F-017 + s232 spit-item confirmation.
+    ROADMAP CURRENT (s232) + Next Work (f5 teleport gate closed; NEXT = s226 backlog F-026/027/028
+    + F-017 C2/C3 => co-op ships f7; polish F-021/F-022). No RAM_MAP/ANCHORS change (no new
+    measured constants/addresses; the death-plane hypothesis is unverified).
+  * => Next: the s226 interaction backlog — F-026 dig garbage pile, F-027 stomp-breakable,
+    F-028 stomp-enemies (027/028 may share a landing/contact root cause) + F-017 remainder C2
+    jump-pad / C3 checkpoint; root-cause each via its faithful replay, fix, battery, f5 re-gate;
+    then F-017 closes and co-op ships (f7). Polish queued: F-021 cape colors, F-022 P2 look.
+

@@ -47,6 +47,27 @@ Keep ROMs out of report zips.
 
 ## Open
 
+### F-032 — Co-op vertical teleport: P2 can die spawning between branches (mid-jump) — ACCEPTED limitation
+- **Reported:** 2027-01-02 (user message), playable win64 s231 build, US, PC, Level 2 (vertical/branch area).
+- **Symptoms (user words):** "P2 vertical teleport does everything correct but sometimes P2 can
+  die if he spawns between branches (mid-jump teleport). Maybe death plane became too high because
+  of some incorrect miscalculation. Maybe even game does it intentionaly. I don't know."
+- **User decision (s232):** "I don't want to spend more effort on this item. It is just a safety
+  measure, not a game mechanic. Just document the problem." => DOCUMENTED, NO fix planned. The
+  far-distance teleport is an EXTRA safety guard (F-025), not a core mechanic; this residual edge
+  case is accepted by the user.
+- **Context:** the s231 teleport places obj2 BEHIND P1 (opposite P1 velX) at P1y-$20 and forces
+  its coll box to P1's shape. Horizontal teleport + the common vertical case are USER-VERIFIED
+  (F-029). The residual: when the guard fires while P1 is MID-JUMP between two branches, the
+  forced drop position (P1y-$20) can land obj2 in the gap between branches => fall/contact death.
+- **Hypothesis (UNVERIFIED — user speculation, NOT measured):** the death plane may sit too high
+  (a miscalculation), or the guest may kill intentionally in that gap. NOT root-caused; no probe
+  run (user declined further effort). Do NOT treat the death-plane theory as a measured fact.
+- **Status:** DOCUMENTED s232 — accepted limitation, NO fix planned (user decision: safety guard
+  only, not a game mechanic). Re-open only if the user later requests it.
+- **Links:** F-029 (teleport placement, fixed s231 + user-verified s232), F-025 (far-distance
+  guard), F-031 (air-walk, fixed s231 + user-verified s232), ROADMAP 3f f6, SESSIONS s232.
+
 ### F-031 — Co-op teleport air-walk: P2 walks on an invisible line (collision/ground desync)
 - **Reported:** 2027-01-02 (user message), playable win64 s230 build, US, PC, Level 2.
 - **Symptoms (user words):** "When I reached Level 2 I decided to test vertical teleport and
@@ -71,8 +92,9 @@ Keep ROMs out of report zips.
   coll/world sync even if obj2 was desynced before. CONFIRMED by probe: teleport marker
   y1 (coll feet) = to-wy + $18 = 00E0 for BOTH horizontal and vertical teleports (was
   desynced 0x38 offset pre-fix).
-- **Status:** FIXED s231 (harness-proven coll-sync, teleport probe y1=00E0 both dims);
-  awaiting f5 user play re-gate (no air-walk). Mechanism confirmed by probe (s168 pattern).
+- **Status:** FIXED s231 + **USER-VERIFIED s232** (2027-01-02 play receipt: "No air-walk
+  observed"). The f5 play gate for air-walk is CLOSED. Harness-proven coll-sync (teleport probe
+  y1=00E0 both dims); mechanism confirmed by probe (s168 pattern).
 - **Links:** F-029 (teleport death, shared coll-desync cause, fixed together), F-025 (guard),
   ROADMAP 3f f6, SESSIONS s231, RAM_MAP s168 (invisible floor) / s126 (coll offsets) / s230/s231.
 
@@ -105,8 +127,10 @@ Keep ROMs out of report zips.
   commit pc030984 FF0244=1011 -> ctx LOST -> REFOUND ctx=FF1ABE **wx=0D10** (P1 0CF8+$18)
   -> obj2 WALKS at L2 (0D10->0E67). No HALT/DUP. RUN_DONE 9201 30cebe053a5172af. Battery
   +7/platform (Win 169, Linux 155). Return probe unchanged (1ccf4f89beb0865c).
-- **Status:** FIXED s230 + **USER-VERIFIED s231** (2027-01-02 play receipt: "Tested and
-  confirm P2 correct spawn at level 2"). The f5 play gate for Level-2 spawn is CLOSED.
+- **Status:** FIXED s230 + **USER-VERIFIED s231** ("Tested and confirm P2 correct spawn at
+  level 2") + **RE-VERIFIED s232** (2027-01-02 play receipt: reached Level 3 naturally, selected
+  a normal level AND a boss level via LEVEL SELECT — "In all 3 cases P2 spawned correctly").
+  The f5 play gate for all-level spawn (natural progression + level-select + boss) is CLOSED.
   Root cause pinned s229 from s96 RE.
 - **Links:** F-025 (transition spawn position, fixed s228), F-024 (level exit), F-029
   (teleport cannot recover a missing obj2), ROADMAP 3f f6, SESSIONS s229/s230/s231, RAM_MAP
@@ -130,9 +154,13 @@ Keep ROMs out of report zips.
 - **PROOF (s230):** teleport probe re-anchored: horizontal from=02B0,00E8 to=0098,**00C8**
   dx=560; vertical from=0098,0268 to=0098,**00C8** dy=384; obj2 WALKS after (XMOVE
   from=0098 to=0177). RUN_DONE 4901b98cea6bc9c7. OFF contrast unchanged (no teleport).
-- **Status:** FIXED s230, REOPENED s231 (2027-01-02 play receipt: "P2 still dies ... P1 walks
-  forward and P2 stays"), **FIXED AGAIN s231** (harness-proven walk-away survival + coll-sync);
-  awaiting f5 user play re-gate. Evidence logs_teleport_P2_death2.zip (.replay 540380 B).
+- **Status:** FIXED s230, REOPENED s231 ("P2 still dies ... P1 walks forward and P2 stays"),
+  **FIXED AGAIN s231 + USER-VERIFIED s232** (2027-01-02 play receipt: "P2 Horizontal teleport
+  works fine"; vertical "does everything correct" except a residual mid-jump edge case). The f5
+  play gate for the core teleport fix is CLOSED. Residual: vertical teleport firing while P1 is
+  mid-jump between branches can still kill P2 — split to **F-032**, DOCUMENTED + ACCEPTED by the
+  user (no fix planned; the teleport is a safety guard, not a game mechanic). Evidence
+  logs_teleport_P2_death2.zip (.replay 540380 B).
 - **ROOT CAUSE (s231, CONFIRMED by probe — TWO parts):**
   (1) COLL DESYNC (=> F-031 air-walk): position-only teleport pokes world X/Y (ctx+$16/$18)
   but NOT the collision box (ctx+$20/$22/$24/$26). Integration $002752 adds impulse to world
@@ -519,6 +547,9 @@ Keep ROMs out of report zips.
   damage from enemies"; "Number of hits to die is 4 which is correct"; "P2 can pick up
   items ... everything at early level 1 was picked up correctly"; "After death P2 spawns
   correctly". => the enemy-contact hit-redirect (the s221 open item) WORKS in play.
+- **s232 play observation (2027-01-02):** user found the item that REPLACES throw with spit —
+  "Animation and projectile work correctly for P2." Confirms the item-driven attack swap (C1
+  items + the shared-ability pipeline) works for obj2 in play.
 - **Status:** sub-step A shared abilities + F-020 DONE s220 + USER-VERIFIED s221;
   sub-step B shared-health/hurt DONE s221 + **USER-VERIFIED s222**; C1 items DONE +
   **USER-VERIFIED s222**. REMAINING: C2 jump-pad / C3 checkpoint — fresh s226 replay
