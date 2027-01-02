@@ -973,6 +973,44 @@ horizontal from=02B0,00E8 to=0080,00C8 dx=560 dy=0 y1=00E0; vertical from=0080,0
 (Win 169->175, Linux 155->161). OFF-hash contract unchanged. Feel = f5 user re-gate (teleport
 lands P2 safely behind/above P1, no death / air-walk).
 
+## Co-op guest-native object 2 f6 (s233 — F-026 dig + C2/F-027/F-028 stomp/bounce/pad)
+
+Worker RE (paid) + capstone verify. F-026 DIG: the crouch entry scans floor tile class $4E
+(diggable garbage heap) via 008672/008620 jsr $0042F6 and ON the heap sets dig continuations
+008682 #B848 (dig entry) / 008630 #B85E (dig loop head). s212 mis-overrode BOTH to C0 ($034220
+plain crouch) => obj2 crouched on heaps but never dug. RESTORE 008682->B848 / 008630->B85E
+(object-generic: ctx anim + $4B8C/$49B0 + shared FF027A/7C dirt staging via $34E0 inline params
++ 00B9C6 jsr $3A2E mask $200 + 00B9D8 jsr $36BA releases the buried item; no P1 absolutes).
+C2 JUMP-PAD / F-027 STOMP-BREAKABLE / F-028 STOMP-ENEMY are ONE mechanism: airborne query 009374
+move.w #2,d0 jsr $3A2E (gate-class-2 = enemies/breakables/pads, 35 objects) when falling (00936A
+velY>=0) -> guard 009382 cmpi.l #$CC72,$48 bgt 93A4 -> 009396 move.l #CCCA,$48 (stomp/bounce
+handler: 00CCCA velY:=$F700 bounce, 00CD06 jsr $36BA d0=1 damages the gate-2 target via ctx+$A
+slot). 009396 was CONT_IDLE; the kept-original guard ALWAYS diverted obj2 (cave fall resumes
+$032ACC/$032C20 > $CC72). FIX: 009396->CCCA (CONT_OVERRIDE) + 009382 BRA.W (CONT_OVERRIDE
+byteOff 0, {60,00,30,2a}) to a NORMALIZING guard stub $034500 (tools/s233-coop2-stomp.asm,
+s_coop2_stomp_guard[50] in boogerman_coop2.c): if ctx+$48 in [$030200,$0334E0) subtract $28152
+then cmpi #$CC72, else cmpi direct; preserves D0 (009394 bclr D0,(a4) needs the query result);
+tail-JMP $0314E0 (continue=00938E+delta) / $0314F6 (skip=0093A4+delta). A plain threshold shift
+to $034DC4 is UNSAFE (restored-original handlers CD4E/CD7E/CEF8/CF70/D202 > CC72 but < 034DC4
+would wrongly pass). Site count 250->251 (CONT_SHIFT 44, CONT_OVERRIDE 40, CONT_IDLE 10).
+Static guards: coop2-dig-site-8630 (B85E) / -8682 (B848) / coop2-stomp-site-9396 (CCCA) /
+-9382 (BRA 302A) / coop2-site-count-251 / coop2-stomp-guard-normalize (asm SUBI $28152 + CMPI
+$CC72 + JMP $0314E0/$0314F6).
+Dig staged probe tools/s233-coop2-dig.input (GENESIS_COOP2=1 + TELEPORT=0 + RUN_DONE=1, OBJ-TL
+1BB8,1B84,1B86, capture-to 8000; P1 idle): poke obj2 onto the level-1 heap tile wx=0121 wy=00E8
+(coll synced) + P2 DOWN 90f => pc=0307D4 (008682 copy) writes B848 (pre-fix wrote 034220 C0),
+dig loop B85E + anims B92A/B940/B956/B96C cycle. RUN_DONE 8001 343d1d9575abe493:
+- coop2-dig-spawned / -entry (pc=0307D4 a=FF1BB8 v=00B848) / -loop (B85E) / -anim (B92A) /
+  -nohalt / -nodup / -done-run.
+coop2-nodup-all-probes += s233dig (s188-s233). Battery +13/platform (Win 175->188, Linux
+161->174). OFF-hash contract unchanged. ALSO replay-proven (confidential): the user dig replay
+route on the fixed exe shows obj2 resume B848/B85E + anims at f2833/f2923. Stomp/bounce/pad
+TRIGGER feel = f5 user play gate (mechanism + capstone + sites verified; a clean headless
+trigger repro is blocked by guest state-machine/object-lifecycle staging precision — fake
+targets HALT the chain, real-enemy resume pokes fight the jump/fall state machine, converted
+replay routes drift off small targets; obj2 locomotion intact, no HALT/DUP in all probes).
+C3 checkpoint remains (needs runtime capture).
+
 ## F-014 diagnosis + P2 device arm (s191)
 
 User play-test of the s190 build (2026-12-25): P2 unresponsive, P1 anim

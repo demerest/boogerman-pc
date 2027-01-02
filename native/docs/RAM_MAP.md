@@ -3598,3 +3598,57 @@ both CONFIRMED by probe:
   b8805d336665d7f5. Teleport probe to=0080,00C8 y1=00E0 BOTH dims (P1 idle vx=0 => nx=P1x),
   XMOVE from=0080; RUN_DONE 8601 050b340dd585cf22. Battery +6/platform (Win 175, Linux 161).
   No stub/site change (host-only). OFF-hash contract unchanged.
+
+## s233 (2027-01-02) — F-026 dig + C2/F-027/F-028 stomp/bounce/pad (worker RE + capstone, FIXED)
+
+Worker (paid DeepSeek) static m68k RE + main-thread capstone verification. None of the three
+is a world-object P1-hardcode: FF1A0E abs scan = 26 hits ALL in engine core (002754..005866),
+ZERO in handler space (00B38E+/00Fxxx+); FF0502 outside the cut only in menus/title/level-2.
+- F-026 DIG (player-side): idle DOWN -> crouch 0081EE (FF0502 & 2) -> 008642. Crouch entry:
+  00865E addi #$18,(24,a4); 008664 move.l #B9EE,$48 (plain crouch -> C0 stub); 008672 move.w
+  #$4E,d0 jsr $0042F6 (floor tile-class scan, $4E = diggable garbage heap); 00867C tst d0 beq
+  008690; ON heap 008682 move.l #B848,$48 (DIG entry). Sibling sub-state: 008612 #BA04 (crouch
+  hold -> C0); 008620 #4E scan; 008630 #B85E (DIG loop head). s212 mis-overrode 008682/008630
+  to C0 ($034220) => obj2 crouched but never dug. DIG handler B848..B9EE object-generic: anims
+  32/1E7/1E8/1E9/1EA/1EC/1ED/1EE ($4B8C/$49B0), 00B874 #4E recheck beq BA04 (heap gone ->
+  crouch hold), dirt effect via $34E0 (shared FF027A/7C staging, inline param 0042) at
+  00B908/00B9AE, 00B9C6 move.w #$200,d0 jsr $3A2E (buried item/heap core), 00B9D4 move.w #1,d0
+  00B9D8 jsr $36BA (release item), loop 00B9EA bra B85E. NO FF1A0E/FF0502/FF1A44. FIX: restore
+  008682->B848 / 008630->B85E (CONT_OVERRIDE). Heap tile measured at wx=0121 wy=00E8 (level 1).
+- C2/F-027/F-028 STOMP/BOUNCE/PAD (ONE mechanism, player-side): gate class ctx+2C & 2 =
+  "stompable/bounceable" (35 objects set move.w #2,(2C,a4): enemies type5 00D79C, breakables,
+  jump-pad). Airborne/fall handler: 00936A cmpi.w #0,(38,a4) [velY] blt 009478 (rising skips);
+  009374 move.w #2,d0; 009378 jsr $3A2E (query mask 2, stores target slot -> querier ctx+$A);
+  00937E beq 93A4 (miss); 009382 cmpi.l #$CC72,$48 bgt 93A4 (kept-original numeric guard);
+  00938E jsr $6F82 sound; 009394 bclr D0,(a4); 009396 move.l #CCCA,$48; 00939E move.w #0,$4C.
+  Handler CCCA..CD4A object-generic: 00CCCA move.w #$F700,$38(a4) (bounce impulse), anims
+  17C/17D/17E/17F, 00CD02 move.w #1,d0 00CD06 jsr $36BA (damages gate-2 target via ctx+$A =>
+  enemy hp 1->0 destroy tail 00DEAA score 0037C0; breakable ->0 destroys; pad damaged),
+  00CD0C move.w #$EE70,$38(a4). Projectiles work for obj2 because they damage from the SPAWNED
+  projectile object, not this landing handler. obj2 blockers: 009396 CONT_IDLE + guard always
+  diverts (cave fall resumes A97A+delta=032ACC / AACE+delta=032C20 > CC72). FIX: 009396->CCCA
+  (CONT_OVERRIDE) + 009382 BRA.W {60,00,30,2a} (CONT_OVERRIDE byteOff 0) -> normalizing guard
+  stub $034500 (s_coop2_stomp_guard[50], tools/s233-coop2-stomp.asm): move.l d0,-(a7); move.l
+  (48,a4),d0; if in [030200,0334E0) subi.l #28152; cmpi.l #CC72,d0; move.l (a7)+,d0 (CCR
+  intact); bgt skip; jmp 0314E0 (continue=00938E+delta) / 0314F6 (skip=0093A4+delta). A plain
+  threshold shift to 034DC4 UNSAFE (restored CD4E/CD7E/CEF8/CF70/D202 > CC72 but < 034DC4).
+- Cave addresses: 009374->0314C6, 009378->0314CA, 009382->0314D4, 00938E->0314E0,
+  009396->0314E8, 0093A4->0314F6; 008682->0307D4, 008664->0307B6.
+- Object chain at spawn (P1 idle, dump): P1 FF1A0E (type5 gate1 hp4 wx0080 wy00E8); FF1A66
+  (type4 resume 01CA5C gate 0x200 hp3 wx011F = dig item core/prize container); FF1ABE/FF1B16
+  (type4 resume 00D42A gate 0x80 hp0); obj2 FF1B6E (type5 gate1 hp5 wx0098 wy00E8); free
+  FF1BC6 (size 648). After P1 RIGHT 250 (wx0372): real gate-2 enemies FF1ABE (type5 resume
+  01424C gate2 hp1 wx0374 wy00B0 box 0360/0388/00A0/00C0) + FF1C1E (wx03C8).
+- PROOF: dig staged probe (obj2 on heap wx0121 + DOWN) pc=0307D4 writes B848 (pre-fix 034220),
+  B85E + anims B92A/B940/B956/B96C cycle; RUN_DONE 8001 343d1d9575abe493. Dig replay route also
+  B848/B85E at f2833/f2923. Stomp trigger feel = f5 user play gate (headless trigger repro
+  blocked by staging precision: fake free-block targets HALT the chain at garbage PC 000102;
+  real-enemy resume pokes 032ACC/032C20 fight the jump/fall state machine; converted replay
+  routes drift off small targets — P1 never reaches 009374 in the converted jumppad route).
+  obj2 locomotion intact (no HALT/DUP). Site count 250->251. Battery +13/platform.
+- PITFALL: staging fake guest objects in the free arena block HALTs (the dispatcher needs
+  full ctx fields — frame-table +4E, art bank +3E, proper link termination); carving a 58-byte
+  active block + free terminator still HALTed. Real objects reset via their handlers; host
+  pokes (WRITE_RAM*) are NOT logged by OBJ-TL (guest-bus writes only). DUMP_RAM paths resolve
+  relative to the EXE dir, not cwd (use absolute). GENESIS_RUN_DONE=1 prints "RUN_DONE frames="
+  (else "[DONE] N frames completed").

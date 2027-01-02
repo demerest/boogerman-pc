@@ -7947,3 +7947,93 @@ insertion code is a no-op safety net).
     jump-pad / C3 checkpoint; root-cause each via its faithful replay, fix, battery, f5 re-gate;
     then F-017 closes and co-op ships (f7). Polish queued: F-021 cape colors, F-022 P2 look.
 
+## s233 — s226 interaction backlog FIXED: F-026 dig (harness-proven) + C2/F-027/F-028 stomp/bounce/pad (one mechanism, normalizing guard stub)
+
+  * Scope (ROADMAP Next Work s232): root-cause + fix the s226 interaction backlog (F-026 dig
+    garbage pile, F-027 stomp-breakable, F-028 stomp-enemies) + F-017 C2 jump-pad. Token-heavy
+    m68k root-cause hunt delegated to the PAID DeepSeek worker (re-worker-paid, BACKGROUND;
+    privacy override — ROM-derived RE never goes to the free/CoArena tier). Worker returned a
+    complete report (static capstone RE + ROM byte-scans, read-only, no commits); main thread
+    VERIFIED every claim via capstone + the harness before integrating (treat output as evidence).
+    C3 checkpoint deferred (needs runtime capture). C2 handled in the main thread.
+  * WORKER FINDINGS (verified): NONE of the three is a world-object P1-hardcode. FF1A0E abs
+    scan = 26 hits ALL in engine core (002754..005866), ZERO in handler space; FF0502 outside
+    the cut only in menus/title/level-2. F-026 = player-side dig handler mis-overridden;
+    F-027/F-028/C2 = ONE player-side landing/stomp path (the worker's key consolidation).
+  * F-026 DIG ROOT CAUSE (capstone-verified): idle DOWN -> crouch 008642; 008664 #B9EE plain
+    crouch (-> C0 stub); 008672 move.w #$4E,d0 jsr $0042F6 (floor tile-class scan, $4E =
+    diggable garbage heap); ON heap 008682 move.l #B848,$48 (DIG entry). Sibling sub-state
+    008620 #4E scan -> 008630 #B85E (DIG loop head). s212 mis-classified BOTH 008682/008630 as
+    plain crouch -> C0 ($034220), so obj2 crouched on heaps but never dug. B848..B9EE object-
+    generic (anims 32/1E7/1E8.. + $4B8C/$49B0 + shared FF027A/7C dirt staging via $34E0 inline
+    params + 00B9C6 jsr $3A2E mask $200 + 00B9D8 jsr $36BA releases the buried item; no P1 abs).
+  * F-026 FIX (guest-native, P1 untouched, OFF installs nothing): generator OVERRIDES restore
+    008682->B848 + 008630->B85E (CONT_OVERRIDE; s216 restore-object-generic pattern; run at
+    original addresses, bra.w A96A/B85E in original space => no branch-range hazard; $34E0
+    inline params correct in original ROM; heap/item target is a guest object => s221 h1
+    hit-stub byte-faithful std path). Plain crouch (008664/008612 -> C0) unchanged.
+  * C2/F-027/F-028 ROOT CAUSE (capstone-verified, ONE mechanism): gate class ctx+2C & 2 =
+    stompable/bounceable (35 objects: enemies type5 00D79C, breakables, jump-pad). Airborne
+    query 009374 move.w #2,d0 jsr $3A2E (mask 2, stores target slot -> ctx+$A) when falling
+    (00936A velY>=0) -> guard 009382 cmpi.l #$CC72,$48 bgt 93A4 -> 009396 move.l #CCCA,$48 =
+    stomp/bounce handler CCCA (00CCCA velY:=$F700 bounce; 00CD06 jsr $36BA d0=1 damages the
+    gate-2 target => enemy hp 1->0 destroy tail 00DEAA; breakable ->0 destroys; pad damaged).
+    Projectiles already work for obj2 (damage runs from the SPAWNED projectile, not this
+    landing handler). TWO obj2 blockers: 009396 CONT_IDLE ($0325E4) + the kept-original guard
+    ALWAYS diverts obj2 (cave fall resumes A97A+delta=$032ACC / AACE+delta=$032C20 > $CC72).
+  * C2/F-027/F-028 FIX: 009396->CCCA (CONT_OVERRIDE) + 009382 BRA.W {60,00,30,2a} (CONT_OVERRIDE
+    byteOff 0) -> NORMALIZING guard stub $034500 (tools/s233-coop2-stomp.asm, s_coop2_stomp_guard
+    [50] in boogerman_coop2.c, s163-asm68k.py assembled + capstone-verified): if ctx+$48 in
+    [$030200,$0334E0) subtract $28152 then cmpi #$CC72, else cmpi direct; preserves D0 (009394
+    bclr D0,(a4) needs the query result; MOVE leaves CCR intact); tail-JMP $0314E0 (continue=
+    00938E+delta) / $0314F6 (skip=0093A4+delta). **RETRACTED initial approach:** a plain
+    threshold shift to $034DC4 (CC72+delta) is UNSAFE — restored-original handlers CD4E/CD7E/
+    CEF8/CF70/D202 (> CC72 but < 034DC4) would wrongly pass (worker caught this; the normalize
+    stub is exactly P1-faithful for every resume). Site count 250->251 (CONT_SHIFT 44,
+    CONT_OVERRIDE 40, CONT_IDLE 10), regen 0 errors. No stub PC shift (stub block grows into
+    the free cave gap after the s221 health block which ends $0344D6).
+  * MEASURED PROOF (fixed exe):
+    - DIG staged probe tools/s233-coop2-dig.input (GENESIS_COOP2=1 + TELEPORT=0 + RUN_DONE=1,
+      OBJ-TL 1BB8,1B84,1B86, capture-to 8000; P1 idle): obj2 poked onto the level-1 heap tile
+      wx=0121 wy=00E8 (coll synced) + P2 DOWN 90f => pc=0307D4 (008682 copy) writes **B848**
+      (pre-fix wrote 034220 C0), dig loop B85E + anims B92A/B940/B956/B96C cycle (f6885..6971).
+      RUN_DONE 8001 **343d1d9575abe493**, no HALT/DUP. ALSO the user dig replay route converted
+      to .input on the fixed exe: obj2 resume B848/B85E + anims at f2833/f2923 (confidential).
+    - STOMP trigger: mechanism + capstone guard stub + sites + object-generic CCCA verified;
+      obj2 locomotion intact (jumps/apex $B4, no HALT/DUP in all probes). A clean headless
+      TRIGGER repro is BLOCKED by staging precision (see pitfalls) => stomp/breakable/enemy/
+      jump-pad feel = f5 USER PLAY RE-GATE (s221 precedent: capstone-verified + f5 gate).
+  * PITFALLS FOUND (staging the stomp trigger): (1) fake guest objects carved from the free
+    arena block HALT the dispatcher at garbage PC=$000102 op=$4741 (the chain needs full ctx
+    fields — frame-table +4E, art bank +3E, proper link termination; even a 58-byte active block
+    + free terminator HALTed). (2) real objects (FF1B16 gate-$80) reset via their handlers;
+    host WRITE_RAM* pokes are NOT logged by OBJ-TL (guest-bus writes only). (3) resume pokes
+    fight the state machine: $032ACC = jump-RISE (A97A anims), $032C20 = fall (AACE), mid-handler
+    $0314C6 redirects to the CC16 fall pose; obj2 lands on ground before the query overlaps.
+    (4) converted replay routes drift off SMALL targets (dig's large heap tile tolerated it;
+    P1 never reaches 009374 in the converted jumppad route — the precise pad landing doesn't
+    survive conversion). (5) DUMP_RAM paths resolve relative to the EXE dir (use absolute
+    S:/... forward slashes); GENESIS_RUN_DONE=1 prints "RUN_DONE frames=" (else "[DONE] N
+    frames completed"); cmd.exe mangles python -c with >| quotes (use WSL script files).
+  * TOOLING: tools/s233-coop2-dig.input (canonical battery dig probe), tools/s233-coop2-stomp.asm
+    (guard stub source). Generator + adapter updated. A scratch replay->input converter +
+    converted routes + RAM dumps live in .qwen/tmp (gitignored, confidential, NOT committed);
+    the non-triggering scratch stomp probe was deleted (not evidence of the fix).
+  * BATTERY (Win then Linux, background sequential): +13 checks/platform (6 static guards:
+    coop2-dig-site-8630/8682, coop2-stomp-site-9396/9382, coop2-site-count-251, coop2-stomp-
+    guard-normalize; 7 dig probe: spawned/entry/loop/anim/nohalt/nodup/done-run). Win **188
+    checks 184 PASS + ONLY the 4 pre-existing hybrid-drift FAILs** (hybrid-us-census-off/ws-on,
+    hybrid-eu-f2024-off/ws-on — Next Work 8, NOT a regression); Linux **174/174 ALL PASS**.
+    OFF f13000 hash **85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C EXACT
+    both**. coop2-nodup-all-probes += s233dig (s188-s233). Logs native/captures-us/battery-win-
+    s233.log + /tmp/battery-linux-s233.log (build /tmp/build-linux-s233.log). Linux binary
+    rebuilt BEFORE its battery.
+  * Docs: FEEDBACK F-026 FIXED+proven, F-027/F-028 FIXED (mechanism) + f5 pending, F-017 C2
+    DONE; ROADMAP CURRENT (s233) + Next Work (f5 re-gate dig+stomp, C3 checkpoint, then f7);
+    RAM_MAP s233 (dig + stomp mechanism + object chain + pitfalls); ANCHORS f6 (s233).
+    playable/ refreshed this session.
+  * => Next: f5 USER PLAY RE-GATE for the s233 fixes (F-026 dig hold-DOWN-on-heap => item;
+    F-027 stomp-breakable; F-028 stomp-enemies; C2 jump-pad — all share the restored stomp/
+    bounce path). Then F-017 C3 checkpoint (runtime capture; logs_jump_on_checkpoint.zip 8565
+    exec) => F-017 closes => co-op ships (f7). Polish queued: F-021 cape colors, F-022 P2 look.
+

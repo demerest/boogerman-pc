@@ -192,12 +192,30 @@ Keep ROMs out of report zips.
   exec, complete). Faithful replay on the saved s224 exe (BUILD 7b56b114) matched ALL 3615
   executions; obj2 alive (no HALT/freeze/DUP, ctx FF1B6E), moves through walk/jump/idle but
   the dig never starts / produces an item.
-- **Mechanism (INFERRED, to pin at fix time):** a context-sensitive world-interaction state
-  (DOWN on a garbage heap => dig), likely in the F-017 world-interaction / idle-redirect
-  class (door/toilet pattern) — either the dig trigger/handler is P1-scoped or CONT_IDLE.
-  Not yet root-caused (s226 feedback-only session).
-- **Status:** new — filed s226; root cause + fix pending.
-- **Links:** F-017 (world interaction), F-016 (actions), ROADMAP 3f f6, SESSIONS s226.
+- **ROOT CAUSE (s233, worker RE + capstone VERIFIED):** PLAYER-side, not a world object.
+  The crouch entry 008642 sets plain crouch 008664 #B9EE (-> C0 stub), then scans the floor
+  tile class **0x4E** (diggable garbage heap) via 008672 jsr $0042F6; ON the heap it sets the
+  DIG continuation **008682 #B848** (dig entry). The sibling crouch sub-state does the same
+  at 008620 -> **008630 #B85E** (dig loop head). s212 mis-classified BOTH 008682/008630 as
+  plain crouch and overrode them to C0 ($034220), so obj2 crouched on the heap but never ran
+  the dig handler. B848..B9EE is object-generic (ctx anims 32/1E7/1E8.. + $4B8C/$49B0 +
+  shared FF027A/7C dirt-effect staging via $34E0 inline params + 00B9C6 jsr $3A2E mask 0x200
+  + 00B9D8 jsr $36BA d0=1 releases the buried item; NO FF1A0E/FF0502/FF1A44 reads).
+- **FIX (s233, guest-native, P1 untouched, OFF installs nothing):** generator OVERRIDES
+  restore 008682->B848 + 008630->B85E (CONT_OVERRIDE; the s216 restore-object-generic
+  pattern). They run at their ORIGINAL addresses (bra.w A96A/B85E in original space => no
+  branch-range hazard; $34E0 inline params correct in original ROM). The heap/buried-item
+  target is a guest object => the s221 h1 hit-stub takes its byte-faithful std path. Plain
+  crouch (008664 B9EE / 008612 BA04 -> C0) unchanged. Site count stays 251.
+- **PROOF (s233):** staged probe tools/s233-coop2-dig.input (obj2 poked onto the level-1 heap
+  tile wx=0121 wy=00E8, coll synced + P2 DOWN): pc=0307D4 (008682 copy) writes **B848**
+  (pre-fix wrote 034220 C0), dig loop B85E + anims B92A/B940/B956/B96C cycle; RUN_DONE 8001
+  343d1d9575abe493, no HALT/DUP. ALSO the user dig replay route on the fixed exe shows obj2
+  resume B848/B85E + anims at f2833/f2923 (confidential). Battery +dig checks/platform.
+- **Status:** FIXED s233 (harness-proven: staged probe + replay; f5 user play re-gate pending
+  for the dig feel/item pickup).
+- **Links:** F-017 (world interaction), F-016 (actions), F-027/F-028 (stomp, same session),
+  ROADMAP 3f f6, SESSIONS s226/s233, RAM_MAP s233, ANCHORS "f6 (s233)".
 
 ### F-027 — Co-op P2 can't destroy breakable objects by jumping on them
 - **Reported:** 2027-01-01 (user message), playable win64 s224 build, US, PC.
@@ -206,13 +224,32 @@ Keep ROMs out of report zips.
 - **Evidence:** playable/boogerman-engine-win64/logs_jump_on_breakable_obj.zip (from-boot,
   3774 exec, complete). Faithful replay matched ALL 3774; obj2 alive (no HALT/freeze/DUP),
   jumps/lands but the breakable object is not destroyed.
-- **Mechanism (INFERRED, to pin at fix time):** a landing/stomp contact response — obj2's
-  landing on the object doesn't trigger its break response (possibly the object only reacts
-  to P1's contact, or obj2's contact isn't wired). May share a root cause with F-028
-  (stomp-on-enemies). Not yet root-caused.
-- **Status:** new — filed s226; root cause + fix pending.
-- **Links:** F-028 (stomp enemies, likely shared landing/contact mechanism), F-017,
-  ROADMAP 3f f6, SESSIONS s226.
+- **ROOT CAUSE (s233, worker RE + capstone VERIFIED — SAME mechanism as F-028 AND C2
+  jump-pad):** PLAYER-side landing/stomp path, NOT a world-object P1-hardcode. The airborne
+  handler queries gate-class-2 objects (009374 move.w #2,d0 jsr $3A2E mask 2; "stompable/
+  bounceable" = enemies + breakables + jump-pads, 35 guest objects set move.w #2,(2C,a4))
+  when falling (00936A velY>=0). On a hit: guard 009382 cmpi.l #$CC72,$48 bgt 93A4, then
+  009396 move.l #CCCA,$48 = the stomp/bounce handler CCCA (00CCCA velY:=$F700 bounce;
+  00CD06 jsr $36BA d0=1 damages the gate-2 target via ctx+$A slot => breakable hp->0
+  destroys). TWO stacked blockers for obj2: (1) 009396 was CONT_IDLE ($0325E4); (2) the
+  kept-original guard 009382 ALWAYS diverted obj2 (its cave fall resumes $032ACC/$032C20
+  are numerically > $CC72) => obj2 never reached 009396 (no freeze, no break). Projectile
+  damage already works for obj2 because it runs from the SPAWNED projectile object, not
+  this landing handler.
+- **FIX (s233, guest-native, shared with F-028/C2):** 009396->CCCA (CONT_OVERRIDE) + 009382
+  BRA.W to a NORMALIZING guard stub $034500 (subtract delta for cave-copy resumes then
+  cmpi #$CC72, else cmpi direct; preserves D0; tail-JMP continue/skip). A plain threshold
+  shift to $034DC4 is UNSAFE (restored-original handlers CD4E/CD7E/CEF8/CF70/D202 > CC72
+  but < 034DC4 would wrongly pass). CCCA object-generic; target is a guest object => s221
+  h1 hit-stub std path. Site count 250->251.
+- **Status:** FIXED s233 (mechanism + capstone guard stub + sites + object-generic CCCA
+  verified; obj2 locomotion intact, no HALT/DUP). **f5 user play re-gate pending** for the
+  stomp-breakable feel — a clean headless trigger repro is blocked by staging precision
+  (fake targets HALT the chain; real-enemy resume pokes fight the jump/fall state machine;
+  converted replay routes drift off small targets). s221 precedent (capstone-verified +
+  f5 gate).
+- **Links:** F-028 (stomp enemies, SAME mechanism), F-017 C2 (jump-pad, SAME mechanism),
+  F-026 (dig, same session), ROADMAP 3f f6, SESSIONS s226/s233, RAM_MAP s233, ANCHORS "f6 (s233)".
 
 ### F-028 — Co-op P2 can't hurt/kill enemies by jumping on them (stomp)
 - **Reported:** 2027-01-01 (user message), playable win64 s224 build, US, PC.
@@ -222,12 +259,23 @@ Keep ROMs out of report zips.
 - **Evidence:** playable/boogerman-engine-win64/logs_jump_on_enemies.zip (from-boot, 4127
   exec, complete). Faithful replay matched ALL 4127; obj2 alive (no HALT/freeze/DUP),
   jumps/lands on enemies but they are not hurt/killed.
-- **Mechanism (INFERRED, to pin at fix time):** a landing/stomp contact response — obj2's
-  landing on an enemy doesn't trigger the stomp damage (enemy may only recognize P1's
-  contact). May share a root cause with F-027 (stomp-on-breakable). Not yet root-caused.
-- **Status:** new — filed s226; root cause + fix pending.
-- **Links:** F-027 (stomp breakable, likely shared landing/contact mechanism), F-017
-  (burp/throw damage confirmed), ROADMAP 3f f6, SESSIONS s226.
+- **ROOT CAUSE (s233, worker RE + capstone VERIFIED — IDENTICAL to F-027 and C2 jump-pad):**
+  one landing/stomp path. The airborne query 009374 jsr $3A2E mask 2 finds gate-class-2
+  objects (enemies type 5 e.g. 00D79C set move.w #2,(2C,a4)); on a hit while falling the
+  guard 009382 cmpi.l #$CC72,$48 then 009396 move.l #CCCA,$48 runs the stomp/bounce handler
+  CCCA (bounce velY $F700 + 00CD06 jsr $36BA d0=1 damages the enemy => hp 1->0 -> destroy
+  tail 00DEAA, score 0037C0). obj2 was blocked by the SAME two issues: 009396 CONT_IDLE +
+  the kept-original guard always diverting obj2 (cave fall resumes > CC72). NOT an enemy
+  P1-hardcode (FF1A0E abs scan = 26 hits all in engine core, zero in handler space; FF0502
+  outside the cut only in menus/title/level-2).
+- **FIX (s233, shared with F-027/C2):** 009396->CCCA + 009382 normalizing guard stub $034500
+  (see F-027). Site count 250->251.
+- **Status:** FIXED s233 (mechanism + capstone + sites verified; obj2 locomotion intact, no
+  HALT/DUP). **f5 user play re-gate pending** for the stomp-enemy feel (headless trigger
+  repro blocked by staging precision — see F-027; s221 precedent).
+- **Links:** F-027 (stomp breakable, SAME mechanism), F-017 C2 (jump-pad, SAME mechanism),
+  F-017 (burp/throw damage confirmed), F-026 (dig, same session), ROADMAP 3f f6,
+  SESSIONS s226/s233, RAM_MAP s233, ANCHORS "f6 (s233)".
 
 ### F-025 — Co-op P2 off-screen after RETURN level transition (sewers -> Level 1 flush)
 - **Reported:** 2027-01-01 (user message), playable win64 s224 build, US, PC.
@@ -540,9 +588,10 @@ Keep ROMs out of report zips.
   damage redirected to P1 pool + bigger co-op start + reuse single-player death/respawn;
   DESIGN CONFIRMED user s220: **P1 IS THE HEALTH AVATAR** — P1 flinches/dies/respawns for
   either player's hit, P2 keeps acting; fatal death/respawn probe-proven; site count
-  246->250). **C1 items DONE** (side effect of the hit-gate, as predicted). **REMAINING:**
-  C2 jump-pad (restore 009396->CCCA + 009382 #CC72 guard stub); C3 checkpoint (handler
-  unresolved, needs runtime capture).
+  246->250). **C1 items DONE** (side effect of the hit-gate, as predicted). **C2 jump-pad
+  DONE s233** (same mechanism as F-027/F-028 stomp: 009396->CCCA + 009382 normalizing guard
+  stub $034500; mechanism + capstone + sites verified, f5 user play re-gate pending).
+  **REMAINING: C3 checkpoint** (handler unresolved, needs runtime capture).
 - **s222 play receipt (2026-12-31):** user CONFIRMS sub-step B + C1 items: "P2 can take
   damage from enemies"; "Number of hits to die is 4 which is correct"; "P2 can pick up
   items ... everything at early level 1 was picked up correctly"; "After death P2 spawns
@@ -552,13 +601,16 @@ Keep ROMs out of report zips.
   items + the shared-ability pipeline) works for obj2 in play.
 - **Status:** sub-step A shared abilities + F-020 DONE s220 + USER-VERIFIED s221;
   sub-step B shared-health/hurt DONE s221 + **USER-VERIFIED s222**; C1 items DONE +
-  **USER-VERIFIED s222**. REMAINING: C2 jump-pad / C3 checkpoint — fresh s226 replay
-  evidence provided (logs_jump_on_jumppad.zip 4300 exec, logs_jump_on_checkpoint.zip 8565
-  exec; both complete on the same s224 build, P2 fails / P1 succeeds per user). Low-priority
-  polish split to F-021 (cape colors per health) + F-022 (P2 distinct look).
+  **USER-VERIFIED s222**. **C2 jump-pad FIXED s233** (shared stomp mechanism with
+  F-027/F-028; mechanism + capstone + sites verified, f5 user play re-gate pending).
+  REMAINING: **C3 checkpoint** — fresh s226 replay evidence provided
+  (logs_jump_on_checkpoint.zip 8565 exec; complete on the s224 build, P2 fails / P1
+  succeeds per user; handler unresolved, needs runtime capture). Low-priority polish
+  split to F-021 (cape colors per health) + F-022 (P2 distinct look).
 - **Links:** F-015, F-016 (fixed s218), F-020 (fart-fly, fixed s220 + verified s221),
-  F-021/F-022 (polish), ROADMAP f6 (damage/invuln d3 equiv), SESSIONS
-  s213/s219/s220/s221/s222, RAM_MAP s218/s219/s220/s221, ANCHORS "f6 (s221)".
+  F-026/F-027/F-028 (dig + stomp, fixed s233), F-021/F-022 (polish), ROADMAP f6
+  (damage/invuln d3 equiv), SESSIONS s213/s219/s220/s221/s222/s233, RAM_MAP
+  s218/s219/s220/s221/s233, ANCHORS "f6 (s221)" / "f6 (s233)".
 
 ### F-016 — Co-op P2 action repertoire incomplete: crouch-throw / idle / strong burp / fart (s212 play-test)
 - **Reported:** 2026-12-28 (s213 play receipt), playable win64 s212, US, PC.

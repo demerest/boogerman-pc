@@ -224,16 +224,32 @@ constants in ../tests/ANCHORS.md.
 
 Anticipated, in order. Closed items kept as one-line history.
 
-**CURRENT (s232, 2027-01-02):** the active initiative is guest-native 2P co-op
-(3f). **s232 play receipt (docs-only): F-029/F-031 teleport USER-VERIFIED — "P2 Horizontal
+**CURRENT (s233, 2027-01-02):** the active initiative is guest-native 2P co-op
+(3f). **s233 s226 interaction backlog FIXED (worker RE + capstone + harness): F-026 DIG —
+the crouch entry's heap-tile (class $4E) dig continuations 008682 #B848 / 008630 #B85E were
+mis-overridden to C0 (plain crouch) in s212 => obj2 crouched on garbage heaps but never dug;
+restored the object-generic dig handlers. HARNESS-PROVEN (staged probe obj2-on-heap+DOWN =>
+resume B848/B85E + anims, RUN_DONE 343d1d9575abe493; ALSO the user dig replay route). C2
+JUMP-PAD / F-027 STOMP-BREAKABLE / F-028 STOMP-ENEMY are ONE mechanism (worker pinned): the
+airborne query 009374 jsr $3A2E mask 2 (gate-class-2 = enemies/breakables/pads) -> guard 009382
+cmpi.l #$CC72,$48 -> 009396 #CCCA stomp/bounce handler (bounce velY $F700 + 00CD06 jsr $36BA
+damages the target). 009396 was CONT_IDLE + the kept-original guard always diverted obj2 (cave
+fall resumes > CC72). FIX: 009396->CCCA + 009382 BRA.W to a NORMALIZING guard stub $034500
+(subtract delta for cave-copy resumes; a plain threshold shift would wrongly pass restored
+handlers CD4E/CD7E/etc). Mechanism + capstone guard stub + sites + object-generic CCCA verified;
+obj2 locomotion intact (no HALT/DUP). Site count 250->251. Battery +13/platform. Stomp TRIGGER
+feel = f5 user play re-gate (clean headless trigger repro blocked by staging precision — fake
+targets HALT the chain, resume pokes fight the jump/fall state machine, converted replays drift
+off small targets; s221 precedent). NEXT = f5 user play re-gate (dig + stomp/breakable/enemy/
+jump-pad) + F-017 C3 checkpoint (runtime capture) => F-017 closes => co-op ships (f7).**
+**s232 play receipt (docs-only): F-029/F-031 teleport USER-VERIFIED — "P2 Horizontal
 teleport works fine", "No air-walk observed"; vertical teleport "does everything correct"
 except a residual mid-jump edge case (P2 can die spawning between branches) => filed F-032,
 DOCUMENTED + ACCEPTED by the user (no fix planned: the teleport is a safety guard, not a game
 mechanic). F-030 all-level spawn RE-VERIFIED (Level 3 natural + LEVEL SELECT normal + boss —
 "In all 3 cases P2 spawned correctly"). ALSO confirmed in play: the spit item (throw->spit
 replacement) animates + fires correctly for P2; Quick Save / Quick Load preserves P2's position
-and controls. The f5 teleport play gate is CLOSED (core fix verified; edge case accepted).
-NEXT = the s226 interaction backlog (F-026/027/028) + F-017 C2/C3 => co-op ships (f7).**
+and controls. The f5 teleport play gate is CLOSED (core fix verified; edge case accepted).**
 **s231 F-029/F-031 teleport robustness FIXED (harness-proven; USER-VERIFIED s232):
 F-030 Level-2 spawn USER-VERIFIED ("P2 correct spawn at level 2"). Teleport had TWO
 confirmed bugs — coll-box desync (air-walk: integration never recomputes coll from world pos,
@@ -320,15 +336,17 @@ GO — all fixed before co-op ships.** **s222 MAINTENANCE: legacy host companion
 (boogerman_coop.c removed, adapter hooks + battery suite + fixtures removed); coop2 is THE
 co-op mode, armed by the launcher CO-OP toggle ([coop] mode=1); ~70GB historical captures
 cleaned (site-generator inputs kept). LOW-PRIORITY polish queued: F-021 cape colors per
-health, F-022 P2 distinct look.** **NEXT after s232: (1) the s226 interaction backlog: F-026 dig garbage pile, F-027
-stomp-breakable, F-028 stomp-enemies (F-027/028 may share a landing/contact root cause) +
-F-017 remainder C2 jump-pad (009396->CCCA + 009382 #CC72 guard stub) / C3 checkpoint (needs
-runtime capture); root-cause each via its faithful replay, fix, battery, f5 re-gate; then
-F-017 closes and co-op ships (f7). (2) LOW-PRIORITY polish: F-021 cape colors, F-022 P2
+health, F-022 P2 distinct look.** **NEXT after s233: (1) f5 USER PLAY RE-GATE for the s233
+fixes: F-026 dig (hold DOWN on a garbage heap => dig until item found/picked), F-027
+stomp-breakable, F-028 stomp-enemies, C2 jump-pad (all share the restored stomp/bounce path;
+dig harness-proven, stomp mechanism-verified + f5 feel). (2) F-017 remainder C3 checkpoint
+(handler unresolved, needs runtime capture; logs_jump_on_checkpoint.zip 8565 exec). Then
+F-017 closes and co-op ships (f7). (3) LOW-PRIORITY polish: F-021 cape colors, F-022 P2
 distinct look. The f5 teleport re-gate is CLOSED (USER-VERIFIED s232; the residual mid-jump
 edge case F-032 is ACCEPTED by the user, no fix planned). F-030 all-level spawn USER-VERIFIED
-s231/s232.** See
-FEEDBACK F-016/017/018/019/020/021/022/023/024/025/026/027/028/029/030/031/032 + 3f f6 + SESSIONS s213-s232.
+s231/s232. s233: F-026 dig FIXED + harness-proven; C2/F-027/F-028 stomp/bounce/pad FIXED
+(one mechanism, normalizing guard stub $034500; site count 251).** See
+FEEDBACK F-016/017/018/019/020/021/022/023/024/025/026/027/028/029/030/031/032 + 3f f6 + SESSIONS s213-s233.
 
 **USER GATE (2026-12-20):** all companion ANIMATION issues are fixed before
 anything else proceeds — F-011 reopen residual (missing/scattered parts on

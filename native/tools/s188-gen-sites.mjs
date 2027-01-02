@@ -97,6 +97,12 @@ const IDLE_DISP = (IDLE_TRAMP - (IDLE_BRANCH_SRC + DELTA + 2)) & 0xffff;
  * direct BRA paths; fall-death entries). P1 keeps the ROM originals (site table
  * only touches the copy). */
 const HEALTH_HAZ = 0x034480, HEALTH_FATAL = 0x0344c0;
+/* s233 C2/F-027/F-028: normalizing stomp/bounce/pad guard stub (free cave gap after
+ * the s221 health block which ends 0x0344D6). The 009382 site BRA.Ws here; the stub
+ * compares ctx+48 against CC72 in a unified address space (cave-copy resumes minus
+ * delta) and tail-JMPs to the copy continue/skip. Written by boogerman_coop2_install
+ * (tools/s233-coop2-stomp.asm, capstone-verified). */
+const STOMP_GUARD = 0x034500;
 const braCopy = (srcOrig, target) => {
   const d = (target - (srcOrig + DELTA + 2)) & 0xffff;
   return [0x60, 0x00, (d >> 8) & 0xff, d & 0xff];
@@ -107,10 +113,24 @@ const OVERRIDES = {
   // release strong-burp path). B38E..B43E is object-generic; the 0098F2 #B43E /
   // 009910 #B47E compares are kept-original so the ordering matches P1.
   0x0098e4: { byteOff: 2, newBytes: word4(0x00b38e), cls: CLS.CONT_OVERRIDE }, // burp held-C -> B38E charge (strong burp)
-  0x008664: { byteOff: 2, newBytes: word4(C0),       cls: CLS.CONT_OVERRIDE }, // crouch pose -> C0
-  0x008682: { byteOff: 2, newBytes: word4(C0),       cls: CLS.CONT_OVERRIDE }, // crouch variant -> C0
-  0x008612: { byteOff: 2, newBytes: word4(C0),       cls: CLS.CONT_OVERRIDE }, // crouch continuation -> C0
-  0x008630: { byteOff: 2, newBytes: word4(C0),       cls: CLS.CONT_OVERRIDE }, // crouch continuation -> C0
+  0x008664: { byteOff: 2, newBytes: word4(C0),       cls: CLS.CONT_OVERRIDE }, // crouch pose -> C0 (B9EE plain crouch)
+  0x008612: { byteOff: 2, newBytes: word4(C0),       cls: CLS.CONT_OVERRIDE }, // crouch continuation -> C0 (BA04 crouch hold)
+  // s233 F-026 DIG: the two crouch sub-states each scan the floor tile class 0x4E
+  // (diggable garbage heap) via 0042F6 (008620 / 008672) and, ON the heap, set a
+  // DIG continuation — 008630 move.l #B85E (dig loop head) and 008682 move.l #B848
+  // (dig entry). s212 mis-classified both as plain crouch -> C0, so obj2 crouched on
+  // the heap but never dug (no anims, no 3A2E(0x200)/36BA item release). RESTORE the
+  // ORIGINAL dig handlers: B848..B9EE is object-generic (pure ctx anim + $4B8C/$49B0
+  // + shared FF027A/7C dirt-effect staging via $34E0 inline params + 00B9C6 jsr
+  // $3A2E mask 0x200 + 00B9D8 jsr $36BA d0=1 to release the buried item; NO
+  // FF1A0E/FF0502/FF1A44 reads — s233 capstone scan). They run at their ORIGINAL
+  // addresses (bra.w A96A/B85E in original space => no branch-range hazard; the
+  // $34E0 inline params sit correctly in the original ROM). The heap/buried-item
+  // target is a guest object, so the s221 h1 hit-stub takes its byte-faithful std
+  // path (damages the item, not the P1 pool). Plain crouch (008664 B9EE / 008612
+  // BA04 -> C0) is unchanged. P1 untouched; OFF installs nothing.
+  0x008682: { byteOff: 2, newBytes: word4(0x00b848), cls: CLS.CONT_OVERRIDE }, // dig entry -> B848 (F-026)
+  0x008630: { byteOff: 2, newBytes: word4(0x00b85e), cls: CLS.CONT_OVERRIDE }, // dig loop head -> B85E (F-026)
   0x008796: { byteOff: 2, newBytes: word4(C1),       cls: CLS.CONT_OVERRIDE }, // stand-up handler -> C1
   0x008778: { byteOff: 2, newBytes: word4(C1),       cls: CLS.CONT_OVERRIDE }, // release-compare -> C1 (new site)
   // s218 F-016 §4: crouch-burp (fart) -> ORIGINAL B588 charge chain (was s212
@@ -200,6 +220,34 @@ const OVERRIDES = {
   // commit). Both restored so no exit variant can freeze obj2.
   0x0087f8: { byteOff: 2, newBytes: word4(0x00ca8c), cls: CLS.CONT_OVERRIDE }, // toilet/level exit anim -> CA8C (F-024 freeze site)
   0x008848: { byteOff: 2, newBytes: word4(0x00cad0), cls: CLS.CONT_OVERRIDE }, // exit variant -> CAD0
+  // s233 F-017 C2 + F-027 STOMP-BREAKABLE + F-028 STOMP-ENEMY — ONE mechanism.
+  // The airborne/fall handler queries gate-class-2 objects (00936A velY>=0 falling;
+  // 009374 move.w #2,d0 ; 009378 jsr $3A2E mask 2 = "stompable/bounceable": enemies,
+  // breakables AND jump-pads — 35 guest objects set move.w #2,(2C,a4)). On a hit the
+  // guard 009382 cmpi.l #$CC72,$48 ; bgt 93A4 skips if already in a high handler,
+  // else 00938E sound + 009396 move.l #CCCA,$48 = the stomp/bounce handler. CCCA
+  // (00CCCA..00CD4A) is object-generic: 00CCCA move.w #$F700,$38(a4) bounce impulse,
+  // anims 17C..17F, 00CD02 move.w #1,d0 ; 00CD06 jsr $36BA damages the gate-2 target
+  // whose slot 009378 stored in ctx+0xA (enemy hp 1->0 -> destroy tail 00DEAA;
+  // breakable ->0 destroys; pad damaged). The target is a guest object => the s221
+  // h1 hit-stub takes its byte-faithful std path. Projectiles already work for obj2
+  // because they damage from the SPAWNED projectile object, not this landing handler.
+  // TWO stacked blockers for obj2 (worker RE + s233 capstone verify):
+  //  (1) 009396 was CONT_IDLE (0325E4) => even past the guard obj2 would freeze.
+  //      RESTORE CCCA (object-generic, no numeric cmpi targets it in the cut).
+  //  (2) 009382 kept-original cmpi #$CC72: obj2's airborne resume is a CAVE copy
+  //      (A97A+delta=032ACC / AACE+delta=032C20 / 032BEC / 032A76), numerically >
+  //      CC72 => BGT ALWAYS taken => obj2 never reaches 009396 (no freeze, no stomp).
+  //      A plain threshold shift to CC72+delta=034DC4 is UNSAFE: restored-original
+  //      handlers CD4E/CD7E/CEF8/CF70/D202 (>CC72 but <034DC4) would wrongly pass.
+  //      Instead BRA.W to a NORMALIZING guard stub (STOMP_GUARD, written by install):
+  //      if ctx+48 in [030200,0334E0) subtract delta then compare >CC72, else compare
+  //      ctx+48 >CC72 directly — EXACTLY P1's semantics for every resume value. The
+  //      stub preserves D0 (the 009394 bclr D0,(a4) needs the query result) and tail-
+  //      JMPs to the copy continue (00938E+delta=0314E0) or skip (0093A4+delta=0314F6).
+  // P1 keeps the original 009382/009396 (sites patch only the copy); OFF installs nothing.
+  0x009396: { byteOff: 2, newBytes: word4(0x00ccca), cls: CLS.CONT_OVERRIDE }, // stomp/bounce/pad continuation -> CCCA (C2/F-027/F-028)
+  0x009382: { byteOff: 0, newBytes: braCopy(0x009382, STOMP_GUARD), cls: CLS.CONT_OVERRIDE }, // numeric guard -> normalizing stub (C2/F-027/F-028)
   // s221 F-017B shared health: obj2 hurt/death entries -> shared-pool cave stubs.
   // byteOff 0 replaces the first 4 bytes with BRA.W (remaining bytes are dead).
   0x00a024: { byteOff: 0, newBytes: braCopy(0x00a024, HEALTH_HAZ),   cls: CLS.CONT_OVERRIDE }, // hazard self-dmg -> shared pool

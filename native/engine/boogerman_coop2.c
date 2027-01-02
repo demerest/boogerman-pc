@@ -46,6 +46,7 @@
 #define COOP2_HEALTH_H3  0x034420u  /* hit-routine 003744 replacement (wy geometry) */
 #define COOP2_HEALTH_HAZ 0x034480u  /* obj2 hazard self-dmg/hurt -> shared P1 pool */
 #define COOP2_HEALTH_FATAL 0x0344C0u /* obj2 instant/fall death -> shared pool empty */
+#define COOP2_STOMP_GUARD 0x034500u /* s233 C2/F-027/F-028 normalizing stomp/bounce/pad guard */
 #define COOP2_PATCH_PC  0x000776u
 #define COOP2_ARENA     0x00FF1A0Eu
 #define COOP2_ARENA_END 0x00FF220Eu
@@ -202,6 +203,28 @@ static const uint8_t s_coop2_health[] = {
     0x02, 0x66, 0x4e, 0xf9, 0x00, 0x03, 0x02, 0x00, 0x33, 0xfc, 0x00, 0x00,
     0x00, 0xff, 0x1a, 0x3e, 0x33, 0xfc, 0x00, 0x01, 0x00, 0xff, 0x02, 0x66,
     0x4e, 0xf9, 0x00, 0x03, 0x02, 0x00,
+};
+
+/* s233 F-017 C2 + F-027 STOMP-BREAKABLE + F-028 STOMP-ENEMY (one mechanism).
+ * Assembled from tools/s233-coop2-stomp.asm at org $034500 (s163-asm68k.py;
+ * capstone-verified branch targets). The site table BRA.Ws the obj2 COPY of the
+ * kept-original numeric guard 009382 (cmpi.l #$CC72,$48 ; bgt 93A4) here. obj2's
+ * airborne resume is a cave copy (A97A+delta=032ACC etc.), numerically > CC72, so
+ * the original guard always diverted obj2 past the stomp/bounce/pad continuation
+ * 009396 (restored to the object-generic CCCA handler). A plain threshold shift to
+ * CC72+delta would be UNSAFE (restored-original handlers CD4E/CD7E/CEF8/CF70/D202
+ * are > CC72 but < 034DC4 and would wrongly pass). This stub normalizes ONLY cave-
+ * copy resumes ([030200,0334E0) minus delta) to original space, compares > CC72
+ * (exactly P1's semantics for every resume), preserves D0 (009394 bclr D0,(a4)
+ * needs the 009378 query result; MOVE leaves CCR intact), and tail-JMPs to the copy
+ * continue (0314E0 = 00938E+delta) or skip (0314F6 = 0093A4+delta). P1 keeps the
+ * original 009382/009396; OFF installs nothing. */
+static const uint8_t s_coop2_stomp_guard[] = {
+    0x2f, 0x00, 0x20, 0x2c, 0x00, 0x48, 0x0c, 0x80, 0x00, 0x03, 0x02, 0x00,
+    0x6d, 0x0e, 0x0c, 0x80, 0x00, 0x03, 0x34, 0xe0, 0x6c, 0x06, 0x04, 0x80,
+    0x00, 0x02, 0x81, 0x52, 0x0c, 0x80, 0x00, 0x00, 0xcc, 0x72, 0x20, 0x1f,
+    0x6e, 0x06, 0x4e, 0xf9, 0x00, 0x03, 0x14, 0xe0, 0x4e, 0xf9, 0x00, 0x03,
+    0x14, 0xf6,
 };
 
 static int s_installed;
@@ -448,6 +471,10 @@ void boogerman_coop2_install(void) {
      * (00A024/00A03A/00A0EA/00A156) targeting hz_a024/hzd_fatal in this block. */
     for (unsigned i = 0; i < sizeof(s_coop2_health); i++)
         g_rom[COOP2_HEALTH_ORG + i] = s_coop2_health[i];
+    /* s233 C2/F-027/F-028: normalizing stomp/bounce/pad guard stub. The site table
+     * BRA.Ws the obj2 copy of 009382 here (CONT_OVERRIDE braCopy); P1 untouched. */
+    for (unsigned i = 0; i < sizeof(s_coop2_stomp_guard); i++)
+        g_rom[COOP2_STOMP_GUARD + i] = s_coop2_stomp_guard[i];
     static const uint8_t hit_jmp[3][6] = {
         {0x4E,0xF9,0x00,0x03,0x43,0x68},   /* 0036BA -> h1 (jmp $034368) */
         {0x4E,0xF9,0x00,0x03,0x43,0xBC},   /* 0036F4 -> h2 (jmp $0343BC) */

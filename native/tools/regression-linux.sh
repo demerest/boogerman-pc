@@ -489,9 +489,39 @@ if grep -q '\[COOP2-DUP\]' "$CAP/s231walk.log"; then nd=1; else nd=0; fi
 check coop2-walkaway-nodup $nd
 grep -q 'RUN_DONE frames=7801 state=b8805d336665d7f5' "$CAP/s231walk.log"; check coop2-walkaway-done-run $?
 
+# s233 F-026 DIG + F-017 C2 / F-027 STOMP-BREAKABLE / F-028 STOMP-ENEMY (mirrors Win).
+# F-026: restore the heap-tile dig continuations 008630->B85E / 008682->B848 (s212 had
+# mis-overridden both to C0 plain crouch). C2/F-027/F-028 one mechanism: 009396->CCCA
+# stomp/bounce/pad handler + 009382 guard BRA.W to the normalizing stub 034500.
+echo '== s233 F-026/C2/F-027/F-028: coop2 dig + stomp static site guards =='
+ST="$(cat "$R/native/engine/boogerman_coop2_sites.h")"
+echo "$ST" | grep -q '0x008630, 2, 4, {0x00,0x00,0xb8,0x5e}, COOP2_CLS_CONT_OVERRIDE'; check coop2-dig-site-8630 $?
+echo "$ST" | grep -q '0x008682, 2, 4, {0x00,0x00,0xb8,0x48}, COOP2_CLS_CONT_OVERRIDE'; check coop2-dig-site-8682 $?
+echo "$ST" | grep -q '0x009396, 2, 4, {0x00,0x00,0xcc,0xca}, COOP2_CLS_CONT_OVERRIDE'; check coop2-stomp-site-9396 $?
+echo "$ST" | grep -q '0x009382, 0, 4, {0x60,0x00,0x30,0x2a}, COOP2_CLS_CONT_OVERRIDE'; check coop2-stomp-site-9382 $?
+echo "$ST" | grep -q '#define COOP2_SITE_COUNT 251'; check coop2-site-count-251 $?
+SG="$(cat "$R/native/tools/s233-coop2-stomp.asm")"
+if echo "$SG" | grep -q 'SUBI.L' && echo "$SG" | grep -q '00028152' && echo "$SG" | grep -q '0000CC72' && echo "$SG" | grep -q '0314E0' && echo "$SG" | grep -q '0314F6'; then sg=0; else sg=1; fi
+check coop2-stomp-guard-normalize $sg
+
+echo '== s233 F-026: coop2 dig staged probe (obj2 on heap tile + DOWN -> dig handler) =='
+GENESIS_COOP2=1 GENESIS_COOP2_TELEPORT=0 GENESIS_RUN_DONE=1 \
+GENESIS_OBJ_TL=1 GENESIS_OBJ_TL_ADDRS=1BB8,1B84,1B86 \
+  "$E" "$U" --input-script "$R/native/tools/s233-coop2-dig.input" --capture-out "$CAP/s233ldig" --capture-to 8000 --capture-every 8000 > "$CAP/s233ldig.log" 2>&1
+grep -E 'COOP2' "$CAP/s233ldig.log" | head -8
+grep -q '\[COOP2\] obj2 ctx=' "$CAP/s233ldig.log"; check coop2-dig-spawned $?
+grep -q 'pc=0307D4 a=FF1BB8 v=00B848' "$CAP/s233ldig.log"; check coop2-dig-entry $?
+grep -q 'a=FF1BB8 v=00B85E' "$CAP/s233ldig.log"; check coop2-dig-loop $?
+grep -q 'a=FF1BB8 v=00B92A' "$CAP/s233ldig.log"; check coop2-dig-anim $?
+if grep -q 'HALT st=' "$CAP/s233ldig.log"; then nh=1; else nh=0; fi
+check coop2-dig-nohalt $nh
+if grep -q '\[COOP2-DUP\]' "$CAP/s233ldig.log"; then nd=1; else nd=0; fi
+check coop2-dig-nodup $nd
+grep -q 'RUN_DONE frames=8001 state=343d1d9575abe493' "$CAP/s233ldig.log"; check coop2-dig-done-run $?
+
 echo '== s223 F-023: no duplicate obj2 in any coop2 probe =='
 dup=0
-for lg in "$CAP/s188lcg.log" "$CAP/s188lcp.log" "$CAP/s189loco.log" "$CAP/s190anim.log" "$CAP/s212act.log" "$CAP/s218f016.log" "$CAP/s220f017.log" "$CAP/s221health.log" "$CAP/s222menu.log" "$CAP/s223door.log" "$CAP/s224exit.log" "$CAP/s228return.log" "$CAP/s228tp.log" "$CAP/s228tpoff.log" "$CAP/s230l2.log" "$CAP/s231walk.log"; do
+for lg in "$CAP/s188lcg.log" "$CAP/s188lcp.log" "$CAP/s189loco.log" "$CAP/s190anim.log" "$CAP/s212act.log" "$CAP/s218f016.log" "$CAP/s220f017.log" "$CAP/s221health.log" "$CAP/s222menu.log" "$CAP/s223door.log" "$CAP/s224exit.log" "$CAP/s228return.log" "$CAP/s228tp.log" "$CAP/s228tpoff.log" "$CAP/s230l2.log" "$CAP/s231walk.log" "$CAP/s233ldig.log"; do
   grep -q '\[COOP2-DUP\]' "$lg" && dup=1
 done
 [ "$dup" = "0" ]; check coop2-nodup-all-probes $?

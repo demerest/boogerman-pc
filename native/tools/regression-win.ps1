@@ -785,9 +785,47 @@ Check 'coop2-walkaway-nodup' (-not [bool](Select-String -Path "$cap\s231walk.log
 Check 'coop2-walkaway-done-run' ([bool](Select-String -Path "$cap\s231walk.log" -Pattern 'RUN_DONE frames=7801 state=b8805d336665d7f5'))
 ClearGenesisEnv
 
+# s233 F-026 DIG + F-017 C2 / F-027 STOMP-BREAKABLE / F-028 STOMP-ENEMY. Worker RE
+# (paid) + capstone verify: F-026 = the crouch entry's heap-tile (class 0x4E) dig
+# continuations 008630 #B85E / 008682 #B848 were mis-overridden to C0 (plain crouch)
+# in s212 => obj2 crouched on garbage heaps but never dug; restore the object-generic
+# dig handlers. C2/F-027/F-028 are ONE mechanism: the airborne query 009374 jsr $3A2E
+# mask 2 (gate-class-2 = enemies/breakables/pads) -> guard 009382 cmpi.l #$CC72,$48 ->
+# 009396 #CCCA stomp/bounce handler. 009396 was CONT_IDLE; the kept-original guard
+# always diverted obj2 (cave resumes > CC72). Restore 009396->CCCA + BRA.W the guard
+# to a NORMALIZING stub (034500) that subtracts delta for cave-copy resumes (a plain
+# threshold shift would wrongly pass restored-original handlers CD4E/CD7E/etc).
+echo '== s233 F-026/C2/F-027/F-028: coop2 dig + stomp static site guards =='
+$st = Get-Content "$nat\engine\boogerman_coop2_sites.h" -Raw
+Check 'coop2-dig-site-8630' ($st -match '0x008630, 2, 4, \{0x00,0x00,0xb8,0x5e\}, COOP2_CLS_CONT_OVERRIDE')
+Check 'coop2-dig-site-8682' ($st -match '0x008682, 2, 4, \{0x00,0x00,0xb8,0x48\}, COOP2_CLS_CONT_OVERRIDE')
+Check 'coop2-stomp-site-9396' ($st -match '0x009396, 2, 4, \{0x00,0x00,0xcc,0xca\}, COOP2_CLS_CONT_OVERRIDE')
+Check 'coop2-stomp-site-9382' ($st -match '0x009382, 0, 4, \{0x60,0x00,0x30,0x2a\}, COOP2_CLS_CONT_OVERRIDE')
+Check 'coop2-site-count-251' ($st -match '#define COOP2_SITE_COUNT 251')
+$sg = Get-Content "$nat\tools\s233-coop2-stomp.asm" -Raw
+Check 'coop2-stomp-guard-normalize' (($sg -match 'SUBI.L\s+#\$00028152') -and ($sg -match 'CMPI.L\s+#\$0000CC72') -and ($sg -match 'JMP\s+\$0314E0') -and ($sg -match 'JMP\s+\$0314F6'))
+
+echo '== s233 F-026: coop2 dig staged probe (obj2 on heap tile + DOWN -> dig handler) =='
+$env:GENESIS_COOP2 = '1'
+$env:GENESIS_COOP2_TELEPORT = '0'
+$env:GENESIS_RUN_DONE = '1'
+$env:GENESIS_OBJ_TL = '1'; $env:GENESIS_OBJ_TL_ADDRS = '1BB8,1B84,1B86'
+& $E $U --input-script "$nat\tools\s233-coop2-dig.input" --capture-out "$cap\s233dig" --capture-to 8000 --capture-every 8000 > "$cap\s233dig.log" 2>&1
+Show "$cap\s233dig.log" 'COOP2' 8
+Check 'coop2-dig-spawned' ([bool](Select-String -Path "$cap\s233dig.log" -Pattern '\[COOP2\] obj2 ctx='))
+# the dig continuation write IS the fix proof: 0307D4 (copy of 008682) writes B848
+# (pre-fix it wrote 034220 = C0 plain crouch). B85E dig loop + anims follow.
+Check 'coop2-dig-entry' ([bool](Select-String -Path "$cap\s233dig.log" -Pattern 'pc=0307D4 a=FF1BB8 v=00B848'))
+Check 'coop2-dig-loop' ([bool](Select-String -Path "$cap\s233dig.log" -Pattern 'a=FF1BB8 v=00B85E'))
+Check 'coop2-dig-anim' ([bool](Select-String -Path "$cap\s233dig.log" -Pattern 'a=FF1BB8 v=00B92A'))
+Check 'coop2-dig-nohalt' (-not [bool](Select-String -Path "$cap\s233dig.log" -Pattern 'HALT st='))
+Check 'coop2-dig-nodup' (-not [bool](Select-String -Path "$cap\s233dig.log" -Pattern '\[COOP2-DUP\]'))
+Check 'coop2-dig-done-run' ([bool](Select-String -Path "$cap\s233dig.log" -Pattern 'RUN_DONE frames=8001 state=343d1d9575abe493'))
+ClearGenesisEnv
+
 echo '== s223 F-023: no duplicate obj2 in any coop2 probe =='
 $dupany = $false
-foreach ($lg in @("$cap\s188cg.log","$cap\s188cp.log","$cap\s189lo.log","$cap\s190anim.log","$cap\s212act.log","$cap\s218f016.log","$cap\s220f017.log","$cap\s221health.log","$cap\s222menu.log","$cap\s223door.log","$cap\s224exit.log","$cap\s228return.log","$cap\s228tp.log","$cap\s228tpoff.log","$cap\s230l2.log","$cap\s231walk.log")) {
+foreach ($lg in @("$cap\s188cg.log","$cap\s188cp.log","$cap\s189lo.log","$cap\s190anim.log","$cap\s212act.log","$cap\s218f016.log","$cap\s220f017.log","$cap\s221health.log","$cap\s222menu.log","$cap\s223door.log","$cap\s224exit.log","$cap\s228return.log","$cap\s228tp.log","$cap\s228tpoff.log","$cap\s230l2.log","$cap\s231walk.log","$cap\s233dig.log")) {
     if (Select-String -Path $lg -Pattern '\[COOP2-DUP\]') { $dupany = $true }
 }
 Check 'coop2-nodup-all-probes' (-not $dupany)

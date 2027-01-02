@@ -1,0 +1,42 @@
+# s233 F-026 DIG probe (repo-reproducible). Env GENESIS_COOP2=1,
+# GENESIS_COOP2_TELEPORT=0, GENESIS_RUN_DONE=1. Prefix = s221 stable boot; coop2
+# installs ~120 stable frames in, obj2 spawns ctx FF1B6E (wx 0098 wy 00E8). P1 IDLE.
+# The crouch entry 008642 sets plain crouch 008664 #B9EE (-> C0 stub), then scans the
+# floor tile class 0x4E (diggable garbage heap) via 008672 jsr $0042F6; ON the heap it
+# sets the DIG continuation 008682 #B848 (and the sibling crouch sub-state 008630
+# #B85E dig loop head). s212 mis-overrode BOTH to C0 (plain crouch) => obj2 crouched on
+# the heap but never dug. s233 restores 008682->B848 / 008630->B85E (object-generic).
+# STAGING: the level-1 garbage heap is a fixed map tile at wx 0121 (ground row 00E8;
+# measured from the user dig replay). Poke obj2 onto it (world pos + coll box synced,
+# the s231 coll-desync lesson) and hold P2 DOWN: crouch -> heap scan -> dig handler
+# B848 (anims 32/1E7/1E8.., dirt effect, 00B9C6 jsr $3A2E mask 0x200 + 00B9D8 jsr
+# $36BA releases the buried item). Pre-fix: obj2 resume stays 034220 (C0 plain crouch).
+# Taps: GENESIS_OBJ_TL_ADDRS=1BB8,1B84,1B86.
+WAIT_RAM16 0xFF0244 0x0034
+WAIT_RAM16 0xFF1506 0x0160
+WAIT 300
+PRESS START 40
+WAIT 400
+PRESS DOWN 4
+WAIT_RAM16 0xFF0244 0x0003
+WAIT_RAM16 0xFF0244 0x0010
+WAIT 200
+WAIT 500
+WAIT_RAM16 0xFF1B9E 0x0005
+WAIT 150
+# poke obj2 onto the garbage heap tile (wx 0121, ground 00E8) + sync coll box
+WRITE_RAM16 0xFF1B84 0x0121
+WRITE_RAM16 0xFF1B86 0x00E8
+WRITE_RAM16 0xFF1B8E 0x0118
+WRITE_RAM16 0xFF1B90 0x012A
+WRITE_RAM16 0xFF1B92 0x00D0
+WRITE_RAM16 0xFF1B94 0x0100
+# P2 holds DOWN on the heap -> crouch -> dig
+PLAYER 2
+HOLD DOWN
+WAIT 90
+RELEASE DOWN
+WAIT 60
+WAIT 200
+PLAYER 1
+WAIT 2
