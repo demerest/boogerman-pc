@@ -782,7 +782,9 @@ Check 'coop2-walkaway-teleport' ([bool](Select-String -Path "$cap\s231walk.log" 
 Check 'coop2-walkaway-obj2-nohurt' (-not [bool](Select-String -Path "$cap\s231walk.log" -Pattern 'a=FF0271 v=0000[1-9A-F]'))
 Check 'coop2-walkaway-nohalt' (-not [bool](Select-String -Path "$cap\s231walk.log" -Pattern 'HALT st='))
 Check 'coop2-walkaway-nodup' (-not [bool](Select-String -Path "$cap\s231walk.log" -Pattern '\[COOP2-DUP\]'))
-Check 'coop2-walkaway-done-run' ([bool](Select-String -Path "$cap\s231walk.log" -Pattern 'RUN_DONE frames=7801 state=b8805d336665d7f5'))
+# s235: digest retuned b8805d336665d7f5 -> ef0e9db1f0acf9fb (the 009310 airborne
+# re-assign guard changed obj2's jump trajectory; teleport/nohurt/nohalt/nodup unchanged).
+Check 'coop2-walkaway-done-run' ([bool](Select-String -Path "$cap\s231walk.log" -Pattern 'RUN_DONE frames=7801 state=ef0e9db1f0acf9fb'))
 ClearGenesisEnv
 
 # s233 F-026 DIG + F-017 C2 / F-027 STOMP-BREAKABLE / F-028 STOMP-ENEMY. Worker RE
@@ -804,6 +806,14 @@ Check 'coop2-stomp-site-9382' ($st -match '0x009382, 0, 4, \{0x60,0x00,0x30,0x2a
 Check 'coop2-site-count-251' ($st -match '#define COOP2_SITE_COUNT 251')
 $sg = Get-Content "$nat\tools\s233-coop2-stomp.asm" -Raw
 Check 'coop2-stomp-guard-normalize' (($sg -match 'SUBI.L\s+#\$00028152') -and ($sg -match 'CMPI.L\s+#\$0000CC72') -and ($sg -match 'JMP\s+\$0314E0') -and ($sg -match 'JMP\s+\$0314F6'))
+# s235: the stomp guard scratch is D1 with CMPI immediately before BGT (the s233 D0
+# push/pop between cmpi/bgt disturbed CCR => bgt wrongly skipped every query hit).
+Check 'coop2-stomp-guard-d1-ccr' (($sg -match 'MOVE.L\s+\(0x48,A4\),D1') -and ($sg -match 'CMPI.L\s+#\$0000CC72,D1') -and ($sg -match 'BGT.S\s+sg_skip'))
+# s235: 009310 airborne handler-reassign guard (the s233 ORIGINAL CCCA restore broke
+# the s218 CONT_SHIFT'd #A97A threshold => CCCA overwritten before it ran).
+Check 'coop2-airborne-site-9310' ($st -match '0x009310, 0, 4, \{0x60,0x00,0x30,0xdc\}, COOP2_CLS_CONT_OVERRIDE')
+$ag = Get-Content "$nat\tools\s235-coop2-airborne.asm" -Raw
+Check 'coop2-airborne-guard-normalize' (($ag -match 'SUBI.L\s+#\$00028152') -and ($ag -match 'CMPI.L\s+#\$0000A97A,D1') -and ($ag -match 'JMP\s+\$03146E') -and ($ag -match 'JMP\s+\$03149E'))
 
 echo '== s233 F-026: coop2 dig staged probe (obj2 on heap tile + DOWN -> dig handler) =='
 $env:GENESIS_COOP2 = '1'

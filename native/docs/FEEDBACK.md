@@ -255,19 +255,37 @@ Keep ROMs out of report zips.
   0093DE/0094A8 are only reachable past the query). The query 003A2E is object-generic
   (querier box from $20/22/24/26(a4), a4-relative — capstone-verified, NOT P1-absolute).
   P1 stomps in this replay (f3511 pc=009396->CCCA, f3513 pc=00CCCA bounce F700; again
-  f5355). obj2 NEVER writes CCCA => the query returns D0=0 every frame: NO gate-2 target
-  box overlaps obj2's box at any query frame. Box shape obj2==P1 (±9/±0x18, tracks wx/wy
-  via integration); enemy gate ctx+2C=2 confirmed. Measured near-miss f5699: obj2 wx0391
-  box X[0388,039A] vs enemy wx03BD box X[03A9,03C6] — obj2 lands ~39px SHORT (genuine
-  no-overlap, not a code bug). A staged falling-obj2 test confirms obj2 enters the airborne
-  loop (sets A97A/AACE) but overlap timing vs a moving enemy is hard to stage. **The s233
-  guard stub + CCCA restore are CORRECT and on the path** (worker proved query-hit =>
-  CCCA always); the open question is WHY obj2's jumps don't overlap targets in play
-  (positioning/physics vs P1) — NOT an airborne routing bug. Next: controlled stationary-
-  target stomp test + P1/obj2 jump-physics comparison.
+  f5355). **RETRACTED the s234 "query returns D0=0 / no overlap / positioning" claim** —
+  it was WRONG: obj2's query slot (ctx+$A = FF1B78) IS written at pc=003A98 (the 3A2E hit
+  path) with gate-2 target slots 2/4/6/$C at f2825/3725/5005/5701/8423... => the query
+  HITS. (The s234 grep `v=0000` also matched `v=000002`, misread as zeros.)
+  **TRUE ROOT CAUSE (s235, two stacked bugs in the s233 fix, isolated via a stub marker +
+  branch-NOP isolation):**
+  (1) GUARD CCR BUG: the s233 normalizing guard stub restored D0 via `move.l (a7)+,d0`
+  BETWEEN `cmpi.l #CC72,d0` and `bgt.s`, which disturbed the condition codes the branch
+  reads (recomp lazy-CCR), so bgt was wrongly TAKEN (skip) even for normalized resumes
+  < CC72. Marker proved the stub ran + normalized to AB3C/AA2A (< CC72) yet obj2 skipped;
+  NOP-ing the bgt made obj2 write CCCA at every hit => the branch was the bug.
+  (2) AIRBORNE RE-ASSIGN HAZARD: after the guard let CCCA through, 009310 cmpi.l #A97A
+  (s218 CONT_SHIFT'd to $032ACC) mis-compared the ORIGINAL CCCA ($0000CCCA < $032ACC) and
+  fell through to the A97A/AACE re-assign (009326/00933E), OVERWRITING CCCA before the
+  dispatcher ran it (measured pc=031478/031490 rewrite 032ACC/032C20 over CCCA every frame).
+- **FIX (s235, guest-native, P1 untouched, OFF installs nothing):** (1) rewrote the stomp
+  guard stub to use D1 scratch (no push/pop; D0 query result preserved for 009394 bclr)
+  with CMPI immediately before BGT (tools/s233-coop2-stomp.asm, 46 B). (2) added a second
+  normalizing stub at $034540 for 009310 (tools/s235-coop2-airborne.asm, 46 B; site
+  CONT_OVERRIDE BRA.W {60,00,30,dc}); normalizes cave resumes then cmpi #A97A, tail-JMP
+  03146E (00931C re-assign) / 03149E (00934C skip). Site count stays 251.
+- **PROOF (s235):** converted user route on the fixed exe: obj2 query hit -> pc=0314E8
+  CCCA -> pc=00CCCA bounce velY F700 -> pc=00CCE6 yield, at f2825/3725/5005... (the FULL
+  stomp now runs). No HALT/DUP. Dig still passes (RUN_DONE 343d1d9575abe493 unchanged).
+  Battery: static guards (dig 8630/8682, stomp 9396/9382, airborne 9310, D1/CCR, both stub
+  normalize checks, count 251) + dig behavioral probe. Stomp trigger feel = f5 user play
+  re-gate (a repo-reproducible staged stomp probe is blocked: a frozen target above obj2
+  acts as a ceiling and blocks the jump; the converted user route is the behavioral proof).
 - **Links:** F-028 (stomp enemies, SAME mechanism), F-017 C2 (jump-pad, SAME mechanism),
-  F-026 (dig, same session), ROADMAP 3f f6, SESSIONS s226/s233/s234, RAM_MAP s233/s234,
-  ANCHORS "f6 (s233)".
+  F-026 (dig, same session), ROADMAP 3f f6, SESSIONS s226/s233/s234/s235, RAM_MAP
+  s233/s234/s235, ANCHORS "f6 (s233)" / "f6 (s235)".
 
 ### F-028 — Co-op P2 can't hurt/kill enemies by jumping on them (stomp)
 - **Reported:** 2027-01-01 (user message), playable win64 s224 build, US, PC.
@@ -288,15 +306,17 @@ Keep ROMs out of report zips.
   outside the cut only in menus/title/level-2).
 - **FIX (s233, shared with F-027/C2):** 009396->CCCA + 009382 normalizing guard stub $034500
   (see F-027). Site count 250->251.
-- **Status:** s233 fix **FAILED in play — USER REPORT s234** (same as F-027; one mechanism).
-  **RETRACTED the s234 "airborne bypass" claim** (log-decoding error). Verified: obj2 runs
-  the same airborne state machine as P1, reaches + executes the query 009374 (object-
-  generic), but it returns D0=0 (no gate-2 box overlap) every frame; P1 stomps (CCCA) in
-  the same replay. The s233 guard+CCCA fix is correct/on-path; the open question is why
-  obj2's jumps don't overlap targets (positioning/physics). See F-027 for full evidence.
+- **Status:** s233 fix **FAILED in play — USER REPORT s234**; **FIXED s235** (same as
+  F-027; one mechanism). RETRACTED both s234 claims ("airborne bypass" = log-decoding
+  error; "query D0=0 / no overlap" = misread grep). The query HITS gate-2 targets; the
+  s233 guard stub had a CCR bug (move.l between cmpi/bgt => bgt wrongly skipped) AND the
+  009310 airborne re-assign overwrote the original CCCA. s235 fixed both (D1-scratch guard
+  + 009310 normalizing stub $034540). PROOF: converted user route shows obj2 query hit ->
+  CCCA -> bounce F700 (pc=00CCCA) at f2825/3725/5005. f5 user play re-gate pending. See
+  F-027 for the full root cause + evidence.
 - **Links:** F-027 (stomp breakable, SAME mechanism), F-017 C2 (jump-pad, SAME mechanism),
   F-017 (burp/throw damage confirmed), F-026 (dig, same session), ROADMAP 3f f6,
-  SESSIONS s226/s233, RAM_MAP s233, ANCHORS "f6 (s233)".
+  SESSIONS s226/s233/s234/s235, RAM_MAP s233/s235, ANCHORS "f6 (s233)" / "f6 (s235)".
 
 ### F-025 — Co-op P2 off-screen after RETURN level transition (sewers -> Level 1 flush)
 - **Reported:** 2027-01-01 (user message), playable win64 s224 build, US, PC.
@@ -610,9 +630,11 @@ Keep ROMs out of report zips.
   DESIGN CONFIRMED user s220: **P1 IS THE HEALTH AVATAR** — P1 flinches/dies/respawns for
   either player's hit, P2 keeps acting; fatal death/respawn probe-proven; site count
   246->250). **C1 items DONE** (side effect of the hit-gate, as predicted). **C2 jump-pad
-  DONE s233** (same mechanism as F-027/F-028 stomp: 009396->CCCA + 009382 normalizing guard
-  stub $034500; mechanism + capstone + sites verified, f5 user play re-gate pending).
-  **REMAINING: C3 checkpoint** (handler unresolved, needs runtime capture).
+  DONE s233, FAILED in play s234, FIXED s235** (same mechanism as F-027/F-028 stomp:
+  009396->CCCA + 009382 normalizing guard stub $034500; s235 fixed the guard CCR bug +
+  009310 airborne re-assign hazard $034540; converted-route proof CCCA bounce; f5 user
+  play re-gate pending). **REMAINING: C3 checkpoint** (handler unresolved, needs runtime
+  capture).
 - **s222 play receipt (2026-12-31):** user CONFIRMS sub-step B + C1 items: "P2 can take
   damage from enemies"; "Number of hits to die is 4 which is correct"; "P2 can pick up
   items ... everything at early level 1 was picked up correctly"; "After death P2 spawns
@@ -622,9 +644,10 @@ Keep ROMs out of report zips.
   items + the shared-ability pipeline) works for obj2 in play.
 - **Status:** sub-step A shared abilities + F-020 DONE s220 + USER-VERIFIED s221;
   sub-step B shared-health/hurt DONE s221 + **USER-VERIFIED s222**; C1 items DONE +
-  **USER-VERIFIED s222**. **C2 jump-pad FIXED s233** (shared stomp mechanism with
-  F-027/F-028; mechanism + capstone + sites verified, f5 user play re-gate pending).
-  REMAINING: **C3 checkpoint** — fresh s226 replay evidence provided
+  **USER-VERIFIED s222**. **C2 jump-pad FIXED s235** (shared stomp mechanism with
+  F-027/F-028; s233 fix failed in play s234, s235 fixed the guard CCR bug + 009310
+  airborne re-assign hazard; converted-route proof CCCA bounce; f5 user play re-gate
+  pending). REMAINING: **C3 checkpoint** — fresh s226 replay evidence provided
   (logs_jump_on_checkpoint.zip 8565 exec; complete on the s224 build, P2 fails / P1
   succeeds per user; handler unresolved, needs runtime capture). Low-priority polish
   split to F-021 (cape colors per health) + F-022 (P2 distinct look).

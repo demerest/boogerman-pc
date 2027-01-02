@@ -487,7 +487,9 @@ if grep -q 'HALT st=' "$CAP/s231walk.log"; then nh=1; else nh=0; fi
 check coop2-walkaway-nohalt $nh
 if grep -q '\[COOP2-DUP\]' "$CAP/s231walk.log"; then nd=1; else nd=0; fi
 check coop2-walkaway-nodup $nd
-grep -q 'RUN_DONE frames=7801 state=b8805d336665d7f5' "$CAP/s231walk.log"; check coop2-walkaway-done-run $?
+# s235: digest retuned b8805d336665d7f5 -> ef0e9db1f0acf9fb (009310 airborne re-assign
+# guard changed obj2's jump trajectory; teleport/nohurt/nohalt/nodup unchanged).
+grep -q 'RUN_DONE frames=7801 state=ef0e9db1f0acf9fb' "$CAP/s231walk.log"; check coop2-walkaway-done-run $?
 
 # s233 F-026 DIG + F-017 C2 / F-027 STOMP-BREAKABLE / F-028 STOMP-ENEMY (mirrors Win).
 # F-026: restore the heap-tile dig continuations 008630->B85E / 008682->B848 (s212 had
@@ -503,6 +505,14 @@ echo "$ST" | grep -q '#define COOP2_SITE_COUNT 251'; check coop2-site-count-251 
 SG="$(cat "$R/native/tools/s233-coop2-stomp.asm")"
 if echo "$SG" | grep -q 'SUBI.L' && echo "$SG" | grep -q '00028152' && echo "$SG" | grep -q '0000CC72' && echo "$SG" | grep -q '0314E0' && echo "$SG" | grep -q '0314F6'; then sg=0; else sg=1; fi
 check coop2-stomp-guard-normalize $sg
+# s235: stomp guard scratch D1 + CMPI immediately before BGT (CCR fix).
+if echo "$SG" | grep -q '(0x48,A4),D1' && echo "$SG" | grep -q '0000CC72,D1' && echo "$SG" | grep -q 'BGT.S'; then sgd=0; else sgd=1; fi
+check coop2-stomp-guard-d1-ccr $sgd
+# s235: 009310 airborne handler-reassign normalizing guard.
+echo "$ST" | grep -q '0x009310, 0, 4, {0x60,0x00,0x30,0xdc}, COOP2_CLS_CONT_OVERRIDE'; check coop2-airborne-site-9310 $?
+AG="$(cat "$R/native/tools/s235-coop2-airborne.asm")"
+if echo "$AG" | grep -q 'SUBI.L' && echo "$AG" | grep -q '00028152' && echo "$AG" | grep -q '0000A97A,D1' && echo "$AG" | grep -q '03146E' && echo "$AG" | grep -q '03149E'; then ag=0; else ag=1; fi
+check coop2-airborne-guard-normalize $ag
 
 echo '== s233 F-026: coop2 dig staged probe (obj2 on heap tile + DOWN -> dig handler) =='
 GENESIS_COOP2=1 GENESIS_COOP2_TELEPORT=0 GENESIS_RUN_DONE=1 \

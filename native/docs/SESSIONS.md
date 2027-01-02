@@ -8104,4 +8104,67 @@ insertion code is a no-op safety net).
     P1/obj2 jump-physics comparison to pin the no-overlap cause => fix => battery Win+Linux =>
     f5 re-gate (stomp/breakable/enemy/jump-pad) + C3 checkpoint => F-017 closes => co-op ships
     (f7). Polish queued: F-021 cape colors, F-022 P2 look.
+  * **SUPERSEDED by s235:** the s234 "query returns D0=0 / no gate-2 box overlap /
+    positioning" conclusion was WRONG — a misread grep (`v=0000` also matched `v=000002`).
+    The query DID hit gate-2 targets (obj2 ctx+$A slot writes pc=003A98). The real bugs were
+    in the s233 guard stub (CCR) + the 009310 airborne re-assign; s235 fixed both. The
+    "airborne bypass" retraction earlier in this entry stands (that was a log-decoding error).
+
+## s235 — STOMP FIXED (F-027/F-028/C2): s233 guard CCR bug + 009310 airborne re-assign hazard (two stacked bugs)
+
+  * Scope: the s233 stomp fix FAILED in play (user s234). Root-caused via a stub marker
+    (normalized resume -> FF027E) + branch-NOP isolation on the faithful user replay
+    (logs_s233_testing.zip, ALL 12114 execs matched on the saved s233 exe, obj2 FF1B6E).
+    RETRACTED the s234 "query D0=0 / no overlap / positioning" claim (misread grep — the
+    query DID hit gate-2 slots 2/4/6/$C, pc=003A98 a=FF1B78 at f2825/3725/5005/5701/8423).
+  * BUG 1 (guard CCR): the s233 normalizing guard stub ($034500) restored D0 via
+    `move.l (a7)+,d0` BETWEEN `cmpi.l #CC72,d0` and `bgt.s`; that intervening move disturbed
+    the condition codes the branch reads (recomp lazy-CCR), so bgt was wrongly TAKEN (skip)
+    even for normalized resumes < CC72. Marker pc=03451C a=FF027E showed AB3C/AB52/AA2A/AA40
+    (all < CC72, should continue) yet obj2 skipped; NOP-ing the bgt made obj2 write CCCA at
+    every hit (pc=0314E8 a=FF1BB8 v=00CCCA) => the branch was the bug, continue path correct.
+  * BUG 2 (airborne re-assign): after the guard let CCCA through, 009310 cmpi.l #A97A,$48 ;
+    bgt 934C (s218 CONT_SHIFT'd threshold $032ACC) mis-compared the ORIGINAL CCCA ($0000CCCA
+    < $032ACC) => fell through to the A97A/AACE re-assign (009326/00933E), OVERWRITING CCCA
+    before the dispatcher ran it (measured pc=031478/031490 rewrite 032ACC/032C20 over CCCA
+    every frame). The s216 numeric-ctx+48-compare hazard: original restored handlers mix with
+    cave-shifted thresholds.
+  * FIX 1: stomp guard stub uses D1 scratch (NOT D0): no push/pop (D0 query result preserved
+    for 009394 bclr D0,(a4)); CMPI.L #CC72,D1 IMMEDIATELY followed by BGT.S. tools/s233-
+    coop2-stomp.asm rewritten (46 B, sg_cmp=$03451A sg_skip=$034528); s_coop2_stomp_guard[].
+  * FIX 2: 009310 site CONT_OVERRIDE BRA.W {60,00,30,dc} -> normalizing stub $034540
+    (tools/s235-coop2-airborne.asm, 46 B, ag_cmp=$03455A ag_skip=$034568; normalize cave
+    resumes minus delta then cmpi #A97A,D1 immediately before bgt; tail-JMP $03146E=00931C
+    re-assign / $03149E=00934C skip). s_coop2_airborne_guard[] + install write. Generator
+    AIRBORNE_GUARD const + 0x009310 override. Site count 251 (CONT_SHIFT 43, CONT_OVERRIDE
+    41, CONT_IDLE 10), regen 0 errors. Reverted the diagnostic INSN-watch addition.
+  * MEASURED PROOF (converted user route .qwen/tmp/s235-route.input on the fixed exe):
+    obj2 query hit -> pc=0314E8 CCCA -> pc=00CCCA bounce velY F700 -> pc=00CCE6 yield at
+    f2825/2827/2829, f3725/3727/3729, f5005/5007/5009. No HALT/DUP. Dig still passes
+    (RUN_DONE 8001 343d1d9575abe493 unchanged). A repo-reproducible staged stomp probe is
+    blocked (a frozen gate-2 target above obj2 acts as a solid ceiling and blocks the jump,
+    even type 5); the converted user route is the behavioral proof; stomp trigger feel = f5
+    user play re-gate.
+  * BATTERY (Win then Linux, background sequential): +3 static guards/platform (coop2-
+    airborne-site-9310 BRA 30DC, coop2-airborne-guard-normalize, coop2-stomp-guard-d1-ccr).
+    ANCHOR RETUNE (justified, not silent): coop2-walkaway-done-run digest b8805d336665d7f5
+    -> ef0e9db1f0acf9fb (the 009310 airborne guard changed obj2's jump trajectory; the
+    walkaway behavior checks spawned/teleport from=0098,00E8 to=0266,00A8 dx=486/obj2-nohurt/
+    nohalt/nodup UNCHANGED + pass). Win **191 checks 187 PASS + ONLY the 4 pre-existing
+    hybrid-drift FAILs** (Next Work 8); Linux **177/177 ALL PASS**. OFF f13000 hash
+    85BE2764C27D4739171CE46A0036363F074D34DC4C8BC03B041AEE5A3227978C EXACT both. Logs
+    native/captures-us/battery-win-s235b.log + /tmp/battery-linux-s235.log. Linux binary
+    rebuilt BEFORE its battery.
+  * PITFALLS: never put a flag-disturbing instruction between a cmpi and its conditional
+    branch in a recomp stub (lazy-CCR mis-branch); INSN_TL (GENESIS_INSN_TL) is INTERPRETER-
+    side only — it does NOT trace emitted/recomp PCs (player coroutine is emitted), use
+    OBJ-TL RAM taps or a stub marker write; OBJ-TL `v=0000` grep also matches `v=000002`
+    (anchor the full value); a frozen target above obj2 blocks the jump (ceiling).
+  * Docs: FEEDBACK F-027/F-028/C2 root cause + fix (RETRACTED s234 no-overlap); ROADMAP
+    CURRENT s235 + NEXT after s235 (f5 re-gate + C3); RAM_MAP s235; ANCHORS f6 (s235) +
+    walkaway retune; SESSIONS s234 SUPERSEDED note. playable/ refreshed this session.
+  * => Next: f5 USER PLAY RE-GATE for the s235 stomp fix (F-027 stomp-breakable, F-028
+    stomp-enemies, C2 jump-pad — obj2 now query-hit -> CCCA -> bounce). Then F-017 C3
+    checkpoint (runtime capture; logs_jump_on_checkpoint.zip 8565 exec) => F-017 closes =>
+    co-op ships (f7). Polish queued: F-021 cape colors, F-022 P2 look.
 

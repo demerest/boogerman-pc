@@ -1011,6 +1011,34 @@ targets HALT the chain, real-enemy resume pokes fight the jump/fall state machin
 replay routes drift off small targets; obj2 locomotion intact, no HALT/DUP in all probes).
 C3 checkpoint remains (needs runtime capture).
 
+## Co-op guest-native object 2 f6 (s235 — stomp CCR + airborne re-assign fix)
+
+The s233 stomp fix FAILED in play (s234): TWO stacked bugs. (1) the s233 normalizing guard
+stub ($034500) restored D0 via move.l (a7)+,d0 BETWEEN cmpi.l #CC72 and bgt.s, disturbing
+the branch flags (recomp lazy-CCR) => bgt wrongly skipped every query hit. (2) 009310
+cmpi.l #A97A (s218 CONT_SHIFT'd $032ACC) mis-compared the ORIGINAL CCCA ($0000CCCA <
+$032ACC) and overwrote it with A97A/AACE before it ran. RETRACTED s234 "query D0=0 / no
+overlap" (misread grep; the query DID hit gate-2 slots, pc=003A98 a=FF1B78).
+FIX: (1) stomp guard D1 scratch, cmpi immediately before bgt, no push/pop (s233-coop2-
+stomp.asm rewritten, 46 B, sg_cmp=$03451A sg_skip=$034528). (2) 009310 CONT_OVERRIDE BRA.W
+{60,00,30,dc} -> normalizing stub $034540 (s235-coop2-airborne.asm, 46 B, ag_cmp=$03455A
+ag_skip=$034568; cmpi #A97A,D1; tail-JMP $03146E/$03149E). Site count 251 (CONT_SHIFT 43,
+CONT_OVERRIDE 41, CONT_IDLE 10).
+Static guards added: coop2-airborne-site-9310 (BRA 30DC) / coop2-airborne-guard-normalize
+(asm SUBI $28152 + CMPI $A97A,D1 + JMP $03146E/$03149E) / coop2-stomp-guard-d1-ccr (asm
+MOVE.L (0x48,A4),D1 + CMPI $CC72,D1 + BGT.S). Battery +3/platform (Win 188->191, Linux
+174->177). Dig probe unchanged (RUN_DONE 8001 343d1d9575abe493). OFF-hash contract unchanged.
+ANCHOR RETUNE (justified): coop2-walkaway-done-run digest b8805d336665d7f5 ->
+ef0e9db1f0acf9fb — the 009310 airborne re-assign guard changed obj2's jump trajectory in
+the walkaway probe; the behavior checks (spawned/teleport from=0098,00E8 to=0266,00A8
+dx=486/obj2-nohurt/nohalt/nodup) are UNCHANGED and still pass. Not a silent retune.
+PROOF (confidential converted user route): obj2 query hit -> pc=0314E8 CCCA -> pc=00CCCA
+bounce velY F700 -> pc=00CCE6 yield at f2825/3725/5005; no HALT/DUP. Stomp TRIGGER feel =
+f5 user play re-gate (a repo-reproducible staged stomp probe is blocked: a frozen target
+above obj2 acts as a ceiling and blocks the jump). RULE: never put a flag-disturbing
+instruction between a cmpi and its conditional branch in a recomp stub. INSN_TL is
+interpreter-side only (does not trace emitted/recomp PCs).
+
 ## F-014 diagnosis + P2 device arm (s191)
 
 User play-test of the s190 build (2026-12-25): P2 unresponsive, P1 anim

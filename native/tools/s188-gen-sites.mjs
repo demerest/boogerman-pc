@@ -103,6 +103,13 @@ const HEALTH_HAZ = 0x034480, HEALTH_FATAL = 0x0344c0;
  * delta) and tail-JMPs to the copy continue/skip. Written by boogerman_coop2_install
  * (tools/s233-coop2-stomp.asm, capstone-verified). */
 const STOMP_GUARD = 0x034500;
+/* s235: normalizing airborne handler-reassign guard (009310). The s233 CCCA restore
+ * (original $0000CCCA) broke the s218 CONT_SHIFT'd cmpi.l #A97A threshold ($032ACC):
+ * original CCCA < $032ACC wrongly fell through to the A97A/AACE re-assign, overwriting
+ * CCCA before it ran (obj2 never bounced). This stub (free cave gap after the stomp
+ * guard ends $03452E) normalizes cave resumes then compares #A97A. Written by
+ * boogerman_coop2_install (tools/s235-coop2-airborne.asm). */
+const AIRBORNE_GUARD = 0x034540;
 const braCopy = (srcOrig, target) => {
   const d = (target - (srcOrig + DELTA + 2)) & 0xffff;
   return [0x60, 0x00, (d >> 8) & 0xff, d & 0xff];
@@ -248,6 +255,12 @@ const OVERRIDES = {
   // P1 keeps the original 009382/009396 (sites patch only the copy); OFF installs nothing.
   0x009396: { byteOff: 2, newBytes: word4(0x00ccca), cls: CLS.CONT_OVERRIDE }, // stomp/bounce/pad continuation -> CCCA (C2/F-027/F-028)
   0x009382: { byteOff: 0, newBytes: braCopy(0x009382, STOMP_GUARD), cls: CLS.CONT_OVERRIDE }, // numeric guard -> normalizing stub (C2/F-027/F-028)
+  // s235: 009310 cmpi.l #A97A,$48 ; bgt 934C gates the airborne handler re-assign
+  // (009326 #A97A / 00933E #AACE). s218 CONT_SHIFT'd the threshold to $032ACC for
+  // obj2's cave resumes, but the s233 ORIGINAL CCCA restore ($0000CCCA < $032ACC)
+  // wrongly fell through and overwrote CCCA before it ran. BRA.W to a normalizing
+  // stub (cave resumes minus delta, then cmpi #A97A) — replaces the CONT_SHIFT.
+  0x009310: { byteOff: 0, newBytes: braCopy(0x009310, AIRBORNE_GUARD), cls: CLS.CONT_OVERRIDE }, // airborne reassign guard -> normalizing stub (s235)
   // s221 F-017B shared health: obj2 hurt/death entries -> shared-pool cave stubs.
   // byteOff 0 replaces the first 4 bytes with BRA.W (remaining bytes are dead).
   0x00a024: { byteOff: 0, newBytes: braCopy(0x00a024, HEALTH_HAZ),   cls: CLS.CONT_OVERRIDE }, // hazard self-dmg -> shared pool

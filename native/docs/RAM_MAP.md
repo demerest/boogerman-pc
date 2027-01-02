@@ -3652,3 +3652,43 @@ ZERO in handler space (00B38E+/00Fxxx+); FF0502 outside the cut only in menus/ti
   pokes (WRITE_RAM*) are NOT logged by OBJ-TL (guest-bus writes only). DUMP_RAM paths resolve
   relative to the EXE dir, not cwd (use absolute). GENESIS_RUN_DONE=1 prints "RUN_DONE frames="
   (else "[DONE] N frames completed").
+
+## s235 (2027-01-02) — stomp FIXED: s233 guard CCR bug + 009310 airborne re-assign hazard
+
+The s233 stomp fix FAILED in play (user s234). Two stacked bugs, isolated via a stub marker
+(normalized resume -> FF027E) + branch-NOP isolation on the faithful user replay (all 12114
+execs matched). RETRACTED s234 "query D0=0 / no overlap / positioning": the query DID hit
+(obj2 ctx+$A = FF1B78 written at pc=003A98 with gate-2 slots 2/4/6/$C at f2825/3725/5005/
+5701/8423). The s234 grep `v=0000` also matched `v=000002` (misread as zeros).
+- BUG 1 (guard CCR): the s233 normalizing guard stub ($034500) restored D0 via `move.l
+  (a7)+,d0` BETWEEN `cmpi.l #CC72,d0` and `bgt.s`. That intervening move disturbed the
+  condition codes the branch reads (recomp lazy-CCR), so bgt was wrongly TAKEN (skip) even
+  for normalized resumes < CC72. Marker pc=03451C a=FF027E showed AB3C/AB52/AA2A/AA40 (all
+  < CC72, should continue) yet obj2 skipped; NOP-ing the bgt made obj2 write CCCA at every
+  hit (pc=0314E8 a=FF1BB8 v=00CCCA) => the branch was the bug, the continue path is correct.
+- BUG 2 (airborne re-assign): after the guard let CCCA through, 009310 cmpi.l #A97A,$48 ;
+  bgt 934C (s218 CONT_SHIFT'd threshold $032ACC) mis-compared the ORIGINAL CCCA ($0000CCCA
+  < $032ACC) => fell through to the A97A/AACE re-assign (009326/00933E), OVERWRITING CCCA
+  before the dispatcher ran it (measured pc=031478/031490 rewrite 032ACC/032C20 over CCCA
+  every frame). This is the s216 numeric-ctx+48-compare hazard: original restored handlers
+  (CCCA) mix with cave-shifted thresholds.
+- FIX 1: stomp guard stub uses D1 scratch (NOT D0): no push/pop (D0 query result preserved
+  for 009394 bclr D0,(a4)); CMPI.L #CC72,D1 IMMEDIATELY followed by BGT.S (no intervening
+  instruction). tools/s233-coop2-stomp.asm rewritten, 46 B (sg_cmp=$03451A, sg_skip=$034528).
+  RULE: never put a flag-disturbing instruction between a cmpi and its conditional branch
+  in a recomp stub; keep the cmpi immediately before the branch.
+- FIX 2: 009310 site CONT_OVERRIDE BRA.W {60,00,30,dc} -> normalizing stub $034540
+  (tools/s235-coop2-airborne.asm, 46 B, ag_cmp=$03455A, ag_skip=$034568): normalize cave
+  resumes ([030200,0334E0) minus delta) then cmpi #A97A,D1 (immediately before bgt),
+  tail-JMP $03146E (00931C+delta, re-assign) / $03149E (00934C+delta, skip). D1 scratch.
+- PROOF: converted user route (.qwen/tmp/s235-route.input from logs_s233_testing.zip) on
+  the fixed exe: obj2 query hit -> pc=0314E8 CCCA -> pc=00CCCA bounce velY F700 -> pc=00CCE6
+  yield at f2825/2827/2829, f3725/3727/3729, f5005/5007/5009. No HALT/DUP. Dig still passes
+  (RUN_DONE 8001 343d1d9575abe493 unchanged). Site count 251 (CONT_SHIFT 43, CONT_OVERRIDE
+  41, CONT_IDLE 10). Battery +airborne-site-9310 / -guard-normalize / stomp-guard-d1-ccr.
+- PITFALL: a repo-reproducible staged stomp probe is blocked — a frozen gate-2 target placed
+  above obj2 acts as a solid CEILING and blocks obj2's jump (even type 5); obj2 must jump
+  naturally onto a real enemy (the converted user route is the behavioral proof). Stomp
+  trigger feel = f5 user play re-gate. INSN_TL (GENESIS_INSN_TL) is INTERPRETER-side only —
+  it does NOT trace emitted/recomp PCs (the player coroutine is emitted); use OBJ-TL RAM
+  taps or a stub marker write instead.

@@ -47,6 +47,7 @@
 #define COOP2_HEALTH_HAZ 0x034480u  /* obj2 hazard self-dmg/hurt -> shared P1 pool */
 #define COOP2_HEALTH_FATAL 0x0344C0u /* obj2 instant/fall death -> shared pool empty */
 #define COOP2_STOMP_GUARD 0x034500u /* s233 C2/F-027/F-028 normalizing stomp/bounce/pad guard */
+#define COOP2_AIRBORNE_GUARD 0x034540u /* s235 normalizing airborne handler-reassign guard (009310) */
 #define COOP2_PATCH_PC  0x000776u
 #define COOP2_ARENA     0x00FF1A0Eu
 #define COOP2_ARENA_END 0x00FF220Eu
@@ -215,16 +216,38 @@ static const uint8_t s_coop2_health[] = {
  * CC72+delta would be UNSAFE (restored-original handlers CD4E/CD7E/CEF8/CF70/D202
  * are > CC72 but < 034DC4 and would wrongly pass). This stub normalizes ONLY cave-
  * copy resumes ([030200,0334E0) minus delta) to original space, compares > CC72
- * (exactly P1's semantics for every resume), preserves D0 (009394 bclr D0,(a4)
- * needs the 009378 query result; MOVE leaves CCR intact), and tail-JMPs to the copy
- * continue (0314E0 = 00938E+delta) or skip (0314F6 = 0093A4+delta). P1 keeps the
- * original 009382/009396; OFF installs nothing. */
+ * (exactly P1's semantics for every resume), and tail-JMPs to the copy continue
+ * (0314E0 = 00938E+delta) or skip (0314F6 = 0093A4+delta). P1 keeps the original
+ * 009382/009396; OFF installs nothing.
+ * s235 FIX: scratch register is D1 (NOT D0). D0 carries the 009378 query result
+ * needed by 009394 bclr D0,(a4); D1 preserves it with no push/pop. The CMPI.L
+ * #$CC72,D1 is IMMEDIATELY followed by BGT — the s233 first version restored D0
+ * via move.l (a7)+,d0 BETWEEN cmpi and bgt, which disturbed the condition codes
+ * the branch reads, so bgt was wrongly TAKEN (skip) even for normalized resumes
+ * < CC72 (measured: stub marker AB3C/AA2A < CC72 yet obj2 skipped; NOP-ing bgt
+ * made obj2 stomp). D1 is scratch after the query (continue/skip use D0). */
 static const uint8_t s_coop2_stomp_guard[] = {
-    0x2f, 0x00, 0x20, 0x2c, 0x00, 0x48, 0x0c, 0x80, 0x00, 0x03, 0x02, 0x00,
-    0x6d, 0x0e, 0x0c, 0x80, 0x00, 0x03, 0x34, 0xe0, 0x6c, 0x06, 0x04, 0x80,
-    0x00, 0x02, 0x81, 0x52, 0x0c, 0x80, 0x00, 0x00, 0xcc, 0x72, 0x20, 0x1f,
-    0x6e, 0x06, 0x4e, 0xf9, 0x00, 0x03, 0x14, 0xe0, 0x4e, 0xf9, 0x00, 0x03,
-    0x14, 0xf6,
+    0x22, 0x2c, 0x00, 0x48, 0x0c, 0x81, 0x00, 0x03, 0x02, 0x00, 0x6d, 0x0e,
+    0x0c, 0x81, 0x00, 0x03, 0x34, 0xe0, 0x6c, 0x06, 0x04, 0x81, 0x00, 0x02,
+    0x81, 0x52, 0x0c, 0x81, 0x00, 0x00, 0xcc, 0x72, 0x6e, 0x06, 0x4e, 0xf9,
+    0x00, 0x03, 0x14, 0xe0, 0x4e, 0xf9, 0x00, 0x03, 0x14, 0xf6,
+};
+
+/* s235 F-027/F-028/C2: normalizing airborne handler-reassign guard (009310).
+ * Assembled from tools/s235-coop2-airborne.asm at org $034540. The site table BRA.Ws
+ * the obj2 copy of 009310 (cmpi.l #A97A,$48 ; bgt 934C) here. s218 CONT_SHIFT'd the
+ * threshold to $032ACC for cave resumes, but the s233 ORIGINAL CCCA restore
+ * ($0000CCCA < $032ACC) wrongly fell through to the A97A/AACE re-assign (009326/
+ * 00933E), overwriting CCCA before the dispatcher ran it => obj2 never bounced.
+ * This stub normalizes cave resumes ([030200,0334E0) minus delta) then compares
+ * #A97A (D1 scratch, cmpi immediately before bgt — the s235 CCR lesson), tail-JMPs
+ * to the copy fall-through (03146E = 00931C+delta, re-assign) or bgt target
+ * (03149E = 00934C+delta, skip). P1 keeps the original 009310; OFF installs nothing. */
+static const uint8_t s_coop2_airborne_guard[] = {
+    0x22, 0x2c, 0x00, 0x48, 0x0c, 0x81, 0x00, 0x03, 0x02, 0x00, 0x6d, 0x0e,
+    0x0c, 0x81, 0x00, 0x03, 0x34, 0xe0, 0x6c, 0x06, 0x04, 0x81, 0x00, 0x02,
+    0x81, 0x52, 0x0c, 0x81, 0x00, 0x00, 0xa9, 0x7a, 0x6e, 0x06, 0x4e, 0xf9,
+    0x00, 0x03, 0x14, 0x6e, 0x4e, 0xf9, 0x00, 0x03, 0x14, 0x9e,
 };
 
 static int s_installed;
@@ -475,6 +498,10 @@ void boogerman_coop2_install(void) {
      * BRA.Ws the obj2 copy of 009382 here (CONT_OVERRIDE braCopy); P1 untouched. */
     for (unsigned i = 0; i < sizeof(s_coop2_stomp_guard); i++)
         g_rom[COOP2_STOMP_GUARD + i] = s_coop2_stomp_guard[i];
+    /* s235: normalizing airborne handler-reassign guard (009310). The site table
+     * BRA.Ws the obj2 copy of 009310 here (CONT_OVERRIDE braCopy); P1 untouched. */
+    for (unsigned i = 0; i < sizeof(s_coop2_airborne_guard); i++)
+        g_rom[COOP2_AIRBORNE_GUARD + i] = s_coop2_airborne_guard[i];
     static const uint8_t hit_jmp[3][6] = {
         {0x4E,0xF9,0x00,0x03,0x43,0x68},   /* 0036BA -> h1 (jmp $034368) */
         {0x4E,0xF9,0x00,0x03,0x43,0xBC},   /* 0036F4 -> h2 (jmp $0343BC) */
